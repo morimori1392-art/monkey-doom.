@@ -9,12 +9,15 @@
 <style>body{margin:0}</style>
 
 <script>
+// FLOOR SETTINGS
+const FLOOR_HEIGHT = 1.2;
+
 // SAFE ZONE
 function inSafeZone(x,z) {
   return Math.abs(x)<10 && z>5 && z<22;
 }
 
-// GORILLA TAG STYLE MOVEMENT - IMPROVED
+// GORILLA TAG STYLE MOVEMENT
 AFRAME.registerComponent('gtag-movement', {
   schema:{
     handRadius:{default:0.24},
@@ -29,7 +32,6 @@ AFRAME.registerComponent('gtag-movement', {
     this.rightHand=document.querySelector('#rightHand');
     this.previousHands=[null,null];
     this.velocity=new THREE.Vector3();
-    this.tempWorld=new THREE.Vector3();
   },
 
   tick:function(time,delta) {
@@ -60,31 +62,26 @@ AFRAME.registerComponent('gtag-movement', {
 
       if(handMovement.length()>0.35)return;
 
-      // Convert hand movement into world direction
       handMovement.applyQuaternion(player.quaternion);
 
-      // VIRTUAL FLOOR REACH
+      // VIRTUAL FLOOR CONTACT
       const contactY=worldPosition.y-this.data.armExtension;
-      const floorY=0.2;
 
-      if(contactY<=floorY+0.28) {
-        // Moving hands sideways pushes player backwards
+      if(contactY<=FLOOR_HEIGHT+0.28) {
         totalPush.x-=handMovement.x*this.data.pushStrength/dt;
         totalPush.z-=handMovement.z*this.data.pushStrength/dt;
 
-        // Moving hands down pushes player upwards
         if(handMovement.y<0) {
           totalPush.y+=-handMovement.y*this.data.pushStrength/dt;
         }
       }
 
-      // WALL AND OBJECT PUSHING
+      // OBJECT AND WALL PUSHING
       let strongestPush=null;
       let strongestAmount=0;
 
       solids.forEach(object=>{
         if(!object.object3D)return;
-
         if(object.closest('[visible="false"]'))return;
 
         const bounds=new THREE.Box3()
@@ -138,23 +135,17 @@ AFRAME.registerComponent('gtag-movement', {
     });
 
     this.velocity.add(totalPush);
-
-    // GRAVITY
     this.velocity.y-=this.data.gravity*dt;
-
-    // SPEED LIMIT
     this.velocity.clampLength(0,this.data.maxSpeed);
 
-    // MOVE PLAYER
     player.position.addScaledVector(this.velocity,dt);
 
-    // FLOOR COLLISION
+    // PLAYER STAYS AT ORIGINAL HEIGHT
     if(player.position.y<0.2) {
       player.position.y=0.2;
       if(this.velocity.y<0)this.velocity.y=0;
     }
 
-    // WORLD BOUNDARIES
     player.position.x=THREE.MathUtils.clamp(
       player.position.x,-58,58
     );
@@ -163,7 +154,6 @@ AFRAME.registerComponent('gtag-movement', {
       player.position.z,-58,58
     );
 
-    // FRICTION
     this.velocity.multiplyScalar(0.985);
   }
 });
@@ -415,7 +405,8 @@ function makeMonster(parent,x,z,scale=1) {
 function buildFactory() {
   const f=document.getElementById('factory');
 
-  box(f,0,-0.05,0,120,0.5,120,'#292d30');
+  // RAISED FACTORY FLOOR
+  box(f,0,0.95,0,120,0.5,120,'#292d30');
 
   box(f,0,4,-60,120,8,0.6,'#44494b');
   box(f,0,4,60,120,8,0.6,'#34393c');
@@ -474,7 +465,7 @@ function buildFactory() {
   }
 
   for(let z=-50;z<=50;z+=8)
-    box(f,0,0.225,z,0.12,0.03,110,'#d0a52c');
+    box(f,0,1.225,z,0.12,0.03,110,'#d0a52c');
 
   text(f,'NIGHTFALL INDUSTRIAL FACILITY',
     0,6.1,-59.5,12,'#9affae');
@@ -580,7 +571,8 @@ function buildMystery() {
 function buildOtherMap(id,name,floorColor,wallColor,objectColor) {
   const m=document.getElementById(id);
 
-  box(m,0,0,0,100,0.4,100,floorColor);
+  // RAISED MAP FLOOR
+  box(m,0,1,0,100,0.4,100,floorColor);
 
   box(m,0,4,-50,100,8,0.5,wallColor);
   box(m,0,4,50,100,8,0.5,wallColor);
@@ -649,6 +641,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   <a-entity id="mall" visible="false"></a-entity>
   <a-entity id="otherFactory" visible="false"></a-entity>
 
+  <!-- PLAYER HEIGHT UNCHANGED -->
   <a-entity id="player" position="0 0.2 12" gtag-movement>
     <a-camera id="camera" position="0 1.6 0">
       <a-cursor color="white"
@@ -657,13 +650,13 @@ window.addEventListener('DOMContentLoaded',()=>{
     </a-camera>
 
     <a-entity id="leftHand"
-      laser-controls="hand: left"
+      laser-controls="hand:left"
       raycaster="objects:.clickable; far:12"
       controller-click>
     </a-entity>
 
     <a-entity id="rightHand"
-      laser-controls="hand: right"
+      laser-controls="hand:right"
       raycaster="objects:.clickable; far:12"
       controller-click>
     </a-entity>
