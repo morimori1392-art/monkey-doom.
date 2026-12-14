@@ -5,158 +5,183 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NIGHTFALL VR</title>
-  <script src="https://aframe.io/releases/1.7.1/aframe.min.js"></script>
+
+  <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
+
+  <style>
+    body { margin: 0; }
+  </style>
 
   <script>
     AFRAME.registerComponent('controller-click', {
       init: function () {
         this.el.addEventListener('triggerdown', () => {
           const ray = this.el.components.raycaster;
-          if (ray && ray.intersectedEls.length) {
+          if (ray && ray.intersectedEls.length > 0) {
             ray.intersectedEls[0].emit('click');
           }
         });
       }
     });
 
-    function makeButton(id, label, x, y, z, color, action) {
-      const button = document.createElement('a-box');
-      button.setAttribute('id', id);
-      button.setAttribute('class', 'clickable');
-      button.setAttribute('position', `${x} ${y} ${z}`);
-      button.setAttribute('width', '1.8');
-      button.setAttribute('height', '0.65');
-      button.setAttribute('depth', '0.16');
-      button.setAttribute('color', color);
-      button.setAttribute('material', 'metalness:0.35; roughness:0.5');
+    function button(label, x, y, z, color, action, width = 2.2) {
+      const b = document.createElement('a-box');
+      b.classList.add('clickable');
+      b.setAttribute('position', `${x} ${y} ${z}`);
+      b.setAttribute('width', width);
+      b.setAttribute('height', '0.65');
+      b.setAttribute('depth', '0.18');
+      b.setAttribute('color', color);
+      b.setAttribute('material', 'metalness:0.3; roughness:0.5');
 
-      const text = document.createElement('a-text');
-      text.setAttribute('value', label);
-      text.setAttribute('align', 'center');
-      text.setAttribute('color', 'white');
-      text.setAttribute('width', '3.8');
-      text.setAttribute('position', '0 0 0.1');
-      text.setAttribute('side', 'double');
-      button.appendChild(text);
+      const t = document.createElement('a-text');
+      t.setAttribute('value', label);
+      t.setAttribute('align', 'center');
+      t.setAttribute('color', 'white');
+      t.setAttribute('width', '4');
+      t.setAttribute('position', '0 0 0.11');
+      b.appendChild(t);
 
-      button.addEventListener('click', action);
-      return button;
+      b.addEventListener('click', action);
+      return b;
     }
 
-    function showOnly(id) {
-      ['lobby', 'maps', 'backrooms', 'school', 'mall',
-       'factory', 'monsterRoom', 'mysteryRoom'].forEach(name => {
-        document.getElementById(name).setAttribute(
-          'visible', name === id
+    function title(parent, text, y, color = 'white') {
+      const t = document.createElement('a-text');
+      t.setAttribute('value', text);
+      t.setAttribute('position', `0 ${y} -4.7`);
+      t.setAttribute('align', 'center');
+      t.setAttribute('color', color);
+      t.setAttribute('width', '7');
+      parent.appendChild(t);
+    }
+
+    function showScreen(screen) {
+      const screens = [
+        'lobby', 'maps', 'monster', 'mystery',
+        'backrooms', 'school', 'mall', 'factory'
+      ];
+
+      screens.forEach(id => {
+        document.getElementById(id).setAttribute(
+          'visible', id === screen
         );
       });
     }
 
-    function buildLobby() {
+    function makeLobby() {
       const lobby = document.getElementById('lobby');
 
-      lobby.appendChild(makeButton(
-        'casualButton', 'CASUAL ESCAPE', -2, 2.5, -4.7,
-        '#168b50', () => showOnly('maps')
+      title(lobby, 'NIGHTFALL', 3.7);
+      title(lobby, 'CHOOSE A GAME MODE', 3.15, '#bbbbbb');
+
+      lobby.appendChild(button(
+        'CASUAL ESCAPE', -2.3, 2.3, -4.7, '#168b50',
+        () => showScreen('maps')
       ));
 
-      lobby.appendChild(makeButton(
-        'monsterButton', 'BE THE MONSTER', 0, 2.5, -4.7,
-        '#a32626', () => showOnly('monsterRoom')
+      lobby.appendChild(button(
+        'BE THE MONSTER', 0, 2.3, -4.7, '#a32626',
+        () => showScreen('monster')
       ));
 
-      lobby.appendChild(makeButton(
-        'mysteryButton', 'MYSTERY ROOM', 2, 2.5, -4.7,
-        '#563b88', () => showOnly('mysteryRoom')
+      lobby.appendChild(button(
+        'MYSTERY ROOM', 2.3, 2.3, -4.7, '#563b88',
+        () => showScreen('mystery')
       ));
     }
 
-    function buildMapButtons() {
+    function makeMapMenu() {
       const maps = document.getElementById('maps');
+
+      title(maps, 'CASUAL ESCAPE', 3.7);
+
       const choices = [
-        ['BACKROOMS', 'backrooms', '#c5a94b'],
+        ['BACKROOMS', 'backrooms', '#b59e58'],
         ['SCHOOL', 'school', '#3977aa'],
         ['GROCERY MALL', 'mall', '#368c55'],
         ['FACTORY', 'factory', '#777777']
       ];
 
-      choices.forEach((choice, i) => {
-        maps.appendChild(makeButton(
-          'map' + i, choice[0], 0, 3.1 - i * 0.85, -4.7,
-          choice[2], () => showOnly(choice[1])
+      choices.forEach((c, i) => {
+        maps.appendChild(button(
+          c[0], 0, 2.8 - i * 0.85, -4.7, c[2],
+          () => showScreen(c[1])
         ));
       });
 
-      maps.appendChild(makeButton(
-        'mapBack', 'BACK TO LOBBY', 0, -0.5, -4.7,
-        '#444444', () => showOnly('lobby')
+      maps.appendChild(button(
+        'BACK TO LOBBY', 0, -0.85, -4.7, '#444444',
+        () => showScreen('lobby')
       ));
     }
 
-    function buildMonsterRoom() {
-      const room = document.getElementById('monsterRoom');
-      room.appendChild(makeButton(
-        'monsterBack', 'BACK TO LOBBY', 0, 2.5, -4.7,
-        '#444444', () => showOnly('lobby')
+    function makeMonsterMenu() {
+      const m = document.getElementById('monster');
+
+      title(m, 'BE THE MONSTER', 3.6, '#ff5555');
+      title(m, 'CHOOSE YOUR MAP', 3.05);
+
+      const choices = [
+        ['BACKROOMS', 'backrooms'],
+        ['SCHOOL', 'school'],
+        ['GROCERY MALL', 'mall'],
+        ['FACTORY', 'factory']
+      ];
+
+      choices.forEach((c, i) => {
+        m.appendChild(button(
+          c[0], 0, 2.6 - i * 0.8, -4.7, '#922d2d',
+          () => showScreen(c[1])
+        ));
+      });
+
+      m.appendChild(button(
+        'BACK TO LOBBY', 0, -0.8, -4.7, '#444444',
+        () => showScreen('lobby')
       ));
-      const title = document.createElement('a-text');
-      title.setAttribute('value', 'BE THE MONSTER');
-      title.setAttribute('position', '0 3.5 -4.7');
-      title.setAttribute('align', 'center');
-      title.setAttribute('color', '#ff5555');
-      title.setAttribute('width', '6');
-      room.appendChild(title);
     }
 
-    function buildMysteryRoom() {
-      const room = document.getElementById('mysteryRoom');
-      room.appendChild(makeButton(
-        'mysteryBack', 'BACK TO LOBBY', 0, 3.2, -4.7,
-        '#444444', () => showOnly('lobby')
-      ));
+    function makeMysteryRoom() {
+      const m = document.getElementById('mystery');
 
-      const title = document.createElement('a-text');
-      title.setAttribute('value', 'MYSTERY ROOM');
-      title.setAttribute('position', '0 4 -4.7');
-      title.setAttribute('align', 'center');
-      title.setAttribute('color', 'white');
-      title.setAttribute('width', '6');
-      room.appendChild(title);
+      title(m, 'MYSTERY ROOM', 3.7);
+      title(m, 'PRESS SURPRISE FOR A RANDOM CHALLENGE', 3.1, '#bbbbbb');
 
       const table = document.createElement('a-cylinder');
-      table.setAttribute('position', '0 1 -1');
+      table.setAttribute('position', '0 1 -1.5');
       table.setAttribute('radius', '1.5');
       table.setAttribute('height', '0.18');
-      table.setAttribute('color', '#4a3024');
-      room.appendChild(table);
+      table.setAttribute('color', '#51382b');
+      m.appendChild(table);
 
       for (let i = 0; i < 8; i++) {
         const angle = i * Math.PI / 4;
-        const x = Math.sin(angle) * 2.4;
-        const z = -1 + Math.cos(angle) * 2.4;
+        const x = Math.sin(angle) * 2.5;
+        const z = -1.5 + Math.cos(angle) * 2.5;
 
         const seat = document.createElement('a-box');
-        seat.setAttribute('position', `${x} 0.6 ${z}`);
+        seat.setAttribute('position', `${x} 0.55 ${z}`);
         seat.setAttribute('width', '0.65');
         seat.setAttribute('height', '0.9');
         seat.setAttribute('depth', '0.65');
         seat.setAttribute('color', '#292929');
-        room.appendChild(seat);
+        m.appendChild(seat);
       }
 
       const prompt = document.createElement('a-text');
-      prompt.setAttribute('id', 'mysteryPrompt');
-      prompt.setAttribute('value', 'PRESS THE BUTTON FOR A SURPRISE');
-      prompt.setAttribute('position', '0 2.5 -1');
+      prompt.setAttribute('id', 'challengeText');
+      prompt.setAttribute('value', 'READY?');
+      prompt.setAttribute('position', '0 2.1 -1.5');
       prompt.setAttribute('align', 'center');
       prompt.setAttribute('color', 'white');
       prompt.setAttribute('width', '4');
-      room.appendChild(prompt);
+      m.appendChild(prompt);
 
-      room.appendChild(makeButton(
-        'surpriseButton', 'SURPRISE', 0, 1.8, -1,
-        '#65449a', () => {
-          const prompts = [
+      m.appendChild(button(
+        'SURPRISE', 0, 1.65, -1.5, '#65449a',
+        () => {
+          const challenges = [
             'CHANGE SEATS!',
             'CLAP THREE TIMES!',
             'PICK THE NEXT PLAYER!',
@@ -165,146 +190,165 @@
             'POINT TO THE CEILING!',
             'MAKE A FUNNY SOUND!'
           ];
-          document.getElementById('mysteryPrompt')
-            .setAttribute('value',
-              prompts[Math.floor(Math.random() * prompts.length)]);
+
+          prompt.setAttribute(
+            'value',
+            challenges[Math.floor(Math.random() * challenges.length)]
+          );
         }
+      ));
+
+      m.appendChild(button(
+        'BACK TO LOBBY', 0, 3.0, -4.7, '#444444',
+        () => showScreen('lobby')
       ));
     }
 
-    function buildMap(id, type) {
+    function makeMap(id, floorColor, wallColor, objectColor, kind) {
       const map = document.getElementById(id);
-      map.innerHTML = '';
 
       const floor = document.createElement('a-plane');
       floor.setAttribute('rotation', '-90 0 0');
       floor.setAttribute('width', '45');
       floor.setAttribute('height', '45');
-      floor.setAttribute('color', type.floor);
+      floor.setAttribute('color', floorColor);
       map.appendChild(floor);
 
-      for (let i = 0; i < 4; i++) {
-        const wall = document.createElement('a-box');
-        wall.setAttribute('position', `0 2 ${-12 + i * 8}`);
-        wall.setAttribute('width', '45');
-        wall.setAttribute('height', '4');
-        wall.setAttribute('depth', '0.3');
-        wall.setAttribute('color', type.wall);
-        map.appendChild(wall);
-      }
+      // Room walls
+      const walls = [
+        [0, 2, -22, 45, 4, 0.3],
+        [0, 2, 22, 45, 4, 0.3],
+        [-22, 2, 0, 0.3, 4, 45],
+        [22, 2, 0, 0.3, 4, 45]
+      ];
 
-      for (let i = 0; i < 12; i++) {
+      walls.forEach(w => {
+        const wall = document.createElement('a-box');
+        wall.setAttribute('position', `${w[0]} ${w[1]} ${w[2]}`);
+        wall.setAttribute('width', w[3]);
+        wall.setAttribute('height', w[4]);
+        wall.setAttribute('depth', w[5]);
+        wall.setAttribute('color', wallColor);
+        map.appendChild(wall);
+      });
+
+      // Decorations
+      for (let i = 0; i < 24; i++) {
+        const x = (Math.random() * 30 - 15);
+        const z = (Math.random() * 30 - 15);
+
         const object = document.createElement('a-box');
-        object.setAttribute('position',
-          `${(Math.random() * 24 - 12).toFixed(1)} 0.8 ${(Math.random() * 24 - 12).toFixed(1)}`);
-        object.setAttribute('width', type.width);
-        object.setAttribute('height', type.height);
-        object.setAttribute('depth', type.depth);
-        object.setAttribute('color', type.object);
+        object.setAttribute('position', `${x} 0.8 ${z}`);
+        object.setAttribute('width', kind === 'factory' ? 2 : 2.5);
+        object.setAttribute('height', kind === 'factory' ? 2.5 : 1.6);
+        object.setAttribute('depth', 2);
+        object.setAttribute('color', objectColor);
         map.appendChild(object);
       }
 
-      const back = makeButton(
-        id + 'Back', 'RETURN TO LOBBY', 0, 3, -4,
-        '#444444', () => showOnly('lobby')
-      );
-      map.appendChild(back);
+      if (kind === 'factory') {
+        for (let i = 0; i < 8; i++) {
+          const pipe = document.createElement('a-cylinder');
+          pipe.setAttribute('position', `${-12 + i * 3.5} 3.3 -8`);
+          pipe.setAttribute('rotation', '0 0 90');
+          pipe.setAttribute('radius', '0.18');
+          pipe.setAttribute('height', '5');
+          pipe.setAttribute('color', '#999999');
+          map.appendChild(pipe);
+        }
+      }
+
+      map.appendChild(button(
+        'RETURN TO LOBBY', 0, 2.5, -3.5, '#444444',
+        () => showScreen('lobby')
+      ));
     }
 
-    window.addEventListener('load', () => {
-      buildLobby();
-      buildMapButtons();
-      buildMonsterRoom();
-      buildMysteryRoom();
+    window.addEventListener('DOMContentLoaded', () => {
+      makeLobby();
+      makeMapMenu();
+      makeMonsterMenu();
+      makeMysteryRoom();
 
-      buildMap('backrooms', {
-        floor: '#b8ad76', wall: '#c8bd82',
-        object: '#b3a56c', width: 3, height: 2.5, depth: 3
-      });
-      buildMap('school', {
-        floor: '#777777', wall: '#d5d0c0',
-        object: '#315b83', width: 2, height: 1.5, depth: 1
-      });
-      buildMap('mall', {
-        floor: '#a7a7a7', wall: '#dedede',
-        object: '#368c55', width: 2, height: 2, depth: 2
-      });
-      buildMap('factory', {
-        floor: '#393939', wall: '#555555',
-        object: '#777777', width: 2, height: 3, depth: 2
-      });
+      makeMap('backrooms', '#b8ad76', '#c8bd82', '#a99b64', 'backrooms');
+      makeMap('school', '#777777', '#d5d0c0', '#315b83', 'school');
+      makeMap('mall', '#a7a7a7', '#dedede', '#368c55', 'mall');
+      makeMap('factory', '#393939', '#555555', '#777777', 'factory');
+
+      showScreen('lobby');
     });
   </script>
 </head>
 
 <body>
-<a-scene background="color: #101014">
+<a-scene
+  background="color: #101014"
+  renderer="colorManagement: true"
+  vr-mode-ui="enabled: true">
 
+  <!-- Lobby -->
   <a-entity id="lobby">
-    <a-plane rotation="-90 0 0" width="20" height="20"
-      color="#25282d"></a-plane>
-    <a-box position="0 2 -5" width="10" height="4"
-      depth="0.3" color="#343940"></a-box>
-    <a-box position="-5 2 0" width="0.3" height="4"
-      depth="10" color="#292d32"></a-box>
-    <a-box position="5 2 0" width="0.3" height="4"
-      depth="10" color="#292d32"></a-box>
-    <a-box position="0 4 0" width="10" height="0.3"
-      depth="10" color="#202328"></a-box>
-    <a-text value="NIGHTFALL - CASUAL LOBBY"
-      position="0 3.6 -4.7" align="center"
-      color="#ffffff" width="7"></a-text>
-    <a-text value="CHOOSE A MODE ON THE WALL"
-      position="0 1.5 -4.7" align="center"
-      color="#cccccc" width="5"></a-text>
-  </a-entity>
-
-  <a-entity id="maps" visible="false"></a-entity>
-
-  <a-entity id="monsterRoom" visible="false">
-    <a-plane rotation="-90 0 0" width="30" height="30"
-      color="#292020"></a-plane>
-    <a-box position="0 2 -5" width="12" height="4"
-      depth="0.3" color="#3b2020"></a-box>
-  </a-entity>
-
-  <a-entity id="mysteryRoom" visible="false">
     <a-plane rotation="-90 0 0" width="14" height="14"
-      color="#050505"></a-plane>
+      color="#25282d"></a-plane>
     <a-box position="0 2 -5" width="14" height="4"
-      depth="0.3" color="#080808"></a-box>
+      depth="0.3" color="#343940"></a-box>
     <a-box position="-7 2 0" width="0.3" height="4"
-      depth="14" color="#080808"></a-box>
+      depth="14" color="#292d32"></a-box>
     <a-box position="7 2 0" width="0.3" height="4"
-      depth="14" color="#080808"></a-box>
-    <a-box position="0 2 7" width="14" height="4"
+      depth="14" color="#292d32"></a-box>
+    <a-box position="0 4 0" width="14" height="0.3"
+      depth="14" color="#202328"></a-box>
+  </a-entity>
+
+  <!-- Menus -->
+  <a-entity id="maps" visible="false"></a-entity>
+  <a-entity id="monster" visible="false"></a-entity>
+
+  <!-- Mystery room -->
+  <a-entity id="mystery" visible="false">
+    <a-plane rotation="-90 0 0" width="16" height="16"
+      color="#050505"></a-plane>
+    <a-box position="0 2 -5" width="16" height="4"
+      depth="0.3" color="#080808"></a-box>
+    <a-box position="-8 2 0" width="0.3" height="4"
+      depth="16" color="#080808"></a-box>
+    <a-box position="8 2 0" width="0.3" height="4"
+      depth="16" color="#080808"></a-box>
+    <a-box position="0 2 8" width="16" height="4"
       depth="0.3" color="#080808"></a-box>
   </a-entity>
 
+  <!-- Maps -->
   <a-entity id="backrooms" visible="false"></a-entity>
   <a-entity id="school" visible="false"></a-entity>
   <a-entity id="mall" visible="false"></a-entity>
   <a-entity id="factory" visible="false"></a-entity>
 
+  <!-- Player -->
   <a-entity id="player" position="0 0 0">
     <a-camera position="0 1.6 0"
       wasd-controls="enabled: true">
-      <a-cursor color="#ffffff" raycaster="objects: .clickable"></a-cursor>
+      <a-cursor
+        color="white"
+        raycaster="objects: .clickable; far: 8">
+      </a-cursor>
     </a-camera>
 
     <a-entity laser-controls="hand: left"
       raycaster="objects: .clickable; far: 8"
       controller-click></a-entity>
+
     <a-entity laser-controls="hand: right"
       raycaster="objects: .clickable; far: 8"
       controller-click></a-entity>
   </a-entity>
 
-  <a-light type="ambient" intensity="0.55"></a-light>
+  <!-- Lighting -->
+  <a-light type="ambient" intensity="0.65"></a-light>
+  <a-light type="directional" position="2 5 3"
+    intensity="0.5"></a-light>
   <a-light type="point" position="0 3 -2"
     intensity="1.2" color="#dce6ff"></a-light>
-  <a-light type="directional" position="2 5 3"
-    intensity="0.4"></a-light>
 
 </a-scene>
 </body>
