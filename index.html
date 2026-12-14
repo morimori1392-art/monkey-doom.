@@ -104,8 +104,10 @@
     color="#c6b879">
   </a-box>
 <a-scene
-    id="nightfallMenu"
+  <a-entity
+  id="nightfallMenu"
   position="0 2 -3">
+
   <a-plane
     width="3"
     height="3"
@@ -114,11 +116,37 @@
 
   <a-text
     value="NIGHTFALL"
-    position="0 1 0.02"
+    position="0 0.8 0.02"
     align="center"
-    color="red"
+    color="white"
     width="5">
   </a-text>
+
+  <a-box
+    class="clickable"
+    position="0 0 0.1"
+    width="2"
+    height="0.6"
+    depth="0.2"
+    color="#333333">
+  </a-box>
+
+  <a-text
+    value="BACKROOMS"
+    position="0 0 0.22"
+    align="center"
+    color="white"
+    width="3">
+  </a-text>
+
+</a-entity>
+  
+
+  <a-text
+    value="NIGHTFALL"
+    position="0 1 0.02"
+    align="center"
+  
 
   <a-text
     value="BACKROOMS"
