@@ -26,8 +26,7 @@ border-radius:8px;font-size:20px
 <button onclick="enterGame()">ENTER NIGHTFALL</button>
 </div>
 
-<a-scene
-background="color:#090909"
+<a-scene background="color:#090909"
 renderer="colorManagement:true;physicallyCorrectLights:true"
 vr-mode-ui="enabled:true">
 
@@ -41,107 +40,175 @@ position="-4 8 5"></a-entity>
 align="center" width="3" color="#ff3333"
 visible="false"></a-text>
 </a-camera>
-
 <a-entity laser-controls="hand:left"
-raycaster="objects:.clickable;far:10"
-vr-click></a-entity>
-
+raycaster="objects:.clickable;far:10" vr-click></a-entity>
 <a-entity laser-controls="hand:right"
-raycaster="objects:.clickable;far:10"
-vr-click></a-entity>
+raycaster="objects:.clickable;far:10" vr-click></a-entity>
 </a-entity>
 
-<!-- GAME MODE MENU -->
+<!-- MAIN MENU -->
 <a-entity id="mainMenu" position="0 2 -3">
-<a-plane width="4.5" height="3.5" color="#090909"></a-plane>
-
-<a-text value="NIGHTFALL" position="0 1.15 0.04"
+<a-plane width="4.8" height="4.5" color="#090909"></a-plane>
+<a-text value="NIGHTFALL" position="0 1.55 0.04"
 align="center" width="5" color="#d51d1d"></a-text>
-
 <a-text value="CHOOSE YOUR GAME MODE"
-position="0 0.65 0.04" align="center"
+position="0 1.05 0.04" align="center"
 width="3.5" color="#aaaaaa"></a-text>
 
 <a-box class="clickable" data-action="casual"
-position="0 0.05 0.12" width="3" height="0.6"
+position="0 0.45 0.12" width="3.2" height="0.55"
 depth="0.12" color="#36583d"></a-box>
-<a-text value="CASUAL ESCAPE" position="0 0.05 0.2"
+<a-text value="CASUAL ESCAPE" position="0 0.45 0.2"
 align="center" width="3.5" color="white"></a-text>
 
 <a-box class="clickable" data-action="monster"
-position="0 -0.8 0.12" width="3" height="0.6"
+position="0 -0.35 0.12" width="3.2" height="0.55"
 depth="0.12" color="#850000"></a-box>
-<a-text value="BE THE MONSTER" position="0 -0.8 0.2"
+<a-text value="BE THE MONSTER" position="0 -0.35 0.2"
+align="center" width="3.5" color="white"></a-text>
+
+<a-box class="clickable" data-action="roulette"
+position="0 -1.15 0.12" width="3.2" height="0.55"
+depth="0.12" color="#333333"></a-box>
+<a-text value="MYSTERY ROULETTE" position="0 -1.15 0.2"
 align="center" width="3.5" color="white"></a-text>
 </a-entity>
 
-<!-- MAP SELECTION -->
+<!-- MAP MENU -->
 <a-entity id="mapMenu" position="0 2 -3" visible="false">
-<a-plane width="4.5" height="4.2" color="#090909"></a-plane>
-
+<a-plane width="4.5" height="4.7" color="#090909"></a-plane>
 <a-text id="mapTitle" value="CHOOSE YOUR MAP"
-position="0 1.45 0.04" align="center"
+position="0 1.8 0.04" align="center"
 width="4" color="#d51d1d"></a-text>
 
 <a-box class="clickable" data-map="backrooms"
-position="0 0.7 0.12" width="3" height="0.55"
+position="0 1.05 0.12" width="3" height="0.5"
 depth="0.12" color="#766b35"></a-box>
-<a-text value="BACKROOMS" position="0 0.7 0.2"
+<a-text value="BACKROOMS" position="0 1.05 0.2"
 align="center" width="3" color="white"></a-text>
 
 <a-box class="clickable" data-map="school"
-position="0 0 0.12" width="3" height="0.55"
+position="0 0.35 0.12" width="3" height="0.5"
 depth="0.12" color="#394b5b"></a-box>
-<a-text value="SCHOOL" position="0 0 0.2"
+<a-text value="SCHOOL" position="0 0.35 0.2"
 align="center" width="3" color="white"></a-text>
 
 <a-box class="clickable" data-map="mall"
-position="0 -0.7 0.12" width="3" height="0.55"
+position="0 -0.35 0.12" width="3" height="0.5"
 depth="0.12" color="#36583d"></a-box>
-<a-text value="GROCERY MALL" position="0 -0.7 0.2"
+<a-text value="GROCERY MALL" position="0 -0.35 0.2"
+align="center" width="3" color="white"></a-text>
+
+<a-box class="clickable" data-map="factory"
+position="0 -1.05 0.12" width="3" height="0.5"
+depth="0.12" color="#76513a"></a-box>
+<a-text value="FACTORY" position="0 -1.05 0.2"
 align="center" width="3" color="white"></a-text>
 
 <a-box class="clickable" data-action="back"
-position="0 -1.45 0.12" width="1.8" height="0.4"
+position="0 -1.75 0.12" width="1.8" height="0.4"
 depth="0.12" color="#444444"></a-box>
-<a-text value="BACK" position="0 -1.45 0.2"
+<a-text value="BACK" position="0 -1.75 0.2"
 align="center" width="2" color="white"></a-text>
 </a-entity>
 
 <!-- MAP VOTING -->
 <a-entity id="voteMenu" position="0 2 -3" visible="false">
-<a-plane width="4.5" height="4.2" color="#090909"></a-plane>
-
+<a-plane width="4.5" height="4.8" color="#090909"></a-plane>
 <a-text value="VOTE FOR THE NEXT MAP"
-position="0 1.4 0.04" align="center"
+position="0 1.7 0.04" align="center"
 width="4" color="#d51d1d"></a-text>
-
 <a-text id="voteStatus" value="Choose a map!"
-position="0 0.95 0.04" align="center"
+position="0 1.2 0.04" align="center"
 width="3" color="white"></a-text>
 
 <a-box class="clickable" data-vote="backrooms"
-position="0 0.45 0.12" width="3" height="0.55"
+position="0 0.65 0.12" width="3" height="0.5"
 depth="0.12" color="#766b35"></a-box>
-<a-text value="BACKROOMS" position="0 0.45 0.2"
+<a-text value="BACKROOMS" position="0 0.65 0.2"
 align="center" width="3" color="white"></a-text>
 
 <a-box class="clickable" data-vote="school"
-position="0 -0.25 0.12" width="3" height="0.55"
+position="0 0 0.12" width="3" height="0.5"
 depth="0.12" color="#394b5b"></a-box>
-<a-text value="SCHOOL" position="0 -0.25 0.2"
+<a-text value="SCHOOL" position="0 0 0.2"
 align="center" width="3" color="white"></a-text>
 
 <a-box class="clickable" data-vote="mall"
-position="0 -0.95 0.12" width="3" height="0.55"
+position="0 -0.65 0.12" width="3" height="0.5"
 depth="0.12" color="#36583d"></a-box>
-<a-text value="GROCERY MALL" position="0 -0.95 0.2"
+<a-text value="GROCERY MALL" position="0 -0.65 0.2"
+align="center" width="3" color="white"></a-text>
+
+<a-box class="clickable" data-vote="factory"
+position="0 -1.3 0.12" width="3" height="0.5"
+depth="0.12" color="#76513a"></a-box>
+<a-text value="FACTORY" position="0 -1.3 0.2"
+align="center" width="3" color="white"></a-text>
+</a-entity>
+
+<!-- ROULETTE ROOM -->
+<a-entity id="rouletteRoom" visible="false">
+<a-plane rotation="-90 0 0" width="18" height="18"
+color="#050505" position="0 0 0"></a-plane>
+
+<a-box position="0 2 -9" width="18" height="4" depth="0.3"
+color="#101010"></a-box>
+<a-box position="0 2 9" width="18" height="4" depth="0.3"
+color="#101010"></a-box>
+<a-box position="-9 2 0" width="0.3" height="4" depth="18"
+color="#101010"></a-box>
+<a-box position="9 2 0" width="0.3" height="4" depth="18"
+color="#101010"></a-box>
+<a-box position="0 4 0" width="18" height="0.3" depth="18"
+color="#080808"></a-box>
+
+<!-- Room lighting -->
+<a-entity position="0 3 0"
+light="type:point;color:#bb2222;intensity:1.1;distance:15"></a-entity>
+
+<!-- Large central table -->
+<a-cylinder position="0 0.85 -3" radius="2"
+height="0.25" color="#252525"></a-cylinder>
+<a-cylinder position="0 0.45 -3" radius="0.25"
+height="0.8" color="#171717"></a-cylinder>
+<a-cylinder position="0 0.99 -3" radius="1.85"
+height="0.04" color="#444444"></a-cylinder>
+
+<!-- Seats around table -->
+<a-entity id="seats"></a-entity>
+
+<!-- Safe mystery spinner -->
+<a-cylinder position="0 1.1 -3" radius="0.48"
+height="0.08" color="#850000"></a-cylinder>
+<a-cone position="0 1.3 -3" radius-bottom="0.12"
+radius-top="0" height="0.35" color="#eeeeee"></a-cone>
+
+<a-text value="MYSTERY ROULETTE"
+position="0 2.8 -5" align="center"
+width="6" color="#e52b2b"></a-text>
+
+<a-text id="rouletteResult" value="TAKE A SEAT"
+position="0 2.2 -5" align="center"
+width="5" color="white"></a-text>
+
+<a-box class="clickable" data-action="spin"
+position="0 1.3 -5" width="2" height="0.45"
+depth="0.15" color="#850000"></a-box>
+<a-text value="SPIN" position="0 1.3 -4.9"
+align="center" width="3" color="white"></a-text>
+
+<a-box class="clickable" data-action="leaveRoulette"
+position="0 0.65 -5" width="2" height="0.4"
+depth="0.15" color="#444444"></a-box>
+<a-text value="LEAVE" position="0 0.65 -4.9"
 align="center" width="3" color="white"></a-text>
 </a-entity>
 
 <a-entity id="backrooms" visible="false"></a-entity>
 <a-entity id="school" visible="false"></a-entity>
 <a-entity id="mall" visible="false"></a-entity>
+<a-entity id="factory" visible="false"></a-entity>
 
 </a-scene>
 
@@ -150,7 +217,7 @@ function enterGame(){
 document.querySelector("#enterVR").style.display="none";
 }
 
-const mapNames=["backrooms","school","mall"];
+const mapNames=["backrooms","school","mall","factory"];
 let selectedMode="";
 let currentMap="";
 let chosenVote="";
@@ -158,8 +225,6 @@ let roundTimer=null;
 let voteTimer=null;
 let roundSeconds=180;
 let voteSeconds=15;
-
-/* BUILDING TOOLS */
 
 function box(parent,x,y,z,w,h,d,color,extra=""){
 const el=document.createElement("a-box");
@@ -177,7 +242,7 @@ function light(parent,x,y,z,color="#fff0c8",intensity=0.4){
 const el=document.createElement("a-entity");
 el.setAttribute("position",`${x} ${y} ${z}`);
 el.setAttribute("light",
-`type:point;color:${color};intensity:${intensity};distance:9;decay:2`);
+`type:point;color:${color};intensity:${intensity};distance:12;decay:2`);
 parent.appendChild(el);
 }
 
@@ -205,11 +270,9 @@ box(parent,0,4.05,-12,24,0.2,24,ceiling);
 }
 
 /* BACKROOMS */
-
 function buildBackrooms(){
 const r=document.querySelector("#backrooms");
 r.setAttribute("scale","2 1 2");
-
 floor(r,"#a99e72","#877e59");
 walls(r,"#b8b084","#99916e");
 
@@ -217,7 +280,6 @@ for(let z=-22;z<=-2;z+=2){
 box(r,-11.83,2,z,0.025,3.8,1.8,"#c4bc8c");
 box(r,11.83,2,z,0.025,3.8,1.8,"#c4bc8c");
 }
-
 box(r,-5,1.5,-7,0.2,3,8,"#b5ad7f");
 box(r,-2,1.5,-12,6,3,0.2,"#c1b88b");
 box(r,4,1.5,-8,0.2,3,7,"#b8b080");
@@ -230,21 +292,17 @@ let z=-3-Math.floor(i/7)*4;
 box(r,x,0.002,z,1.4,0.006,1.3,
 i%2===0?"#a49a70":"#aaa078");
 }
-
 for(let p of [[-8,-4],[-1,-4],[7,-4],[-8,-12],[2,-12],[8,-18]]){
 lamp(r,p[0],p[1],"#fff0b7");
 }
 }
 
 /* SCHOOL */
-
 function buildSchool(){
 const r=document.querySelector("#school");
 r.setAttribute("scale","2 1 2");
-
 floor(r,"#666864","#484a47");
 walls(r,"#aaa9a1","#62635e");
-
 box(r,0,0.18,-23.8,23.5,0.16,0.08,"#40494c");
 
 for(let z=-4;z>=-20;z-=2){
@@ -253,51 +311,38 @@ let x=side*10.9;
 box(r,x,1.1,z,1.1,2.2,0.7,"#526875",
 "metalness:0.5;roughness:0.45");
 box(r,x-side*0.59,1.1,z,0.025,1.9,0.03,"#26363e");
-box(r,x-side*0.59,1.05,z+0.4,0.025,0.12,0.08,"#a6a6a0");
 }
 }
-
 for(let z=-8;z>=-20;z-=6){
 box(r,-11.82,1.15,z,0.08,2.3,1.7,"#59412f");
 box(r,11.82,1.15,z,0.08,2.3,1.7,"#59412f");
 }
-
 for(let z=-4;z>=-20;z-=4){
 lamp(r,-5,z,"#e7eee8");
 lamp(r,5,z,"#e7eee8");
 }
-
 for(let z=-6;z>=-18;z-=6){
-box(r,-11.84,2.7,z,0.04,0.7,2,"#607b88",
-"metalness:0.3;roughness:0.2");
-box(r,11.84,2.7,z,0.04,0.7,2,"#607b88",
-"metalness:0.3;roughness:0.2");
+box(r,-11.84,2.7,z,0.04,0.7,2,"#607b88");
+box(r,11.84,2.7,z,0.04,0.7,2,"#607b88");
 }
 }
 
 /* GROCERY MALL */
-
 function buildMall(){
 const r=document.querySelector("#mall");
 r.setAttribute("scale","2 1 2");
-
 floor(r,"#a3a39c","#74746d");
 walls(r,"#bcbab1","#73736e");
 
 let aisle=[-7,-2.5,2.5,7];
-
 aisle.forEach((x,index)=>{
 box(r,x,1.35,-12,0.95,2.7,13,"#584432");
-box(r,x,2.72,-12,1.05,0.08,13,"#49392b");
-
 for(let y of [0.55,1.25,1.95]){
 box(r,x,y,-12,1.05,0.07,13,"#a17b52");
 }
-
 for(let z=-6;z>=-18;z-=1.4){
 let colors=["#b6372b","#d6b43f","#34794b",
 "#416caa","#c77b35","#ded7c3"];
-
 for(let level=0;level<3;level++){
 for(let side of [-1,1]){
 let c=colors[(index+level+Math.abs(Math.round(z)))%colors.length];
@@ -310,11 +355,8 @@ box(r,x+side*0.2,0.85+level*0.7,z,
 
 for(let x of [-5,5]){
 box(r,x,0.55,-21,3.5,1.1,1.3,"#555b5d");
-box(r,x,1.14,-21,3.5,0.08,1.3,"#25292b",
-"metalness:0.3");
-box(r,x+1.1,1.35,-21,0.65,0.35,0.5,"#242b2d");
+box(r,x,1.14,-21,3.5,0.08,1.3,"#25292b");
 }
-
 box(r,0,3.15,-23.65,7,0.85,0.18,"#24432e");
 const sign=document.createElement("a-text");
 sign.setAttribute("value","GROCERY MARKET");
@@ -331,15 +373,129 @@ lamp(r,x,z,"#f1f0df");
 }
 }
 
+/* FACTORY MAP */
+function buildFactory(){
+const r=document.querySelector("#factory");
+r.setAttribute("scale","2 1 2");
+
+floor(r,"#454545","#303030");
+walls(r,"#55595b","#292d30");
+
+// Metal support pillars
+for(let x of [-10,-5,0,5,10]){
+for(let z of [-4,-12,-20]){
+box(r,x,2,z,0.35,4,0.35,"#343b40",
+"metalness:0.8;roughness:0.35");
+}
+}
+
+// Industrial machines
+for(let x of [-8,0,8]){
+box(r,x,1.2,-9,2.5,2.4,2.5,"#333b40",
+"metalness:0.65;roughness:0.4");
+box(r,x,2.45,-9,2.1,0.15,2.1,"#777d80");
+box(r,x,1.3,-7.7,0.8,0.5,0.08,"#bd3428",
+"emissive:#551111;emissiveIntensity:0.4");
+}
+
+// Conveyor belts
+for(let x of [-6,6]){
+box(r,x,0.75,-17,2,0.3,10,"#20272b",
+"metalness:0.7");
+for(let z=-13;z>=-21;z-=1.5){
+box(r,x,0.95,z,0.8,0.35,0.8,"#777777",
+"metalness:0.6");
+}
+}
+
+// Pipes along ceiling
+for(let x of [-8,-3,3,8]){
+box(r,x,3.65,-12,0.18,0.18,20,"#777d80",
+"metalness:0.8");
+}
+
+// Warning signs
+for(let z of [-5,-12,-19]){
+box(r,-11.7,2,z,0.08,1.2,1.8,"#b38b26");
+box(r,11.7,2,z,0.08,1.2,1.8,"#a62d24");
+}
+
+// Large storage crates
+for(let x of [-9,9]){
+for(let z of [-5,-12,-19]){
+box(r,x,0.8,z,1.8,1.6,1.8,"#51483a");
+box(r,x,1.65,z,1.9,0.12,1.9,"#777064");
+}
+}
+
+// Factory lights
+for(let x of [-8,-2,5,9]){
+for(let z of [-4,-12,-20]){
+lamp(r,x,z,"#e3e1ce");
+}
+}
+
+// Factory sign
+box(r,0,3.2,-23.6,7,0.8,0.15,"#303b40");
+const sign=document.createElement("a-text");
+sign.setAttribute("value","FACTORY - SECTOR 04");
+sign.setAttribute("position","0 3.1 -23.48");
+sign.setAttribute("align","center");
+sign.setAttribute("width","5");
+sign.setAttribute("color","#ffcc55");
+r.appendChild(sign);
+}
+
 buildBackrooms();
 buildSchool();
 buildMall();
+buildFactory();
 
-/* MENU AND GAME FLOW */
+/* SEATS AROUND THE TABLE */
+function buildSeats(){
+const parent=document.querySelector("#seats");
+for(let i=0;i<8;i++){
+const angle=(Math.PI*2*i)/8;
+const x=Math.sin(angle)*3.5;
+const z=-3+Math.cos(angle)*3.5;
 
+const seat=document.createElement("a-box");
+seat.setAttribute("position",`${x} 0.55 ${z}`);
+seat.setAttribute("width","0.9");
+seat.setAttribute("height","0.18");
+seat.setAttribute("depth","0.9");
+seat.setAttribute("material","color:#292929;roughness:0.7");
+parent.appendChild(seat);
+
+const back=document.createElement("a-box");
+back.setAttribute("position",`${x} 1.15 ${z-Math.cos(angle)*0.35}`);
+back.setAttribute("width","0.9");
+back.setAttribute("height","1");
+back.setAttribute("depth","0.15");
+back.setAttribute("material","color:#181818");
+parent.appendChild(back);
+
+const legs=[
+[-0.35,-0.35],[0.35,-0.35],
+[-0.35,0.35],[0.35,0.35]
+];
+legs.forEach(([lx,lz])=>{
+const leg=document.createElement("a-box");
+leg.setAttribute("position",`${x+lx} 0.25 ${z+lz}`);
+leg.setAttribute("width","0.09");
+leg.setAttribute("height","0.5");
+leg.setAttribute("depth","0.09");
+leg.setAttribute("material","color:#555555;metalness:0.7");
+parent.appendChild(leg);
+});
+}
+}
+buildSeats();
+
+/* MENU FLOW */
 function hideAll(){
-["mainMenu","mapMenu","voteMenu",
-"backrooms","school","mall"].forEach(id=>{
+["mainMenu","mapMenu","voteMenu","rouletteRoom",
+"backrooms","school","mall","factory"].forEach(id=>{
 document.querySelector("#"+id).setAttribute("visible",false);
 });
 }
@@ -359,9 +515,8 @@ clearInterval(voteTimer);
 hideAll();
 currentMap=name;
 document.querySelector("#"+name).setAttribute("visible",true);
-const hud=document.querySelector("#hud");
-hud.setAttribute("value","CASUAL ESCAPE");
-hud.setAttribute("visible",true);
+document.querySelector("#hud").setAttribute("value","CASUAL ESCAPE");
+document.querySelector("#hud").setAttribute("visible",true);
 }
 
 function startMonsterRound(name){
@@ -370,16 +525,13 @@ clearInterval(voteTimer);
 hideAll();
 currentMap=name;
 roundSeconds=180;
-
 document.querySelector("#"+name).setAttribute("visible",true);
-const hud=document.querySelector("#hud");
-hud.setAttribute("visible",true);
+document.querySelector("#hud").setAttribute("visible",true);
 updateRoundHUD();
 
 roundTimer=setInterval(()=>{
 roundSeconds--;
 updateRoundHUD();
-
 if(roundSeconds<=0){
 clearInterval(roundTimer);
 showVoting();
@@ -399,7 +551,6 @@ function showVoting(){
 hideAll();
 chosenVote="";
 voteSeconds=15;
-
 document.querySelector("#voteStatus").setAttribute(
 "value","Choose a map! 15 seconds"
 );
@@ -413,7 +564,6 @@ document.querySelector("#voteStatus").setAttribute(
 ? "Voted: "+chosenVote.toUpperCase()+" | "+voteSeconds+"s"
 : "Choose a map! "+voteSeconds+"s"
 );
-
 if(voteSeconds<=0){
 clearInterval(voteTimer);
 let nextMap=chosenVote || mapNames[
@@ -424,6 +574,38 @@ startMonsterRound(nextMap);
 },1000);
 }
 
+/* MYSTERY ROULETTE */
+function startRoulette(){
+clearInterval(roundTimer);
+clearInterval(voteTimer);
+hideAll();
+document.querySelector("#rouletteRoom").setAttribute("visible",true);
+document.querySelector("#rouletteResult").setAttribute(
+"value","TAKE A SEAT - PRESS SPIN"
+);
+document.querySelector("#hud").setAttribute("visible",false);
+}
+
+function spinMystery(){
+const events=[
+"SWITCH SEATS!",
+"EVERYONE CLAP!",
+"CHOOSE THE NEXT PLAYER!",
+"DO A FUNNY DANCE!",
+"FREE ROUND!",
+"EVERYONE STAND UP!",
+"POINT TO THE CEILING!",
+"CHANGE YOUR SEAT!",
+"MAKE A FUNNY SOUND!",
+"YOUR TURN TO PICK!"
+];
+const result=events[Math.floor(Math.random()*events.length)];
+document.querySelector("#rouletteResult").setAttribute(
+"value",result
+);
+}
+
+/* BUTTON HANDLER */
 function handleClick(target){
 const action=target.getAttribute("data-action");
 const map=target.getAttribute("data-map");
@@ -433,18 +615,28 @@ if(action==="casual"){
 showMapMenu("casual");
 return;
 }
-
 if(action==="monster"){
 showMapMenu("monster");
 return;
 }
-
+if(action==="roulette"){
+startRoulette();
+return;
+}
 if(action==="back"){
 hideAll();
 document.querySelector("#mainMenu").setAttribute("visible",true);
 return;
 }
-
+if(action==="spin"){
+spinMystery();
+return;
+}
+if(action==="leaveRoulette"){
+hideAll();
+document.querySelector("#mainMenu").setAttribute("visible",true);
+return;
+}
 if(map){
 if(selectedMode==="casual"){
 startCasual(map);
@@ -453,7 +645,6 @@ startMonsterRound(map);
 }
 return;
 }
-
 if(vote){
 chosenVote=vote;
 document.querySelector("#voteStatus").setAttribute(
@@ -462,17 +653,14 @@ document.querySelector("#voteStatus").setAttribute(
 }
 }
 
-/* CONTROLLER CLICKING */
-
+/* VR CONTROLLER CLICKING */
 AFRAME.registerComponent("vr-click",{
 init:function(){
 this.el.addEventListener("triggerdown",()=>{
 const ray=this.el.components.raycaster;
 if(!ray||!ray.intersectedEls.length)return;
-
 const target=ray.intersectedEls[0];
 if(!target.classList.contains("clickable"))return;
-
 handleClick(target);
 });
 }
