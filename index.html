@@ -98,6 +98,15 @@
 
     <a-box
       class="clickable"
+      if (target && target.id === "backroomsButton") {
+  document.getElementById("mainMenu").setAttribute("visible", false);
+  document.getElementById("backrooms").setAttribute("visible", true);
+}
+
+if (target && target.id === "schoolButton") {
+  document.getElementById("mainMenu").setAttribute("visible", false);
+  document.getElementById("school").setAttribute("visible", true);
+}
       id="backroomsButton"
       position="0 0 0.12"
       width="2"
@@ -113,8 +122,104 @@
       color="white"
       width="3">
     </a-text>
+<!-- SCHOOL MAP -->
+<a-entity id="school" visible="false">
 
+  <!-- FLOOR -->
+  <a-box
+    position="0 -0.1 0"
+    width="30"
+    height="0.2"
+    depth="30"
+    color="#777777">
+  </a-box>
+
+  <!-- WALLS -->
+  <a-box position="0 2 -15"
+    width="30" height="4" depth="0.3"
+    color="#dddddd">
+  </a-box>
+
+  <a-box position="0 2 15"
+    width="30" height="4" depth="0.3"
+    color="#dddddd">
+  </a-box>
+
+  <a-box position="-15 2 0"
+    width="0.3" height="4" depth="30"
+    color="#dddddd">
+  </a-box>
+
+  <a-box position="15 2 0"
+    width="0.3" height="4" depth="30"
+    color="#dddddd">
+  </a-box>
+
+  <!-- CLASSROOM WALLS -->
+  <a-box position="-5 2 -5"
+    width="0.3" height="4" depth="12"
+    color="#cccccc">
+  </a-box>
+
+  <a-box position="5 2 -5"
+    width="0.3" height="4" depth="12"
+    color="#cccccc">
+  </a-box>
+
+  <!-- LOCKERS -->
+  <a-box position="-2 1  -10"
+    width="1" height="2" depth="0.5"
+    color="#244d72">
+  </a-box>
+
+  <a-box position="0 1 -10"
+    width="1" height="2" depth="0.5"
+    color="#244d72">
+  </a-box>
+
+  <a-box position="2 1 -10"
+    width="1" height="2" depth="0.5"
+    color="#244d72">
+  </a-box>
+
+  <!-- CEILING LIGHTS -->
+  <a-light type="point"
+    position="0 3.5 -5"
+    intensity="1"
+    color="#ffffff">
+  </a-light>
+
+  <a-light type="ambient"
+    intensity="0.5">
+  </a-light>
+
+  <a-text
+    value="SCHOOL"
+    position="0 3 -4"
+    align="center"
+    color="white"
+    width="5">
+  </a-text>
+
+</a-entity>
     <a-text
+      <a-box
+  id="schoolButton"
+  class="clickable"
+  position="0 -0.9 0.12"
+  width="2"
+  height="0.65"
+  depth="0.15"
+  color="#444444">
+</a-box>
+
+<a-text
+  value="SCHOOL"
+  position="0 -0.9 0.22"
+  align="center"
+  color="white"
+  width="3">
+</a-text>
       value="SELECT TO PLAY"
       position="0 -0.65 0.03"
       align="center"
