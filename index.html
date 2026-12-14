@@ -14,12 +14,14 @@ function inSafeZone(x,z) {
   return Math.abs(x)<10 && z>5 && z<22;
 }
 
-// GORILLA TAG STYLE MOVEMENT
+// GORILLA TAG STYLE MOVEMENT - IMPROVED
 AFRAME.registerComponent('gtag-movement', {
   schema:{
     handRadius:{default:0.24},
     gravity:{default:9.8},
-    maxSpeed:{default:9}
+    maxSpeed:{default:9},
+    armExtension:{default:0.85},
+    pushStrength:{default:2.8}
   },
 
   init:function() {
@@ -27,7 +29,7 @@ AFRAME.registerComponent('gtag-movement', {
     this.rightHand=document.querySelector('#rightHand');
     this.previousHands=[null,null];
     this.velocity=new THREE.Vector3();
-    this.previousPlayerPosition=this.el.object3D.position.clone();
+    this.tempWorld=new THREE.Vector3();
   },
 
   tick:function(time,delta) {
@@ -36,8 +38,8 @@ AFRAME.registerComponent('gtag-movement', {
 
     const player=this.el.object3D;
     const hands=[this.leftHand,this.rightHand];
-    const totalPush=new THREE.Vector3();
     const solids=document.querySelectorAll('.solid');
+    const totalPush=new THREE.Vector3();
 
     hands.forEach((hand,index)=>{
       if(!hand || !hand.object3D)return;
@@ -54,16 +56,35 @@ AFRAME.registerComponent('gtag-movement', {
       const handMovement=localPosition.clone()
         .sub(this.previousHands[index]);
 
+      this.previousHands[index].copy(localPosition);
+
+      if(handMovement.length()>0.35)return;
+
+      // Convert hand movement into world direction
       handMovement.applyQuaternion(player.quaternion);
-      this.previousHands[index]=localPosition.clone();
 
-      if(handMovement.length()>0.5)return;
+      // VIRTUAL FLOOR REACH
+      const contactY=worldPosition.y-this.data.armExtension;
+      const floorY=0.2;
 
+      if(contactY<=floorY+0.28) {
+        // Moving hands sideways pushes player backwards
+        totalPush.x-=handMovement.x*this.data.pushStrength/dt;
+        totalPush.z-=handMovement.z*this.data.pushStrength/dt;
+
+        // Moving hands down pushes player upwards
+        if(handMovement.y<0) {
+          totalPush.y+=-handMovement.y*this.data.pushStrength/dt;
+        }
+      }
+
+      // WALL AND OBJECT PUSHING
       let strongestPush=null;
       let strongestAmount=0;
 
       solids.forEach(object=>{
         if(!object.object3D)return;
+
         if(object.closest('[visible="false"]'))return;
 
         const bounds=new THREE.Box3()
@@ -109,33 +130,41 @@ AFRAME.registerComponent('gtag-movement', {
         }
       });
 
-      if(strongestPush)totalPush.add(strongestPush);
+      if(strongestPush) {
+        totalPush.addScaledVector(
+          strongestPush,this.data.pushStrength/dt
+        );
+      }
     });
 
-    if(totalPush.length()>0) {
-      this.velocity.addScaledVector(totalPush,1/dt);
-    }
+    this.velocity.add(totalPush);
 
+    // GRAVITY
     this.velocity.y-=this.data.gravity*dt;
+
+    // SPEED LIMIT
     this.velocity.clampLength(0,this.data.maxSpeed);
 
+    // MOVE PLAYER
     player.position.addScaledVector(this.velocity,dt);
 
-    // RAISED FLOOR HEIGHT
+    // FLOOR COLLISION
     if(player.position.y<0.2) {
       player.position.y=0.2;
       if(this.velocity.y<0)this.velocity.y=0;
     }
 
+    // WORLD BOUNDARIES
     player.position.x=THREE.MathUtils.clamp(
       player.position.x,-58,58
     );
+
     player.position.z=THREE.MathUtils.clamp(
       player.position.z,-58,58
     );
 
+    // FRICTION
     this.velocity.multiplyScalar(0.985);
-    this.previousPlayerPosition.copy(player.position);
   }
 });
 
@@ -300,8 +329,14 @@ function showScreen(id) {
     );
   });
 
-  document.getElementById('player')
-    .setAttribute('position','0 0.2 12');
+  const player=document.getElementById('player');
+  player.setAttribute('position','0 0.2 12');
+
+  const movement=player.components['gtag-movement'];
+  if(movement) {
+    movement.velocity.set(0,0,0);
+    movement.previousHands=[null,null];
+  }
 }
 
 // SAFE ZONE
@@ -326,8 +361,10 @@ function buildSafeZone(f) {
 
   button(f,'CASUAL ESCAPE',-5,2.7,5.25,'#167b42',
     ()=>showScreen('maps'),3.5);
+
   button(f,'BE THE MONSTER',0,2.7,5.25,'#922727',
     ()=>showScreen('monsterMode'),3.5);
+
   button(f,'MYSTERY ROOM',5,2.7,5.25,'#563b88',
     ()=>showScreen('mystery'),3.5);
 
@@ -366,6 +403,7 @@ function makeMonster(parent,x,z,scale=1) {
   for(let i=0;i<2;i++) {
     box(monster,i===0?-0.57:0.57,1.15,0,
       0.22,1.15,0.25,'#171b1d');
+
     box(monster,i===0?-0.24:0.24,0.25,0,
       0.27,0.65,0.3,'#171b1d');
   }
@@ -377,7 +415,6 @@ function makeMonster(parent,x,z,scale=1) {
 function buildFactory() {
   const f=document.getElementById('factory');
 
-  // RAISED FACTORY FLOOR
   box(f,0,-0.05,0,120,0.5,120,'#292d30');
 
   box(f,0,4,-60,120,8,0.6,'#44494b');
@@ -406,6 +443,7 @@ function buildFactory() {
   for(let side of [-1,1]) {
     for(let z=-45;z<=40;z+=12) {
       box(f,side*43,2,z,1,4,8,'#596164');
+
       for(let y=1;y<=3;y++)
         box(f,side*43,y,z,1.2,0.12,8,'#9a7749');
 
@@ -430,6 +468,7 @@ function buildFactory() {
   for(let i=0;i<35;i++) {
     const x=(Math.random()-0.5)*90;
     const z=(Math.random()-0.5)*90;
+
     box(f,x,0.8,z,2.2,1.6,2.2,
       i%2===0?'#69553d':'#4c5558');
   }
@@ -439,6 +478,7 @@ function buildFactory() {
 
   text(f,'NIGHTFALL INDUSTRIAL FACILITY',
     0,6.1,-59.5,12,'#9affae');
+
   text(f,'SECTOR 09  //  KEEP OUT',
     0,5.3,-59.5,6,'#d5a928');
 
@@ -471,8 +511,8 @@ function buildMapMenu() {
     ['FACTORY','factory','#777777']
   ];
 
-  choices.forEach(c=>{
-    button(m,c[0],0,3.5-choices.indexOf(c)*0.85,-8.7,c[2],
+  choices.forEach((c,i)=>{
+    button(m,c[0],0,3.5-i*0.85,-8.7,c[2],
       ()=>showScreen(c[1]));
   });
 
@@ -483,8 +523,10 @@ function buildMapMenu() {
 // MONSTER MODE
 function buildMonsterMode() {
   const m=document.getElementById('monsterMode');
+
   box(m,0,-0.2,0,20,0.4,20,'#252020');
   box(m,0,3,-9,20,6,0.3,'#3b2020');
+
   text(m,'BE THE MONSTER',0,4.4,-8.7,7,'#ff5555');
   text(m,'CHOOSE YOUR MAP',0,3.6,-8.7,5);
 
@@ -503,10 +545,12 @@ function buildMystery() {
   box(m,0,3,12,24,6,0.3,'#080808');
 
   text(m,'MYSTERY ROOM',0,4,-11.7,6);
+
   cylinder(m,0,1,-1.5,1.7,0.2,'#51382b');
 
   for(let i=0;i<8;i++) {
     const a=i*Math.PI/4;
+
     box(m,Math.sin(a)*2.7,0.55,
       -1.5+Math.cos(a)*2.7,0.7,0.9,0.7,'#292929');
   }
@@ -523,6 +567,7 @@ function buildMystery() {
       'POINT TO THE CEILING!',
       'MAKE A FUNNY SOUND!'
     ];
+
     prompt.setAttribute('value',
       choices[Math.floor(Math.random()*choices.length)]);
   });
@@ -535,7 +580,6 @@ function buildMystery() {
 function buildOtherMap(id,name,floorColor,wallColor,objectColor) {
   const m=document.getElementById(id);
 
-  // RAISED MAP FLOORS
   box(m,0,0,0,100,0.4,100,floorColor);
 
   box(m,0,4,-50,100,8,0.5,wallColor);
@@ -551,6 +595,7 @@ function buildOtherMap(id,name,floorColor,wallColor,objectColor) {
   for(let i=0;i<45;i++) {
     const x=Math.random()*80-40;
     const z=Math.random()*80-40;
+
     box(m,x,1,z,2.5,2,2.5,objectColor);
   }
 
@@ -612,19 +657,23 @@ window.addEventListener('DOMContentLoaded',()=>{
     </a-camera>
 
     <a-entity id="leftHand"
-      laser-controls="hand:left"
+      laser-controls="hand: left"
       raycaster="objects:.clickable; far:12"
-      controller-click></a-entity>
+      controller-click>
+    </a-entity>
 
     <a-entity id="rightHand"
-      laser-controls="hand:right"
+      laser-controls="hand: right"
       raycaster="objects:.clickable; far:12"
-      controller-click></a-entity>
+      controller-click>
+    </a-entity>
   </a-entity>
 
   <a-light type="ambient" intensity="0.35"></a-light>
+
   <a-light type="directional"
-    position="2 8 3" intensity="0.45"></a-light>
+    position="2 8 3" intensity="0.45">
+  </a-light>
 
 </a-scene>
 </body>
