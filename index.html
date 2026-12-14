@@ -8,22 +8,28 @@
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
 
 <style>
-body { margin: 0; }
+body { margin:0; }
 </style>
 
 <script>
-// MONSTER WANDERING AI
-AFRAME.registerComponent('monster-wander', {
+// MONSTER WANDERING AND CHASING AI
+AFRAME.registerComponent('monster-ai', {
   schema: {
-    speed: {default: 0.8},
-    range: {default: 16}
+    speed: {default: 1.8},
+    chaseSpeed: {default: 3.4},
+    detect: {default: 11},
+    lose: {default: 19},
+    range: {default: 35}
   },
 
   init: function () {
-    this.target = this.newTarget();
+    this.target = this.randomTarget();
+    this.chasing = false;
+    this.player = document.querySelector('#player');
+    this.el.classList.add('monster');
   },
 
-  newTarget: function () {
+  randomTarget: function () {
     return {
       x: (Math.random() - 0.5) * this.data.range * 2,
       z: (Math.random() - 0.5) * this.data.range * 2
@@ -31,50 +37,91 @@ AFRAME.registerComponent('monster-wander', {
   },
 
   tick: function (time, delta) {
-    const p = this.el.object3D.position;
-    const dx = this.target.x - p.x;
-    const dz = this.target.z - p.z;
-    const distance = Math.sqrt(dx * dx + dz * dz);
+    if (!this.player || !this.player.object3D) return;
 
-    if (distance < 0.6) {
-      this.target = this.newTarget();
-      return;
+    const p = this.el.object3D.position;
+    const player = this.player.object3D.position;
+
+    const dxPlayer = player.x - p.x;
+    const dzPlayer = player.z - p.z;
+    const distance = Math.sqrt(dxPlayer*dxPlayer + dzPlayer*dzPlayer);
+
+    if (distance < this.data.detect) {
+      this.chasing = true;
+    } else if (distance > this.data.lose) {
+      this.chasing = false;
+      this.target = this.randomTarget();
     }
 
-    const step = this.data.speed * Math.min(delta, 50) / 1000;
-    p.x += dx / distance * step;
-    p.z += dz / distance * step;
+    let dx, dz, speed;
+
+    if (this.chasing) {
+      dx = dxPlayer;
+      dz = dzPlayer;
+      speed = this.data.chaseSpeed;
+      this.el.setAttribute('data-chasing', 'true');
+    } else {
+      dx = this.target.x - p.x;
+      dz = this.target.z - p.z;
+      speed = this.data.speed;
+      this.el.setAttribute('data-chasing', 'false');
+
+      if (Math.sqrt(dx*dx + dz*dz) < 1) {
+        this.target = this.randomTarget();
+        return;
+      }
+    }
+
+    const distanceToTarget = Math.sqrt(dx*dx + dz*dz);
+    if (distanceToTarget < 0.01) return;
+
+    const step = speed * Math.min(delta, 50) / 1000;
+
+    p.x += dx / distanceToTarget * step;
+    p.z += dz / distanceToTarget * step;
 
     this.el.object3D.rotation.y = Math.atan2(dx, dz);
   }
 });
 
-// CONTROLLER BUTTON CLICKING
 AFRAME.registerComponent('controller-click', {
   init: function () {
     this.el.addEventListener('triggerdown', () => {
       const ray = this.el.components.raycaster;
-      if (ray && ray.intersectedEls.length > 0) {
+      if (ray && ray.intersectedEls.length) {
         ray.intersectedEls[0].emit('click');
       }
     });
   }
 });
 
-function box(parent,x,y,z,w,h,d,color) {
-  const el = document.createElement('a-box');
+function box(parent,x,y,z,w,h,d,color,extra='') {
+  const el=document.createElement('a-box');
   el.setAttribute('position',`${x} ${y} ${z}`);
   el.setAttribute('width',w);
   el.setAttribute('height',h);
   el.setAttribute('depth',d);
   el.setAttribute('color',color);
-  el.setAttribute('material','roughness:0.8; metalness:0.3');
+  el.setAttribute('material',
+    'roughness:0.8; metalness:0.25; '+extra);
+  parent.appendChild(el);
+  return el;
+}
+
+function cylinder(parent,x,y,z,r,h,color,rotation='0 0 0') {
+  const el=document.createElement('a-cylinder');
+  el.setAttribute('position',`${x} ${y} ${z}`);
+  el.setAttribute('radius',r);
+  el.setAttribute('height',h);
+  el.setAttribute('rotation',rotation);
+  el.setAttribute('color',color);
+  el.setAttribute('material','roughness:0.6; metalness:0.55');
   parent.appendChild(el);
   return el;
 }
 
 function text(parent,value,x,y,z,width,color='white') {
-  const el = document.createElement('a-text');
+  const el=document.createElement('a-text');
   el.setAttribute('value',value);
   el.setAttribute('position',`${x} ${y} ${z}`);
   el.setAttribute('align','center');
@@ -84,224 +131,247 @@ function text(parent,value,x,y,z,width,color='white') {
   return el;
 }
 
-function button(parent,label,x,y,z,color,action,width=2.7) {
-  const el = box(parent,x,y,z,width,0.7,0.2,color);
+function button(parent,label,x,y,z,color,action,width=2.8) {
+  const el=box(parent,x,y,z,width,0.7,0.2,color);
   el.classList.add('clickable');
-
-  const labelText = text(parent,label,x,y,z+0.12,4,'white');
-  labelText.setAttribute('position',`${x} ${y-0.13} ${z+0.12}`);
-
+  text(parent,label,x,y-0.13,z+0.12,4,'white');
   el.addEventListener('click',action);
   return el;
 }
 
-function light(parent,x,y,z,color,intensity=0.8) {
-  const l = document.createElement('a-light');
+function light(parent,x,y,z,color,intensity=0.7) {
+  const l=document.createElement('a-light');
   l.setAttribute('type','point');
   l.setAttribute('position',`${x} ${y} ${z}`);
   l.setAttribute('color',color);
   l.setAttribute('intensity',intensity);
-  l.setAttribute('distance',18);
+  l.setAttribute('distance',22);
   parent.appendChild(l);
 }
 
 function showScreen(id) {
-  const screens = [
+  const ids=[
     'factory','maps','monsterMode','mystery',
     'backrooms','school','mall','otherFactory'
   ];
 
-  screens.forEach(name => {
+  ids.forEach(name=>{
     document.getElementById(name).setAttribute(
-      'visible',name === id
+      'visible',name===id
     );
   });
 
-  document.getElementById('player').setAttribute(
-    'position',id === 'factory' ? '0 0 7' : '0 0 7'
-  );
+  const player=document.getElementById('player');
+  player.setAttribute('position',
+    id==='factory'?'0 0 12':'0 0 12');
 }
 
 function makeMonster(parent,x,z,scale=1) {
-  const monster = document.createElement('a-entity');
+  const monster=document.createElement('a-entity');
   monster.setAttribute('position',`${x} 0 ${z}`);
   monster.setAttribute('scale',`${scale} ${scale} ${scale}`);
-  monster.setAttribute('monster-wander','speed: 0.8; range: 15');
+  monster.setAttribute(
+    'monster-ai',
+    'speed:1.2; chaseSpeed:3.6; detect:12; lose:22; range:35'
+  );
 
   // Body
-  const body = document.createElement('a-box');
-  body.setAttribute('position','0 1.1 0');
-  body.setAttribute('width','0.8');
-  body.setAttribute('height','1.5');
-  body.setAttribute('depth','0.5');
-  body.setAttribute('color','#202426');
-  monster.appendChild(body);
+  box(monster,0,1.15,0,0.85,1.5,0.55,'#171b1d');
 
   // Head
-  const head = document.createElement('a-sphere');
-  head.setAttribute('position','0 2 0');
-  head.setAttribute('radius','0.42');
-  head.setAttribute('color','#343b3d');
+  const head=document.createElement('a-sphere');
+  head.setAttribute('position','0 2.05 0');
+  head.setAttribute('radius','0.43');
+  head.setAttribute('color','#343a3c');
   monster.appendChild(head);
 
-  // Glowing eyes
-  for (let i=0;i<2;i++) {
-    const eye = document.createElement('a-sphere');
-    eye.setAttribute('position',`${i===0?-0.16:0.16} 2.08 -0.36`);
+  // Eyes
+  for(let i=0;i<2;i++) {
+    const eye=document.createElement('a-sphere');
+    eye.setAttribute('position',
+      `${i===0?-0.16:0.16} 2.12 -0.36`);
     eye.setAttribute('radius','0.075');
-    eye.setAttribute('color','#ff2929');
-    eye.setAttribute('material','emissive:#ff0000; emissiveIntensity:1.5');
+    eye.setAttribute('color','#ff2525');
+    eye.setAttribute(
+      'material',
+      'emissive:#ff0000; emissiveIntensity:1.5'
+    );
     monster.appendChild(eye);
   }
 
-  // Arms
-  for (let i=0;i<2;i++) {
-    const arm = document.createElement('a-box');
-    arm.setAttribute('position',`${i===0?-0.58:0.58} 1.1 0`);
-    arm.setAttribute('width','0.22');
-    arm.setAttribute('height','1.1');
-    arm.setAttribute('depth','0.25');
-    arm.setAttribute('color','#202426');
-    monster.appendChild(arm);
+  // Arms and legs
+  for(let i=0;i<2;i++) {
+    box(monster,i===0?-0.57:0.57,1.15,0,
+      0.22,1.15,0.25,'#171b1d');
+    box(monster,i===0?-0.24:0.24,0.25,0,
+      0.27,0.65,0.3,'#171b1d');
   }
 
   parent.appendChild(monster);
 }
 
 function buildFactory() {
-  const f = document.getElementById('factory');
+  const f=document.getElementById('factory');
 
-  // Large factory floor
-  box(f,0,-0.25,0,44,0.5,44,'#292d30');
+  // Huge factory floor
+  box(f,0,-0.25,0,120,0.5,120,'#292d30');
 
-  // Walls
-  box(f,0,3,-22,44,6,0.5,'#44494b');
-  box(f,0,3,22,44,6,0.5,'#34393c');
-  box(f,-22,3,0,0.5,6,44,'#363c3e');
-  box(f,22,3,0,0.5,6,44,'#363c3e');
+  // Outer walls
+  box(f,0,4,-60,120,8,0.6,'#44494b');
+  box(f,0,4,60,120,8,0.6,'#34393c');
+  box(f,-60,4,0,0.6,8,120,'#363c3e');
+  box(f,60,4,0,0.6,8,120,'#363c3e');
 
-  // Ceiling
-  box(f,0,6,0,44,0.3,44,'#202426');
-
-  // Ceiling pipes
-  for(let i=-16;i<=16;i+=4) {
-    const pipe = document.createElement('a-cylinder');
-    pipe.setAttribute('position',`${i} 5.5 -2`);
-    pipe.setAttribute('rotation','0 0 90');
-    pipe.setAttribute('radius','0.17');
-    pipe.setAttribute('height','38');
-    pipe.setAttribute('color','#777f82');
-    f.appendChild(pipe);
+  // Ceiling beams
+  for(let z=-50;z<=50;z+=12) {
+    box(f,0,7.5,z,115,0.35,0.5,'#555c5e');
   }
 
-  // Industrial machines
-  for(let i=0;i<6;i++) {
-    box(f,-15+i*6,1.1,-7,2.5,2.2,3,'#50585b');
-    box(f,-15+i*6,2.4,-7,1.8,0.3,2.4,'#777e80');
+  // Large overhead pipes
+  for(let x=-35;x<=35;x+=7) {
+    cylinder(f,x,7,-5,0.24,110,'#777f82','90 0 0');
   }
 
-  // Crates
-  for(let i=0;i<10;i++) {
-    const x = i%2===0 ? -15 : 15;
-    const z = -12 + Math.floor(i/2)*5;
-    box(f,x,0.9,z,2,1.8,2,'#67533c');
+  // Pillars
+  for(let x=-48;x<=48;x+=16) {
+    for(let z=-48;z<=48;z+=16) {
+      box(f,x,3,z,0.9,6,0.9,'#50575a');
+      box(f,x,6.2,z,1.5,0.3,1.5,'#747b7e');
+    }
   }
 
-  // Yellow floor hazard markings
-  for(let i=-18;i<=18;i+=3) {
-    box(f,i,0.025,-18,1,0.04,0.15,'#d5a928');
+  // Main production line
+  for(let z=-25;z<=25;z+=5) {
+    box(f,0,1.1,z,4,1.4,2,'#535a5d');
+    box(f,0,1.9,z,3.6,0.2,1.7,'#777e80');
   }
 
-  // Wall signs and lights
-  text(f,'NIGHTFALL INDUSTRIAL FACILITY',0,5.1,-21.65,8,'#9affae');
-  text(f,'SECTOR 09  //  KEEP OUT',0,4.5,-21.65,5,'#d5a928');
+  // Storage shelves
+  for(let side of [-1,1]) {
+    for(let z=-45;z<=40;z+=12) {
+      box(f,side*43,2,z,1,4,8,'#596164');
+      for(let y=1;y<=3;y++) {
+        box(f,side*43,y,z,1.2,0.12,8,'#9a7749');
+      }
 
-  light(f,0,5,-12,'#aaffbb',1.5);
-  light(f,-12,5,0,'#aaffbb',0.8);
-  light(f,12,5,0,'#aaffbb',0.8);
+      for(let j=0;j<3;j++) {
+        box(f,side*43,0.65+j*1.1,z-2+j*2,
+          1.1,0.9,1.5,'#76583d');
+      }
+    }
+  }
 
-  // GAME MODE WALL
-  text(f,'GAME MODES',0,4,-21.55,6,'#ffffff');
+  // Machine rooms around the map
+  const machines=[
+    [-28,-30],[28,-30],[-28,28],[28,28],
+    [-12,-45],[12,45],[-45,5],[45,-5]
+  ];
 
-  button(f,'CASUAL ESCAPE',-5,2.8,-21.55,'#167b42',
-    () => showScreen('maps'),3.5);
+  machines.forEach(([x,z],i)=>{
+    box(f,x,1.5,z,7,3,7,'#41494d');
+    box(f,x,3.2,z,5,0.35,5,'#8b9294');
+    box(f,x,2,z-3.55,2,0.7,0.12,
+      i%2===0?'#bd9a35':'#277b58');
+  });
 
-  button(f,'BE THE MONSTER',0,2.8,-21.55,'#922727',
-    () => showScreen('monsterMode'),3.5);
+  // Crates scattered around the facility
+  for(let i=0;i<35;i++) {
+    const x=(Math.random()-0.5)*90;
+    const z=(Math.random()-0.5)*90;
+    box(f,x,0.8,z,2.2,1.6,2.2,
+      i%2===0?'#69553d':'#4c5558');
+  }
 
-  button(f,'MYSTERY ROOM',5,2.8,-21.55,'#563b88',
-    () => showScreen('mystery'),3.5);
+  // Floor markings
+  for(let z=-50;z<=50;z+=8) {
+    box(f,0,0.025,z,0.12,0.03,110,'#d0a52c');
+  }
 
-  text(f,'PRESS A BUTTON TO CHANGE GAME MODE',0,1.8,-21.55,5,'#cccccc');
+  // Wall signs
+  text(f,'NIGHTFALL INDUSTRIAL FACILITY',
+    0,6.1,-59.5,12,'#9affae');
+  text(f,'SECTOR 09  //  KEEP OUT',
+    0,5.3,-59.5,6,'#d5a928');
 
-  // Four roaming monsters
-  makeMonster(f,-10,-4,1);
-  makeMonster(f,10,-9,1.1);
-  makeMonster(f,-13,12,0.9);
-  makeMonster(f,13,10,1.2);
+  // Mode selection wall
+  text(f,'GAME MODES',0,4.5,-59.4,7);
+  button(f,'CASUAL ESCAPE',-5,3.2,-59.3,'#167b42',
+    ()=>showScreen('maps'),3.5);
+  button(f,'BE THE MONSTER',0,3.2,-59.3,'#922727',
+    ()=>showScreen('monsterMode'),3.5);
+  button(f,'MYSTERY ROOM',5,3.2,-59.3,'#563b88',
+    ()=>showScreen('mystery'),3.5);
+  text(f,'SELECT A MODE',0,2.3,-59.4,5,'#cccccc');
+
+  // Lighting
+  for(let x=-40;x<=40;x+=20) {
+    for(let z=-40;z<=40;z+=20) {
+      light(f,x,6,z,'#b9d4cc',0.65);
+    }
+  }
+
+  // Monsters
+  makeMonster(f,-25,-20,1.1);
+  makeMonster(f,25,-30,1.2);
+  makeMonster(f,-35,35,1);
+  makeMonster(f,35,25,1.1);
+  makeMonster(f,0,42,1);
 }
 
 function buildMapMenu() {
-  const m = document.getElementById('maps');
+  const m=document.getElementById('maps');
 
-  box(m,0,-0.2,0,16,0.4,16,'#292d30');
-  box(m,0,3,-7,16,6,0.3,'#343940');
-  text(m,'CHOOSE YOUR MAP',0,4.4,-6.7,7);
+  box(m,0,-0.2,0,20,0.4,20,'#292d30');
+  box(m,0,3,-9,20,6,0.3,'#343940');
+  text(m,'CHOOSE YOUR MAP',0,4.5,-8.7,7);
 
-  const choices = [
+  const choices=[
     ['BACKROOMS','backrooms','#b59e58'],
     ['SCHOOL','school','#3977aa'],
     ['GROCERY MALL','mall','#368c55'],
     ['FACTORY','factory','#777777']
   ];
 
-  choices.forEach((c,i) => {
-    button(m,c[0],0,3.4-i*0.85,-6.7,c[2],
-      () => showScreen(c[1]));
+  choices.forEach((c,i)=>{
+    button(m,c[0],0,3.5-i*0.85,-8.7,c[2],
+      ()=>showScreen(c[1]));
   });
 
-  button(m,'BACK TO FACTORY',0,-0.8,-6.7,'#444444',
-    () => showScreen('factory'));
+  button(m,'BACK TO FACTORY',0,-0.7,-8.7,'#444444',
+    ()=>showScreen('factory'));
 }
 
 function buildMonsterMode() {
-  const m = document.getElementById('monsterMode');
-  box(m,0,-0.2,0,16,0.4,16,'#252020');
-  box(m,0,3,-7,16,6,0.3,'#3b2020');
+  const m=document.getElementById('monsterMode');
+  box(m,0,-0.2,0,20,0.4,20,'#252020');
+  box(m,0,3,-9,20,6,0.3,'#3b2020');
+  text(m,'BE THE MONSTER',0,4.4,-8.7,7,'#ff5555');
+  text(m,'CHOOSE YOUR MAP',0,3.6,-8.7,5);
 
-  text(m,'BE THE MONSTER',0,4,-6.7,7,'#ff5555');
-  text(m,'MONSTER MODE SELECTED',0,3.3,-6.7,5);
-  text(m,'Choose a map to explore.',0,2.8,-6.7,4);
-
-  button(m,'BACK TO FACTORY',0,1.5,-6.7,'#444444',
-    () => showScreen('factory'));
+  button(m,'BACK TO FACTORY',0,2.2,-8.7,'#444444',
+    ()=>showScreen('factory'));
 }
 
 function buildMystery() {
-  const m = document.getElementById('mystery');
+  const m=document.getElementById('mystery');
 
-  box(m,0,-0.2,0,16,0.4,16,'#050505');
-  box(m,0,2,-8,16,4,0.3,'#080808');
-  box(m,-8,2,0,0.3,4,16,'#080808');
-  box(m,8,2,0,0.3,4,16,'#080808');
-  box(m,0,2,8,16,4,0.3,'#080808');
+  box(m,0,-0.2,0,24,0.4,24,'#050505');
+  box(m,0,3,-12,24,6,0.3,'#080808');
+  box(m,-12,3,0,0.3,6,24,'#080808');
+  box(m,12,3,0,0.3,6,24,'#080808');
+  box(m,0,3,12,24,6,0.3,'#080808');
 
-  text(m,'MYSTERY ROOM',0,3.4,-7.7,6);
+  text(m,'MYSTERY ROOM',0,4,-11.7,6);
 
-  const table = document.createElement('a-cylinder');
-  table.setAttribute('position','0 1 -1.5');
-  table.setAttribute('radius','1.5');
-  table.setAttribute('height','0.2');
-  table.setAttribute('color','#51382b');
-  m.appendChild(table);
+  cylinder(m,0,1,-1.5,1.7,0.2,'#51382b');
 
   for(let i=0;i<8;i++) {
     const a=i*Math.PI/4;
-    box(m,Math.sin(a)*2.5,0.55,
-      -1.5+Math.cos(a)*2.5,0.65,0.9,0.65,'#292929');
+    box(m,Math.sin(a)*2.7,0.55,
+      -1.5+Math.cos(a)*2.7,0.7,0.9,0.7,'#292929');
   }
 
-  const prompt = text(m,'READY?',0,2.2,-1.5,4,'#9dffae');
+  const prompt=text(m,'READY?',0,2.2,-1.5,4,'#9dffae');
 
   button(m,'SURPRISE',0,1.65,-1.5,'#65449a',()=>{
     const choices=[
@@ -317,31 +387,44 @@ function buildMystery() {
       choices[Math.floor(Math.random()*choices.length)]);
   });
 
-  button(m,'BACK TO FACTORY',0,3,-7,'#444444',
-    () => showScreen('factory'));
+  button(m,'BACK TO FACTORY',0,4,-11.7,'#444444',
+    ()=>showScreen('factory'));
 }
 
 function buildOtherMap(id,name,floorColor,wallColor,objectColor) {
   const m=document.getElementById(id);
 
-  box(m,0,-0.2,0,40,0.4,40,floorColor);
-  box(m,0,3,-20,40,6,0.4,wallColor);
-  box(m,0,3,20,40,6,0.4,wallColor);
-  box(m,-20,3,0,0.4,6,40,wallColor);
-  box(m,20,3,0,0.4,6,40,wallColor);
+  box(m,0,-0.2,0,100,0.4,100,floorColor);
+  box(m,0,4,-50,100,8,0.5,wallColor);
+  box(m,0,4,50,100,8,0.5,wallColor);
+  box(m,-50,4,0,0.5,8,100,wallColor);
+  box(m,50,4,0,0.5,8,100,wallColor);
 
-  for(let i=0;i<18;i++) {
-    const x=Math.random()*26-13;
-    const z=Math.random()*26-13;
-    box(m,x,1,z,2,2,2,objectColor);
+  // Corridors and rooms
+  for(let z=-35;z<=35;z+=14) {
+    box(m,-25,2,z,0.5,4,14,wallColor);
+    box(m,25,2,z,0.5,4,14,wallColor);
   }
 
-  makeMonster(m,-8,-8);
-  makeMonster(m,8,8);
-  text(m,name,0,5,-19.5,7);
+  // More objects to explore
+  for(let i=0;i<45;i++) {
+    const x=Math.random()*80-40;
+    const z=Math.random()*80-40;
+    box(m,x,1,z,2.5,2,2.5,objectColor);
+  }
 
-  button(m,'BACK TO FACTORY',0,3,-19.5,'#444444',
-    () => showScreen('factory'));
+  for(let x=-40;x<=40;x+=20) {
+    light(m,x,6,0,'#b9d4cc',0.6);
+  }
+
+  makeMonster(m,-15,-15);
+  makeMonster(m,15,15);
+  makeMonster(m,-30,30);
+
+  text(m,name,0,6,-49.5,7);
+
+  button(m,'BACK TO FACTORY',0,4,-49.4,'#444444',
+    ()=>showScreen('factory'));
 }
 
 window.addEventListener('DOMContentLoaded',()=>{
@@ -350,11 +433,13 @@ window.addEventListener('DOMContentLoaded',()=>{
   buildMonsterMode();
   buildMystery();
 
-  buildOtherMap('backrooms','BACKROOMS','#b8ad76','#c8bd82','#a99b64');
-  buildOtherMap('school','SCHOOL','#777777','#d5d0c0','#315b83');
-  buildOtherMap('mall','GROCERY MALL','#a7a7a7','#dedede','#368c55');
+  buildOtherMap('backrooms','BACKROOMS',
+    '#b8ad76','#c8bd82','#a99b64');
+  buildOtherMap('school','SCHOOL',
+    '#777777','#d5d0c0','#315b83');
+  buildOtherMap('mall','GROCERY MALL',
+    '#a7a7a7','#dedede','#368c55');
 
-  // Start directly in Casual Mode
   showScreen('factory');
 });
 </script>
@@ -362,7 +447,8 @@ window.addEventListener('DOMContentLoaded',()=>{
 
 <body>
 <a-scene
-  background="color: #101014"
+  background="color: #080b0d"
+  fog="type: exponential; color: #101719; density: 0.012"
   renderer="colorManagement: true"
   vr-mode-ui="enabled: true">
 
@@ -376,7 +462,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   <a-entity id="mall" visible="false"></a-entity>
   <a-entity id="otherFactory" visible="false"></a-entity>
 
-  <a-entity id="player" position="0 0 7">
+  <a-entity id="player" position="0 0 12">
     <a-camera position="0 1.6 0"
       wasd-controls="enabled: true">
       <a-cursor color="white"
@@ -393,9 +479,9 @@ window.addEventListener('DOMContentLoaded',()=>{
       controller-click></a-entity>
   </a-entity>
 
-  <a-light type="ambient" intensity="0.55"></a-light>
-  <a-light type="directional" position="2 5 3"
-    intensity="0.5"></a-light>
+  <a-light type="ambient" intensity="0.35"></a-light>
+  <a-light type="directional"
+    position="2 8 3" intensity="0.45"></a-light>
 
 </a-scene>
 </body>
