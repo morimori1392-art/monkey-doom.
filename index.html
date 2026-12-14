@@ -14,126 +14,158 @@ function inSafeZone(x,z) {
   return Math.abs(x)<10 && z>5 && z<22;
 }
 
-// QUEST CONTROLLER MOVEMENT
+// GORILLA TAG STYLE ARM MOVEMENT
 AFRAME.registerComponent('gtag-movement', {
+  schema: {
+    handRadius: {default:0.24},
+    gravity: {default:9.8},
+    maxSpeed: {default:9}
+  },
+
   init:function() {
     this.leftHand=document.querySelector('#leftHand');
     this.rightHand=document.querySelector('#rightHand');
-    this.camera=document.querySelector('#camera');
-    this.lastTime=0;
-    this.leftX=0;
-    this.leftY=0;
-    this.rightX=0;
-    this.rightY=0;
 
-    this.onLeftMove=e=>{
-      this.leftX=e.detail.x;
-      this.leftY=e.detail.y;
-    };
-
-    this.onRightMove=e=>{
-      this.rightX=e.detail.x;
-      this.rightY=e.detail.y;
-    };
-
-    this.leftHand.addEventListener(
-      'thumbstickmoved',this.onLeftMove
-    );
-    this.rightHand.addEventListener(
-      'thumbstickmoved',this.onRightMove
-    );
+    this.previousHands=[null,null];
+    this.velocity=new THREE.Vector3();
+    this.previousPlayerPosition=this.el.object3D.position.clone();
   },
 
   tick:function(time,delta) {
-    const dt=Math.min(delta,50)/1000;
+    const dt=Math.min(delta/1000,0.04);
+    if(dt<=0)return;
+
     const player=this.el.object3D;
+    const hands=[this.leftHand,this.rightHand];
 
-    // Read Quest controller gamepads directly
-    let gamepads=navigator.getGamepads ?
-      Array.from(navigator.getGamepads()).filter(Boolean) : [];
+    const playerMovement=player.position.clone()
+      .sub(this.previousPlayerPosition);
 
-    let moveX=this.leftX;
-    let moveY=this.leftY;
-    let turnX=this.rightX;
+    const solids=document.querySelectorAll('.solid');
 
-    for(const pad of gamepads) {
-      if(!pad.axes || pad.axes.length<2) continue;
+    const totalPush=new THREE.Vector3();
 
-      const hand=pad.hand;
-      let x=0,y=0;
+    hands.forEach((hand,index)=>{
+      if(!hand || !hand.object3D)return;
 
-      // Quest controllers commonly expose stick axes
-      if(pad.axes.length>=4) {
-        x=pad.axes[2];
-        y=pad.axes[3];
+      // Hand position in the player's local space
+      const localPosition=hand.object3D.position.clone();
 
-        if(Math.abs(x)<0.08 && Math.abs(y)<0.08) {
-          x=pad.axes[0];
-          y=pad.axes[1];
+      // Convert to world position
+      const worldPosition=new THREE.Vector3();
+      hand.object3D.getWorldPosition(worldPosition);
+
+      if(!this.previousHands[index]) {
+        this.previousHands[index]=localPosition.clone();
+        return;
+      }
+
+      // Calculate arm movement without counting player movement
+      const handMovement=localPosition.clone()
+        .sub(this.previousHands[index]);
+
+      handMovement.applyQuaternion(player.quaternion);
+
+      this.previousHands[index]=localPosition.clone();
+
+      if(handMovement.length()>0.5)return;
+
+      let strongestPush=null;
+      let strongestAmount=0;
+
+      solids.forEach(object=>{
+        if(!object.object3D)return;
+
+        // Ignore objects in hidden maps
+        if(object.closest('[visible="false"]'))return;
+
+        const bounds=new THREE.Box3()
+          .setFromObject(object.object3D);
+
+        bounds.expandByScalar(this.data.handRadius);
+
+        if(!bounds.containsPoint(worldPosition))return;
+
+        // Find the closest surface of the expanded box
+        const distances=[
+          worldPosition.x-bounds.min.x,
+          bounds.max.x-worldPosition.x,
+          worldPosition.y-bounds.min.y,
+          bounds.max.y-worldPosition.y,
+          worldPosition.z-bounds.min.z,
+          bounds.max.z-worldPosition.z
+        ];
+
+        let face=0;
+        for(let i=1;i<6;i++) {
+          if(distances[i]<distances[face])face=i;
         }
-      } else {
-        x=pad.axes[0];
-        y=pad.axes[1];
-      }
 
-      if(hand==='left') {
-        moveX=x;
-        moveY=y;
-      } else if(hand==='right') {
-        turnX=x;
+        const normals=[
+          new THREE.Vector3(-1,0,0),
+          new THREE.Vector3(1,0,0),
+          new THREE.Vector3(0,-1,0),
+          new THREE.Vector3(0,1,0),
+          new THREE.Vector3(0,0,-1),
+          new THREE.Vector3(0,0,1)
+        ];
+
+        const normal=normals[face];
+
+        // Only push when the hand moves INTO the surface
+        const intoSurface=handMovement.dot(normal);
+
+        if(intoSurface<0) {
+          const amount=-intoSurface;
+
+          if(amount>strongestAmount) {
+            strongestAmount=amount;
+            strongestPush=normal.clone().multiplyScalar(amount);
+          }
+        }
+      });
+
+      if(strongestPush) {
+        totalPush.add(strongestPush);
       }
+    });
+
+    // Push player opposite to the hand movement
+    if(totalPush.length()>0) {
+      this.velocity.addScaledVector(
+        totalPush,
+        1/dt
+      );
     }
 
-    // Dead zone
-    if(Math.abs(moveX)<0.15) moveX=0;
-    if(Math.abs(moveY)<0.15) moveY=0;
-    if(Math.abs(turnX)<0.2) turnX=0;
+    // Gravity
+    this.velocity.y-=this.data.gravity*dt;
 
-    // Camera direction
-    const direction=new THREE.Vector3();
-    this.camera.object3D.getWorldDirection(direction);
-    direction.y=0;
-    direction.normalize();
+    // Speed limit
+    this.velocity.clampLength(0,this.data.maxSpeed);
 
-    const forwardX=-direction.x;
-    const forwardZ=-direction.z;
-    const rightX=-forwardZ;
-    const rightZ=forwardX;
+    // Move player
+    player.position.addScaledVector(this.velocity,dt);
 
-    // Walk using left thumbstick
-    let dx=forwardX*(-moveY)+rightX*moveX;
-    let dz=forwardZ*(-moveY)+rightZ*moveX;
-
-    const length=Math.sqrt(dx*dx+dz*dz);
-
-    if(length>0.05) {
-      dx/=Math.max(1,length);
-      dz/=Math.max(1,length);
-
-      const speed=4.5;
-      player.position.x+=dx*speed*dt;
-      player.position.z+=dz*speed*dt;
+    // Floor protection
+    if(player.position.y<0) {
+      player.position.y=0;
+      if(this.velocity.y<0)this.velocity.y=0;
     }
 
-    // Turn using right thumbstick
-    this.el.object3D.rotation.y-=turnX*2.2*dt;
-
-    // Keep player inside factory boundaries
+    // Factory boundaries
     player.position.x=THREE.MathUtils.clamp(
       player.position.x,-58,58
     );
+
     player.position.z=THREE.MathUtils.clamp(
       player.position.z,-58,58
     );
-  },
 
-  remove:function() {
-    this.leftHand.removeEventListener(
-      'thumbstickmoved',this.onLeftMove
-    );
-    this.rightHand.removeEventListener(
-      'thumbstickmoved',this.onRightMove
-    );
+    // Friction
+    this.velocity.multiplyScalar(0.985);
+
+    this.previousPlayerPosition.copy(player.position);
   }
 });
 
@@ -161,7 +193,7 @@ AFRAME.registerComponent('monster-ai', {
   },
 
   tick:function(time,delta) {
-    if(!this.player) return;
+    if(!this.player)return;
 
     const p=this.el.object3D.position;
     const player=this.player.object3D.position;
@@ -599,8 +631,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   <a-entity id="otherFactory" visible="false"></a-entity>
 
   <a-entity id="player" position="0 0 12" gtag-movement>
-    <a-camera id="camera" position="0 1.6 0"
-      wasd-controls="enabled:true">
+    <a-camera id="camera" position="0 1.6 0">
       <a-cursor color="white"
         raycaster="objects:.clickable; far:12">
       </a-cursor>
