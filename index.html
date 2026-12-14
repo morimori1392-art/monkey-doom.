@@ -14,70 +14,125 @@ function inSafeZone(x,z) {
   return Math.abs(x)<10 && z>5 && z<22;
 }
 
-// GORILLA TAG STYLE ARM MOVEMENT
+// QUEST CONTROLLER MOVEMENT
 AFRAME.registerComponent('gtag-movement', {
   init:function() {
-    this.hands=[
-      document.querySelector('#leftHand'),
-      document.querySelector('#rightHand')
-    ];
-    this.previous=[null,null];
-    this.velocity=new THREE.Vector3();
-    this.boxes=[];
-    this.ready=false;
+    this.leftHand=document.querySelector('#leftHand');
+    this.rightHand=document.querySelector('#rightHand');
+    this.camera=document.querySelector('#camera');
+    this.lastTime=0;
+    this.leftX=0;
+    this.leftY=0;
+    this.rightX=0;
+    this.rightY=0;
+
+    this.onLeftMove=e=>{
+      this.leftX=e.detail.x;
+      this.leftY=e.detail.y;
+    };
+
+    this.onRightMove=e=>{
+      this.rightX=e.detail.x;
+      this.rightY=e.detail.y;
+    };
+
+    this.leftHand.addEventListener(
+      'thumbstickmoved',this.onLeftMove
+    );
+    this.rightHand.addEventListener(
+      'thumbstickmoved',this.onRightMove
+    );
   },
 
   tick:function(time,delta) {
-    if(!this.hands[0] || !this.hands[1]) return;
+    const dt=Math.min(delta,50)/1000;
+    const player=this.el.object3D;
 
-    if(!this.ready) {
-      this.boxes=Array.from(
-        document.querySelectorAll('.solid')
-      ).map(el=>({el,bounds:new THREE.Box3()}));
-      this.ready=true;
+    // Read Quest controller gamepads directly
+    let gamepads=navigator.getGamepads ?
+      Array.from(navigator.getGamepads()).filter(Boolean) : [];
+
+    let moveX=this.leftX;
+    let moveY=this.leftY;
+    let turnX=this.rightX;
+
+    for(const pad of gamepads) {
+      if(!pad.axes || pad.axes.length<2) continue;
+
+      const hand=pad.hand;
+      let x=0,y=0;
+
+      // Quest controllers commonly expose stick axes
+      if(pad.axes.length>=4) {
+        x=pad.axes[2];
+        y=pad.axes[3];
+
+        if(Math.abs(x)<0.08 && Math.abs(y)<0.08) {
+          x=pad.axes[0];
+          y=pad.axes[1];
+        }
+      } else {
+        x=pad.axes[0];
+        y=pad.axes[1];
+      }
+
+      if(hand==='left') {
+        moveX=x;
+        moveY=y;
+      } else if(hand==='right') {
+        turnX=x;
+      }
     }
 
-    const movement=new THREE.Vector3();
+    // Dead zone
+    if(Math.abs(moveX)<0.15) moveX=0;
+    if(Math.abs(moveY)<0.15) moveY=0;
+    if(Math.abs(turnX)<0.2) turnX=0;
 
-    this.hands.forEach((hand,i)=>{
-      if(!hand.object3D) return;
+    // Camera direction
+    const direction=new THREE.Vector3();
+    this.camera.object3D.getWorldDirection(direction);
+    direction.y=0;
+    direction.normalize();
 
-      const position=new THREE.Vector3();
-      hand.object3D.getWorldPosition(position);
+    const forwardX=-direction.x;
+    const forwardZ=-direction.z;
+    const rightX=-forwardZ;
+    const rightZ=forwardX;
 
-      let touching=false;
+    // Walk using left thumbstick
+    let dx=forwardX*(-moveY)+rightX*moveX;
+    let dz=forwardZ*(-moveY)+rightZ*moveX;
 
-      for(const item of this.boxes) {
-        if(!item.el.isConnected ||
-           !item.el.object3D.visible) continue;
+    const length=Math.sqrt(dx*dx+dz*dz);
 
-        item.bounds.setFromObject(item.el.object3D);
+    if(length>0.05) {
+      dx/=Math.max(1,length);
+      dz/=Math.max(1,length);
 
-        if(item.bounds.distanceToPoint(position)<0.18) {
-          touching=true;
-          break;
-        }
-      }
+      const speed=4.5;
+      player.position.x+=dx*speed*dt;
+      player.position.z+=dz*speed*dt;
+    }
 
-      if(this.previous[i] && touching) {
-        movement.x-=position.x-this.previous[i].x;
-        movement.z-=position.z-this.previous[i].z;
-      }
-
-      this.previous[i]=position.clone();
-    });
-
-    const speed=Math.min(delta,50)/16.67;
-
-    this.el.object3D.position.x+=movement.x*2.2*speed;
-    this.el.object3D.position.z+=movement.z*2.2*speed;
+    // Turn using right thumbstick
+    this.el.object3D.rotation.y-=turnX*2.2*dt;
 
     // Keep player inside factory boundaries
-    this.el.object3D.position.x=THREE.MathUtils.clamp(
-      this.el.object3D.position.x,-58,58
+    player.position.x=THREE.MathUtils.clamp(
+      player.position.x,-58,58
     );
-    this.el.object3D.position.z=THREE.MathUtils.clamp(
-      this.el.object3D.position.z,-58,58
+    player.position.z=THREE.MathUtils.clamp(
+      player.position.z,-58,58
+    );
+  },
+
+  remove:function() {
+    this.leftHand.removeEventListener(
+      'thumbstickmoved',this.onLeftMove
+    );
+    this.rightHand.removeEventListener(
+      'thumbstickmoved',this.onRightMove
     );
   }
 });
@@ -245,9 +300,6 @@ function showScreen(id) {
 
   const player=document.getElementById('player');
   player.setAttribute('position','0 0 12');
-
-  const movement=player.components['gtag-movement'];
-  if(movement) movement.previous=[null,null];
 }
 
 // SAFE ZONE
@@ -547,7 +599,8 @@ window.addEventListener('DOMContentLoaded',()=>{
   <a-entity id="otherFactory" visible="false"></a-entity>
 
   <a-entity id="player" position="0 0 12" gtag-movement>
-    <a-camera position="0 1.6 0">
+    <a-camera id="camera" position="0 1.6 0"
+      wasd-controls="enabled:true">
       <a-cursor color="white"
         raycaster="objects:.clickable; far:12">
       </a-cursor>
