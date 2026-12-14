@@ -3,7 +3,8 @@
 <html>
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
   <title>NIGHTFALL VR</title>
 
   <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
@@ -11,30 +12,26 @@
   <style>
     body {
       margin: 0;
-      font-family: Arial, sans-serif;
       background: black;
+      font-family: Arial, sans-serif;
     }
 
     #vrGate {
       position: fixed;
       inset: 0;
-      z-index: 5;
+      z-index: 10;
       display: flex;
       align-items: center;
       justify-content: center;
       text-align: center;
       color: white;
-      background: rgba(0,0,0,0.9);
+      background: rgba(0,0,0,0.92);
       pointer-events: none;
     }
 
     #vrGate h1 {
       font-size: 42px;
       letter-spacing: 6px;
-    }
-
-    #vrGate p {
-      color: #aaa;
     }
   </style>
 </head>
@@ -49,192 +46,183 @@
     <p>Meta Quest 3</p>
   </div>
 </div>
-<a-entity
 
+<a-scene
+  background="color: #111111"
+  renderer="colorManagement: true">
 
   <!-- PLAYER -->
-  <a-entity id="player" position="0 0 0">
+  <a-entity id="player"
+            position="0 0 0"
+            hand-locomotion>
 
-    <a-camera
-      position="0 1.6 0"
-      look-controls>
+    <a-camera position="0 1.6 0"
+              look-controls>
     </a-camera>
 
     <!-- LEFT CONTROLLER -->
     <a-entity
       id="leftHand"
-      tracked-controls="hand: left">
-
-      <a-sphere
-        radius="0.09"
-        color="#33aaff"
-        material="roughness: 0.5">
-      </a-sphere>
-
+      laser-controls="hand: left"
+      raycaster="objects: .clickable; far: 10"
+      vr-click>
     </a-entity>
 
     <!-- RIGHT CONTROLLER -->
     <a-entity
       id="rightHand"
-      tracked-controls="hand: right">
-
-      <a-sphere
-        radius="0.09"
-        color="#ff4444"
-        material="roughness: 0.5">
-      </a-sphere>
-
+      laser-controls="hand: right"
+      raycaster="objects: .clickable; far: 10"
+      vr-click>
     </a-entity>
 
   </a-entity>
 
-  <!-- BACKROOMS FLOOR -->
-  <a-plane
-    class="pushable"
-    rotation="-90 0 0"
-    width="30"
-    height="30"
-    color="#827b55">
-  </a-plane>
+  <!-- MAIN MENU -->
+  <a-entity id="mainMenu"
+            position="0 2 -3">
 
-  <!-- BACKROOMS WALLS -->
-  <a-box class="pushable"
-    position="0 2 -15"
-    width="30" height="4" depth="0.3"
-    color="#c6b879">
-  </a-box>
-<a-scene
-  <a-entity
-  id="nightfallMenu"
-  position="0 2 -3">
+    <a-plane
+      width="3"
+      height="3"
+      color="#111111">
+    </a-plane>
 
-  <a-plane
-    width="3"
-    height="3"
-    color="#111111">
-  </a-plane>
+    <a-text
+      value="NIGHTFALL"
+      position="0 0.85 0.03"
+      align="center"
+      color="white"
+      width="5">
+    </a-text>
 
-  <a-text
-    value="NIGHTFALL"
-    position="0 0.8 0.02"
-    align="center"
-    color="white"
-    width="5">
-  </a-text>
+    <a-box
+      class="clickable"
+      id="backroomsButton"
+      position="0 0 0.12"
+      width="2"
+      height="0.65"
+      depth="0.15"
+      color="#444444">
+    </a-box>
 
-  <a-box
-    class="clickable"
-    position="0 0 0.1"
-    width="2"
-    height="0.6"
-    depth="0.2"
-    color="#333333">
-  </a-box>
+    <a-text
+      value="BACKROOMS"
+      position="0 0 0.22"
+      align="center"
+      color="white"
+      width="3">
+    </a-text>
 
-  <a-text
-    value="BACKROOMS"
-    position="0 0 0.22"
-    align="center"
-    color="white"
-    width="3">
-  </a-text>
+    <a-text
+      value="SELECT TO PLAY"
+      position="0 -0.65 0.03"
+      align="center"
+      color="#aaaaaa"
+      width="3">
+    </a-text>
 
-</a-entity>
-  
+  </a-entity>
 
-  <a-text
-    value="NIGHTFALL"
-    position="0 1 0.02"
-    align="center"
-  
+  <!-- BACKROOMS -->
+  <a-entity id="backrooms" visible="false">
 
-  <a-text
-    value="BACKROOMS"
-    position="0 0.4 0.02"
-    align="center"
-    color="white"
-    width="4">
-  </a-text>
-</a-entity><a-entity
+    <!-- FLOOR -->
+    <a-plane
+      class="pushable"
+      rotation="-90 0 0"
+      width="30"
+      height="30"
+      color="#827b55">
+    </a-plane>
 
-  <a-box class="pushable"
-    position="0 2 15"
-    width="30" height="4" depth="0.3"
-    color="#c6b879">
-  </a-box>
+    <!-- WALLS -->
+    <a-box class="pushable"
+      position="0 2 -15"
+      width="30" height="4" depth="0.3"
+      color="#c6b879">
+    </a-box>
 
-  <a-box class="pushable"
-    position="-15 2 0"
-    width="0.3" height="4" depth="30"
-    color="#c6b879">
-  </a-box>
+    <a-box class="pushable"
+      position="0 2 15"
+      width="30" height="4" depth="0.3"
+      color="#c6b879">
+    </a-box>
 
-  <a-box class="pushable"
-    position="15 2 0"
-    width="0.3" height="4" depth="30"
-    color="#c6b879">
-  </a-box>
+    <a-box class="pushable"
+      position="-15 2 0"
+      width="0.3" height="4" depth="30"
+      color="#c6b879">
+    </a-box>
 
-  <!-- CORRIDOR WALLS -->
-  <a-box class="pushable"
-    position="-5 2 -5"
-    width="0.3" height="4" depth="12"
-    color="#c6b879">
-  </a-box>
+    <a-box class="pushable"
+      position="15 2 0"
+      width="0.3" height="4" depth="30"
+      color="#c6b879">
+    </a-box>
 
-  <a-box class="pushable"
-    position="5 2 -5"
-    width="0.3" height="4" depth="12"
-    color="#c6b879">
-  </a-box>
+    <!-- CORRIDOR WALLS -->
+    <a-box class="pushable"
+      position="-5 2 -5"
+      width="0.3" height="4" depth="12"
+      color="#c6b879">
+    </a-box>
 
-  <!-- CEILING -->
-  <a-plane
-    position="0 4 0"
-    rotation="90 0 0"
-    width="30"
-    height="30"
-    color="#aaa18a">
-  </a-plane>
+    <a-box class="pushable"
+      position="5 2 -5"
+      width="0.3" height="4" depth="12"
+      color="#c6b879">
+    </a-box>
 
-  <!-- LIGHTS -->
-  <a-box
-    position="0 3.9 -3"
-    width="3"
-    height="0.08"
-    depth="1"
-    color="#ffffdd"
-    material="emissive: #ffffdd; emissiveIntensity: 1">
-  </a-box>
+    <!-- CEILING -->
+    <a-plane
+      position="0 4 0"
+      rotation="90 0 0"
+      width="30"
+      height="30"
+      color="#aaa18a">
+    </a-plane>
 
-  <a-box
-    position="0 3.9 -10"
-    width="3"
-    height="0.08"
-    depth="1"
-    color="#ffffdd"
-    material="emissive: #ffffdd; emissiveIntensity: 1">
-  </a-box>
+    <!-- LIGHTS -->
+    <a-box
+      position="0 3.9 -3"
+      width="3"
+      height="0.08"
+      depth="1"
+      color="#ffffdd"
+      material="emissive: #ffffdd; emissiveIntensity: 1">
+    </a-box>
 
-  <a-light
-    type="ambient"
-    color="#ffffff"
-    intensity="0.55">
-  </a-light>
+    <a-box
+      position="0 3.9 -10"
+      width="3"
+      height="0.08"
+      depth="1"
+      color="#ffffdd"
+      material="emissive: #ffffdd; emissiveIntensity: 1">
+    </a-box>
 
-  <a-light
-    type="point"
-    position="0 3.5 -5"
-    color="#fff0c0"
-    intensity="1.1"
-    distance="25">
-  </a-light>
+    <a-light
+      type="ambient"
+      color="#ffffff"
+      intensity="0.55">
+    </a-light>
+
+    <a-light
+      type="point"
+      position="0 3.5 -5"
+      color="#fff0c0"
+      intensity="1.1"
+      distance="25">
+    </a-light>
+
+  </a-entity>
 
 </a-scene>
 
 <script>
 
-// VR ONLY GATE
+// VR GATE
 const scene = document.querySelector("a-scene");
 const gate = document.getElementById("vrGate");
 
@@ -246,32 +234,53 @@ scene.addEventListener("exit-vr", () => {
   gate.style.display = "flex";
 });
 
+// MENU BUTTON
+AFRAME.registerComponent("vr-click", {
+  init: function () {
+    this.el.addEventListener("triggerdown", () => {
+      const raycaster = this.el.components.raycaster;
+
+      if (!raycaster) return;
+
+      const target = raycaster.intersectedEls[0];
+
+      if (target && target.id === "backroomsButton") {
+        document.getElementById("mainMenu").setAttribute(
+          "visible", false
+        );
+
+        document.getElementById("backrooms").setAttribute(
+          "visible", true
+        );
+      }
+    });
+  }
+});
+
 // HAND-BASED MOVEMENT
 AFRAME.registerComponent("hand-locomotion", {
-
   init: function () {
-    this.left = new THREE.Vector3();
-    this.right = new THREE.Vector3();
-
     this.previousLeft = new THREE.Vector3();
     this.previousRight = new THREE.Vector3();
-
+    this.left = new THREE.Vector3();
+    this.right = new THREE.Vector3();
     this.hasPrevious = false;
 
     this.raycaster = new THREE.Raycaster();
-
-    this.player = this.el.querySelector("#player");
+    this.player = this.el;
   },
 
   tick: function () {
-
-    if (!this.el.is("vr-mode")) {
+    if (!this.el.sceneEl.is("vr-mode")) {
       this.hasPrevious = false;
       return;
     }
 
-    const leftHand = this.el.querySelector("#leftHand");
-    const rightHand = this.el.querySelector("#rightHand");
+    const leftHand =
+      this.el.querySelector("#leftHand");
+
+    const rightHand =
+      this.el.querySelector("#rightHand");
 
     if (!leftHand || !rightHand) return;
 
@@ -288,28 +297,29 @@ AFRAME.registerComponent("hand-locomotion", {
       }
     ];
 
-    const sceneObjects = Array.from(
-      this.el.querySelectorAll(".pushable")
-    ).map(object => object.object3D);
+    const objects = Array.from(
+      scene.querySelectorAll(".pushable")
+    ).map(el => el.object3D);
 
-    this.el.object3D.updateMatrixWorld(true);
+    scene.object3D.updateMatrixWorld(true);
 
     for (const hand of hands) {
-
       hand.entity.object3D.getWorldPosition(
         hand.current
       );
 
       if (this.hasPrevious) {
-
         const movement = new THREE.Vector3()
-          .subVectors(hand.current, hand.previous);
+          .subVectors(
+            hand.current,
+            hand.previous
+          );
 
         const distance = movement.length();
 
         if (distance > 0.002 && distance < 0.25) {
-
-          const direction = movement.clone().normalize();
+          const direction =
+            movement.clone().normalize();
 
           this.raycaster.set(
             hand.previous,
@@ -318,37 +328,33 @@ AFRAME.registerComponent("hand-locomotion", {
 
           this.raycaster.far = distance + 0.09;
 
-          const hits = this.raycaster.intersectObjects(
-            sceneObjects,
-            true
-          );
+          const hits =
+            this.raycaster.intersectObjects(
+              objects,
+              true
+            );
 
           if (hits.length > 0) {
-
-            // Push the player opposite
-            // to the hand's movement.
-
-            const push = movement.clone().negate()
+            const push = movement.clone()
+              .negate()
               .multiplyScalar(1.15);
 
-            // Limit movement per frame.
             if (push.length() > 0.14) {
               push.setLength(0.14);
             }
 
             this.player.object3D.position.add(push);
 
-            // Compensate for player movement.
-            hand.previous.copy(hand.current).add(push);
+            hand.previous.copy(
+              hand.current
+            ).add(push);
 
           } else {
             hand.previous.copy(hand.current);
           }
-
         } else {
           hand.previous.copy(hand.current);
         }
-
       } else {
         hand.previous.copy(hand.current);
       }
@@ -356,42 +362,10 @@ AFRAME.registerComponent("hand-locomotion", {
 
     this.hasPrevious = true;
   }
-
 });
 
 </script>
 
 </body>
-</html> 
-<!-- LEFT CONTROLLER -->
-<a-entity
-  id="leftHand"
-  laser-controls="hand: left"
-  raycaster="objects: .clickable; far: 10"
-  vr-click>
-</a-entity>
+</html>
 
-<!-- RIGHT CONTROLLER -->
-<a-entity
-  id="rightHand"
-  laser-controls="hand: right"
-  raycaster="objects: .clickable; far: 10"
-  vr-click>
-</a-entity>
-
-<!-- LEFT CONTROLLER -->
-<a-entity
-  id="leftHand"
-  laser-controls="hand: left"
-  raycaster="objects: .clickable; far: 10"
-  vr-click>
-</a-entity>
-
-<!-- RIGHT CONTROLLER -->
-<a-entity
-  id="rightHand"
-  laser-controls="hand: right"
-  raycaster="objects: .clickable; far: 10"
-  vr-click>
-</a-entity>
-<a-entity id="mainMenu" position="0 1.6 -3">
