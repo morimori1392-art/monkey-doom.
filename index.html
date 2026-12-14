@@ -2,362 +2,301 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NIGHTFALL</title>
-  <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
-  <style>
-    body { margin: 0; }
-    #enterVR {
-      position: fixed;
-      inset: 0;
-      z-index: 10;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      background: #050505;
-    }
-    #enterVR button {
-      padding: 18px 30px;
-      background: #8b0000;
-      color: white;
-      border: 1px solid #bb4444;
-      border-radius: 8px;
-      font-size: 20px;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NIGHTFALL</title>
+<script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
+<style>
+body{margin:0}
+#enterVR{
+position:fixed;inset:0;z-index:10;
+display:flex;align-items:center;justify-content:center;
+background:#050505
+}
+#enterVR button{
+padding:18px 30px;background:#850000;
+color:white;border:1px solid #bb4444;
+border-radius:8px;font-size:20px
+}
+</style>
 </head>
-
 <body>
+
 <div id="enterVR">
-  <button onclick="enterGame()">ENTER NIGHTFALL</button>
+<button onclick="enterGame()">ENTER NIGHTFALL</button>
 </div>
 
 <a-scene
-  background="color: #08090b"
-  renderer="colorManagement: true; physicallyCorrectLights: true"
-  vr-mode-ui="enabled: true">
+background="color:#090909"
+renderer="colorManagement:true;physicallyCorrectLights:true"
+vr-mode-ui="enabled:true">
 
-  <a-entity light="type: ambient; color: #ffffff; intensity: 0.55"></a-entity>
-  <a-entity light="type: directional; color: #ffffff; intensity: 0.65"
-            position="-3 8 4"></a-entity>
+<a-entity light="type:ambient;color:#ffffff;intensity:0.35"></a-entity>
+<a-entity light="type:directional;color:#d8d8d8;intensity:0.35"
+position="-4 8 5"></a-entity>
 
-  <a-entity id="player">
-    <a-camera position="0 1.6 0"
-              look-controls="pointerLockEnabled: false"></a-camera>
+<a-entity id="player">
+<a-camera position="0 1.6 0"></a-camera>
 
-    <a-entity id="leftHand"
-      laser-controls="hand: left"
-      raycaster="objects: .clickable; far: 10"
-      vr-click></a-entity>
+<a-entity laser-controls="hand:left"
+raycaster="objects:.clickable;far:10"
+vr-click></a-entity>
 
-    <a-entity id="rightHand"
-      laser-controls="hand: right"
-      raycaster="objects: .clickable; far: 10"
-      vr-click></a-entity>
-  </a-entity>
+<a-entity laser-controls="hand:right"
+raycaster="objects:.clickable;far:10"
+vr-click></a-entity>
+</a-entity>
 
-  <!-- MAIN MENU -->
-  <a-entity id="mainMenu" position="0 2 -3">
-    <a-plane width="4.2" height="4.2"
-      color="#090a0c"
-      material="roughness: 0.9; metalness: 0.1"></a-plane>
+<!-- MENU -->
+<a-entity id="mainMenu" position="0 2 -3">
+<a-plane width="4.2" height="4.2" color="#090909"></a-plane>
+<a-text value="NIGHTFALL" position="0 1.3 0.04"
+align="center" width="5" color="#d51d1d"></a-text>
+<a-text value="CHOOSE YOUR LOCATION"
+position="0 0.85 0.04" align="center"
+width="3" color="#aaaaaa"></a-text>
 
-    <a-text value="NIGHTFALL"
-      position="0 1.35 0.04"
-      align="center" width="5"
-      color="#d51d1d"></a-text>
+<a-box class="clickable" data-map="backrooms"
+position="0 0.25 0.12" width="2.7" height="0.55"
+depth="0.12" color="#766b35"></a-box>
+<a-text value="BACKROOMS" position="0 0.25 0.2"
+align="center" width="3" color="white"></a-text>
 
-    <a-text value="CHOOSE YOUR LOCATION"
-      position="0 0.85 0.04"
-      align="center" width="3"
-      color="#aaaaaa"></a-text>
+<a-box class="clickable" data-map="school"
+position="0 -0.5 0.12" width="2.7" height="0.55"
+depth="0.12" color="#394b5b"></a-box>
+<a-text value="SCHOOL" position="0 -0.5 0.2"
+align="center" width="3" color="white"></a-text>
 
-    <a-box class="clickable" data-map="backrooms"
-      position="0 0.25 0.12"
-      width="2.7" height="0.55" depth="0.12"
-      color="#766b35"></a-box>
-    <a-text value="BACKROOMS"
-      position="0 0.25 0.2"
-      align="center" width="3"
-      color="white"></a-text>
+<a-box class="clickable" data-map="mall"
+position="0 -1.25 0.12" width="2.7" height="0.55"
+depth="0.12" color="#36583d"></a-box>
+<a-text value="GROCERY MALL" position="0 -1.25 0.2"
+align="center" width="3" color="white"></a-text>
+</a-entity>
 
-    <a-box class="clickable" data-map="school"
-      position="0 -0.5 0.12"
-      width="2.7" height="0.55" depth="0.12"
-      color="#394b5b"></a-box>
-    <a-text value="SCHOOL"
-      position="0 -0.5 0.2"
-      align="center" width="3"
-      color="white"></a-text>
-
-    <a-box class="clickable" data-map="mall"
-      position="0 -1.25 0.12"
-      width="2.7" height="0.55" depth="0.12"
-      color="#36583d"></a-box>
-    <a-text value="GROCERY MALL"
-      position="0 -1.25 0.2"
-      align="center" width="3"
-      color="white"></a-text>
-  </a-entity>
-
-  <!-- MAPS ARE BUILT BY THE SCRIPT BELOW -->
-  <a-entity id="backrooms" visible="false"></a-entity>
-  <a-entity id="school" visible="false"></a-entity>
-  <a-entity id="mall" visible="false"></a-entity>
+<a-entity id="backrooms" visible="false"></a-entity>
+<a-entity id="school" visible="false"></a-entity>
+<a-entity id="mall" visible="false"></a-entity>
 
 </a-scene>
 
 <script>
-function enterGame() {
-  document.querySelector("#enterVR").style.display = "none";
+function enterGame(){
+document.querySelector("#enterVR").style.display="none";
 }
 
-/* ---------- BUILDING HELPERS ---------- */
+/* BUILDING TOOLS */
 
-function box(parent, x, y, z, w, h, d, color, extra = "") {
-  const el = document.createElement("a-box");
-  el.setAttribute("position", `${x} ${y} ${z}`);
-  el.setAttribute("width", w);
-  el.setAttribute("height", h);
-  el.setAttribute("depth", d);
-  el.setAttribute("material",
-    `color: ${color}; roughness: 0.88; metalness: 0.05; ${extra}`);
-  parent.appendChild(el);
-  return el;
+function box(parent,x,y,z,w,h,d,color,extra=""){
+const el=document.createElement("a-box");
+el.setAttribute("position",`${x} ${y} ${z}`);
+el.setAttribute("width",w);
+el.setAttribute("height",h);
+el.setAttribute("depth",d);
+el.setAttribute("material",
+`color:${color};roughness:0.95;metalness:0.02;${extra}`);
+parent.appendChild(el);
+return el;
 }
 
-function text(parent, value, x, y, z, color = "#ffffff") {
-  const el = document.createElement("a-text");
-  el.setAttribute("value", value);
-  el.setAttribute("position", `${x} ${y} ${z}`);
-  el.setAttribute("align", "center");
-  el.setAttribute("width", "5");
-  el.setAttribute("color", color);
-  parent.appendChild(el);
+function light(parent,x,y,z,color="#fff0c8",intensity=0.4){
+const el=document.createElement("a-entity");
+el.setAttribute("position",`${x} ${y} ${z}`);
+el.setAttribute("light",
+`type:point;color:${color};intensity:${intensity};distance:9;decay:2`);
+parent.appendChild(el);
 }
 
-function lightPanel(parent, x, y, z, w = 2) {
-  box(parent, x, y, z, w, 0.07, 0.65, "#fff5cf",
-    "emissive: #fff0bd; emissiveIntensity: 1.1");
+function lamp(parent,x,z,color="#fff0c8"){
+box(parent,x,3.91,z,2.1,0.06,0.65,color,
+"emissive:#fff0bd;emissiveIntensity:1.1");
+light(parent,x,3.6,z,color,0.45);
 }
 
-function pointLight(parent, x, y, z, color, intensity = 0.5) {
-  const el = document.createElement("a-entity");
-  el.setAttribute("position", `${x} ${y} ${z}`);
-  el.setAttribute("light",
-    `type: point; color: ${color}; intensity: ${intensity}; distance: 9; decay: 2`);
-  parent.appendChild(el);
+function floor(parent,color,detail){
+box(parent,0,-0.12,-12,24,0.2,24,color);
+for(let x=-11;x<=11;x+=2){
+box(parent,x,-0.01,-12,0.025,0.015,24,detail);
+}
+for(let z=-23;z<=-1;z+=2){
+box(parent,0,-0.01,z,24,0.015,0.025,detail);
+}
 }
 
-function floorTiles(parent, color1, color2, size = 2) {
-  box(parent, 0, -0.12, -12, 24, 0.2, 24, color1);
-  for (let x = -11; x <= 11; x += size) {
-    box(parent, x, -0.012, -12, 0.025, 0.012, 24, color2);
-  }
-  for (let z = -23; z <= -1; z += size) {
-    box(parent, 0, -0.01, z, 24, 0.012, 0.025, color2);
-  }
+function walls(parent,color,ceiling){
+box(parent,0,2,-24,24,4,0.25,color);
+box(parent,-12,2,-12,0.25,4,24,color);
+box(parent,12,2,-12,0.25,4,24,color);
+box(parent,0,4.05,-12,24,0.2,24,ceiling);
 }
 
-function outerWalls(parent, wallColor, ceilingColor) {
-  box(parent, 0, 2, -24, 24, 4, 0.25, wallColor);
-  box(parent, -12, 2, -12, 0.25, 4, 24, wallColor);
-  box(parent, 12, 2, -12, 0.25, 4, 24, wallColor);
-  box(parent, 0, 4.05, -12, 24, 0.2, 24, ceilingColor);
+/* BACKROOMS */
+
+function buildBackrooms(){
+const r=document.querySelector("#backrooms");
+
+floor(r,"#a99e72","#877e59");
+walls(r,"#b8b084","#99916e");
+
+// Wallpaper panels
+for(let z=-22;z<=-2;z+=2){
+box(r,-11.83,2,z,0.025,3.8,1.8,"#c4bc8c");
+box(r,11.83,2,z,0.025,3.8,1.8,"#c4bc8c");
 }
 
-function ceilingLights(parent, positions, color = "#fff3c7") {
-  positions.forEach(p => {
-    box(parent, p[0], 3.91, p[1], 2.1, 0.06, 0.65, color,
-      "emissive: #fff0bd; emissiveIntensity: 1.2");
-    pointLight(parent, p[0], 3.65, p[1], color, 0.45);
-  });
+// Maze partitions
+box(r,-5,1.5,-7,0.2,3,8,"#b5ad7f");
+box(r,-2,1.5,-12,6,3,0.2,"#c1b88b");
+box(r,4,1.5,-8,0.2,3,7,"#b8b080");
+box(r,7,1.5,-15,6,3,0.2,"#bdb58a");
+box(r,1,1.5,-19,0.2,3,5,"#b6ae83");
+
+// Carpet colour variations
+for(let i=0;i<35;i++){
+let x=-10+(i%7)*3;
+let z=-3-Math.floor(i/7)*4;
+box(r,x,0.002,z,1.4,0.006,1.3,
+i%2===0?"#a49a70":"#aaa078");
 }
 
-/* ---------- BACKROOMS ---------- */
-
-function buildBackrooms() {
-  const root = document.querySelector("#backrooms");
-
-  floorTiles(root, "#aaa17b", "#817957", 2);
-  outerWalls(root, "#b9b184", "#aaa47f");
-
-  // Layered wallpaper panels
-  for (let z = -22; z <= -2; z += 2) {
-    box(root, -11.84, 2, z, 0.025, 3.8, 1.8, "#c8c092");
-    box(root, 11.84, 2, z, 0.025, 3.8, 1.8, "#c8c092");
-  }
-
-  // Maze walls
-  box(root, -5, 1.5, -7, 0.2, 3, 8, "#b6ae83");
-  box(root, -2, 1.5, -12, 6, 3, 0.2, "#c1b88b");
-  box(root, 4, 1.5, -8, 0.2, 3, 7, "#b8b084");
-  box(root, 7, 1.5, -15, 6, 3, 0.2, "#c0b98e");
-  box(root, 1, 1.5, -19, 0.2, 3, 5, "#b6ae83");
-
-  // Wallpaper trim
-  box(root, 0, 0.12, -12, 23.5, 0.12, 0.08, "#8e865e");
-  box(root, 0, 3.7, -12, 23.5, 0.1, 0.08, "#d3c99b");
-
-  ceilingLights(root, [
-    [-8, -4], [-1, -4], [7, -4],
-    [-8, -12], [2, -12], [8, -18]
-  ], "#fff0b7");
-
-  text(root, "BACKROOMS", 0, 2.3, -3.8, "#eee3ad");
+for(let p of [[-8,-4],[-1,-4],[7,-4],[-8,-12],[2,-12],[8,-18]]){
+lamp(r,p[0],p[1],"#fff0b7");
 }
 
-/* ---------- SCHOOL ---------- */
-
-function buildSchool() {
-  const root = document.querySelector("#school");
-
-  floorTiles(root, "#777875", "#555653", 3);
-  outerWalls(root, "#c1c1b9", "#777873");
-
-  // Wall trim
-  box(root, 0, 0.18, -23.8, 23.5, 0.16, 0.08, "#555a5d");
-  box(root, -11.8, 0.18, -12, 0.08, 0.16, 23, "#555a5d");
-  box(root, 11.8, 0.18, -12, 0.08, 0.16, 23, "#555a5d");
-
-  // Lockers on both sides
-  for (let z = -4; z >= -20; z -= 2) {
-    box(root, -10.9, 1.1, z, 1.1, 2.2, 0.7, "#526875",
-      "metalness: 0.45; roughness: 0.45");
-    box(root, 10.9, 1.1, z, 1.1, 2.2, 0.7, "#526875",
-      "metalness: 0.45; roughness: 0.45");
-
-    box(root, -10.31, 1.1, z, 0.025, 1.9, 0.03, "#26363e");
-    box(root, 10.31, 1.1, z, 0.025, 1.9, 0.03, "#26363e");
-  }
-
-  // Classroom doors
-  for (let z = -8; z >= -20; z -= 6) {
-    box(root, -11.82, 1.15, z, 0.08, 2.3, 1.7, "#654b36");
-    box(root, 11.82, 1.15, z, 0.08, 2.3, 1.7, "#654b36");
-    box(root, -11.74, 1.1, z + 0.55, 0.04, 0.12, 0.08, "#c6a45b");
-    box(root, 11.74, 1.1, z + 0.55, 0.04, 0.12, 0.08, "#c6a45b");
-  }
-
-  // Ceiling panels
-  for (let z = -4; z >= -20; z -= 4) {
-    box(root, 0, 3.93, z, 20, 0.025, 0.025, "#a1a19a");
-  }
-
-  ceilingLights(root, [
-    [-5, -4], [5, -4],
-    [-5, -10], [5, -10],
-    [-5, -16], [5, -16],
-    [0, -21]
-  ], "#e8eee8");
-
-  text(root, "SCHOOL", 0, 2.4, -3.8, "#ffffff");
 }
 
-/* ---------- GROCERY MALL ---------- */
+/* SCHOOL */
 
-function buildMall() {
-  const root = document.querySelector("#mall");
+function buildSchool(){
+const r=document.querySelector("#school");
 
-  floorTiles(root, "#aaa9a1", "#777770", 2);
-  outerWalls(root, "#c2c0b7", "#777873");
+floor(r,"#666864","#484a47");
+walls(r,"#aaa9a1","#62635e");
 
-  // Wall panels
-  for (let x = -10; x <= 10; x += 4) {
-    box(root, x, 2.2, -23.83, 3.5, 2.7, 0.04, "#b7b6ae");
-  }
+// Wall trim
+box(r,0,0.18,-23.8,23.5,0.16,0.08,"#40494c");
 
-  // Shopping aisle shelves
-  const aislePositions = [-7, -2.5, 2.5, 7];
-
-  aislePositions.forEach((x, aisle) => {
-    box(root, x, 1.35, -12, 0.95, 2.7, 13, "#67513c");
-    box(root, x, 2.72, -12, 1.05, 0.08, 13.1, "#49392b");
-
-    // Shelf levels
-    [0.55, 1.25, 1.95].forEach(y => {
-      box(root, x, y, -12, 1.05, 0.07, 13.1, "#b08a60");
-    });
-
-    // Products on shelves
-    for (let z = -6; z >= -18; z -= 2) {
-      const colors = [
-        "#b6372b", "#d6b43f", "#34794b",
-        "#416caa", "#c77b35", "#ded7c3"
-      ];
-
-      for (let level = 0; level < 3; level++) {
-        const color = colors[(aisle + level + Math.abs(z)) % colors.length];
-        box(root, x - 0.18, 0.8 + level * 0.7, z,
-          0.28, 0.42, 0.45, color);
-        box(root, x + 0.18, 0.8 + level * 0.7, z,
-          0.28, 0.42, 0.45, colors[(aisle + level + 2) % colors.length]);
-      }
-    }
-  });
-
-  // Checkout counters
-  [-5, 5].forEach(x => {
-    box(root, x, 0.55, -21, 3.5, 1.1, 1.3, "#555b5d");
-    box(root, x, 1.14, -21, 3.5, 0.08, 1.3, "#25292b",
-      "metalness: 0.25");
-    box(root, x + 1.1, 1.35, -21, 0.65, 0.35, 0.5, "#242b2d");
-    box(root, x - 0.8, 1.17, -21, 0.6, 0.05, 0.8, "#a7a7a0");
-  });
-
-  // Store entrance sign
-  box(root, 0, 3.15, -23.65, 7, 0.85, 0.18, "#24432e");
-  text(root, "GROCERY MARKET", 0, 3, -23.53, "#ffffff");
-
-  ceilingLights(root, [
-    [-8, -4], [-2, -4], [5, -4],
-    [-8, -12], [-2, -12], [5, -12],
-    [-8, -20], [5, -20]
-  ], "#f1f0df");
-
-  text(root, "GROCERY MALL", 0, 2.4, -3.8, "#ffffff");
+// Lockers
+for(let z=-4;z>=-20;z-=2){
+for(let side of [-1,1]){
+let x=side*10.9;
+box(r,x,1.1,z,1.1,2.2,0.7,"#526875",
+"metalness:0.5;roughness:0.45");
+box(r,x-side*0.59,1.1,z,0.025,1.9,0.03,"#26363e");
+box(r,x-side*0.59,1.05,z+0.4,0.025,0.12,0.08,"#a6a6a0");
+}
 }
 
-/* ---------- BUILD MAPS ---------- */
+// Classroom doors
+for(let z=-8;z>=-20;z-=6){
+box(r,-11.82,1.15,z,0.08,2.3,1.7,"#59412f");
+box(r,11.82,1.15,z,0.08,2.3,1.7,"#59412f");
+}
+
+// Ceiling lights
+for(let z=-4;z>=-20;z-=4){
+lamp(r,-5,z,"#e7eee8");
+lamp(r,5,z,"#e7eee8");
+}
+
+// Classroom windows
+for(let z=-6;z>=-18;z-=6){
+box(r,-11.84,2.7,z,0.04,0.7,2,"#607b88",
+"metalness:0.3;roughness:0.2");
+box(r,11.84,2.7,z,0.04,0.7,2,"#607b88",
+"metalness:0.3;roughness:0.2");
+}
+}
+
+/* GROCERY MALL */
+
+function buildMall(){
+const r=document.querySelector("#mall");
+
+floor(r,"#a3a39c","#74746d");
+walls(r,"#bcbab1","#73736e");
+
+// Supermarket shelves
+let aisle=[-7,-2.5,2.5,7];
+
+aisle.forEach((x,index)=>{
+box(r,x,1.35,-12,0.95,2.7,13,"#584432");
+box(r,x,2.72,-12,1.05,0.08,13,"#49392b");
+
+for(let y of [0.55,1.25,1.95]){
+box(r,x,y,-12,1.05,0.07,13,"#a17b52");
+}
+
+// Lots of products
+for(let z=-6;z>=-18;z-=1.4){
+let colors=["#b6372b","#d6b43f","#34794b",
+"#416caa","#c77b35","#ded7c3"];
+
+for(let level=0;level<3;level++){
+for(let side of [-1,1]){
+let c=colors[(index+level+Math.abs(Math.round(z)))%colors.length];
+box(r,x+side*0.2,0.85+level*0.7,z,
+0.28,0.4,0.35,c);
+}
+}
+}
+});
+
+// Checkout counters
+for(let x of [-5,5]){
+box(r,x,0.55,-21,3.5,1.1,1.3,"#555b5d");
+box(r,x,1.14,-21,3.5,0.08,1.3,"#25292b",
+"metalness:0.3");
+box(r,x+1.1,1.35,-21,0.65,0.35,0.5,"#242b2d");
+}
+
+// Shop sign
+box(r,0,3.15,-23.65,7,0.85,0.18,"#24432e");
+const sign=document.createElement("a-text");
+sign.setAttribute("value","GROCERY MARKET");
+sign.setAttribute("position","0 3 -23.53");
+sign.setAttribute("align","center");
+sign.setAttribute("width","5");
+sign.setAttribute("color","#ffffff");
+r.appendChild(sign);
+
+// Lights
+for(let x of [-8,-2,5]){
+for(let z of [-4,-12,-20]){
+lamp(r,x,z,"#f1f0df");
+}
+}
+}
 
 buildBackrooms();
 buildSchool();
 buildMall();
 
-/* ---------- VR MENU BUTTONS ---------- */
+/* CONTROLLER MENU */
 
-AFRAME.registerComponent("vr-click", {
-  init: function () {
-    this.el.addEventListener("triggerdown", () => {
-      const ray = this.el.components.raycaster;
-      if (!ray || !ray.intersectedEls.length) return;
+AFRAME.registerComponent("vr-click",{
+init:function(){
+this.el.addEventListener("triggerdown",()=>{
+const ray=this.el.components.raycaster;
+if(!ray||!ray.intersectedEls.length)return;
 
-      const target = ray.intersectedEls[0];
-      if (!target.classList.contains("clickable")) return;
+const target=ray.intersectedEls[0];
+if(!target.classList.contains("clickable"))return;
 
-      const mapName = target.getAttribute("data-map");
+const name=target.getAttribute("data-map");
 
-      document.querySelector("#mainMenu").setAttribute("visible", false);
-      document.querySelector("#backrooms").setAttribute("visible", false);
-      document.querySelector("#school").setAttribute("visible", false);
-      document.querySelector("#mall").setAttribute("visible", false);
+document.querySelector("#mainMenu").setAttribute("visible",false);
+["backrooms","school","mall"].forEach(id=>{
+document.querySelector("#"+id).setAttribute("visible",false);
+});
 
-      if (mapName === "backrooms") {
-        document.querySelector("#backrooms").setAttribute("visible", true);
-      }
-
-      if (mapName === "school") {
-        document.querySelector("#school").setAttribute("visible", true);
-      }
-
-      if (mapName === "mall") {
-        document.querySelector("#mall").setAttribute("visible", true);
-      }
-    });
-  }
+if(name){
+document.querySelector("#"+name).setAttribute("visible",true);
+}
+});
+}
 });
 </script>
 </body>
 </html>
-
