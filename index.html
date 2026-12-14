@@ -1,0 +1,91 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NIGHTFALL VR</title>
+  <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
+  <style>
+    body { margin: 0; font-family: Arial; }
+    #menu {
+      position: fixed;
+      z-index: 10;
+      top: 15px;
+      left: 15px;
+      color: white;
+      background: #111e;
+      padding: 15px;
+      border-radius: 12px;
+    }
+    button {
+      padding: 12px;
+      margin: 4px;
+      border: 0;
+      border-radius: 8px;
+      background: #a52323;
+      color: white;
+    }
+  </style>
+</head>
+<body>
+
+<div id="menu">
+  <h2>NIGHTFALL VR</h2>
+  <p>Choose your game mode</p>
+  <button onclick="chooseMode('BTM')">Be The Monster</button>
+  <button onclick="chooseMode('CASUAL')">Casual Escape</button>
+  <button onclick="chooseMode('CHANCE')">Cursed Chance</button>
+  <p id="status">Waiting to start...</p>
+</div>
+
+<a-scene background="color: #161616">
+  <a-entity position="0 1.6 0">
+    <a-camera></a-camera>
+  </a-entity>
+
+  <!-- Floor -->
+  <a-plane rotation="-90 0 0"
+    width="40" height="40"
+    color="#555">
+  </a-plane>
+
+  <!-- Backrooms walls -->
+  <a-box position="0 2 -10"
+    width="20" height="4" depth="0.3"
+    color="#c6b878"></a-box>
+
+  <a-box position="-10 2 0"
+    width="0.3" height="4" depth="20"
+    color="#c6b878"></a-box>
+
+  <a-box position="10 2 0"
+    width="0.3" height="4" depth="20"
+    color="#c6b878"></a-box>
+
+  <a-box position="0 2 10"
+    width="20" height="4" depth="0.3"
+    color="#c6b878"></a-box>
+
+  <!-- Ceiling lights -->
+  <a-box position="0 3.8 0"
+    width="3" height="0.08" depth="1"
+    color="#ffffcc"
+    material="emissive: #ffffcc; emissiveIntensity: 0.8">
+  </a-box>
+
+  <a-light type="ambient" color="#ffffff" intensity="0.6"></a-light>
+  <a-light type="point" position="0 3 0"
+    intensity="0.8" color="#fff2bb"></a-light>
+
+</a-scene>
+
+<script>
+function chooseMode(mode) {
+  document.getElementById("status").textContent =
+    "Selected mode: " + mode;
+}
+</script>
+
+</body>
+</html>
