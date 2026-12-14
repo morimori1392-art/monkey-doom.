@@ -5,86 +5,311 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NIGHTFALL VR</title>
+
   <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
+
   <style>
-    body { margin: 0; font-family: Arial; }
-    #menu {
-      position: fixed;
-      z-index: 10;
-      top: 15px;
-      left: 15px;
-      color: white;
-      background: #111e;
-      padding: 15px;
-      border-radius: 12px;
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: black;
     }
-    button {
-      padding: 12px;
-      margin: 4px;
-      border: 0;
-      border-radius: 8px;
-      background: #a52323;
+
+    #vrGate {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
       color: white;
+      background: rgba(0,0,0,0.9);
+      pointer-events: none;
+    }
+
+    #vrGate h1 {
+      font-size: 42px;
+      letter-spacing: 6px;
+    }
+
+    #vrGate p {
+      color: #aaa;
     }
   </style>
 </head>
+
 <body>
 
-<div id="menu">
-  <h2>NIGHTFALL VR</h2>
-  <p>Choose your game mode</p>
-  <button onclick="chooseMode('BTM')">Be The Monster</button>
-  <button onclick="chooseMode('CASUAL')">Casual Escape</button>
-  <button onclick="chooseMode('CHANCE')">Cursed Chance</button>
-  <p id="status">Waiting to start...</p>
+<div id="vrGate">
+  <div>
+    <h1>NIGHTFALL</h1>
+    <p>VR HEADSET REQUIRED</p>
+    <p>Enter VR to play.</p>
+    <p>Meta Quest 3</p>
+  </div>
 </div>
 
-<a-scene background="color: #161616">
-  <a-entity position="0 1.6 0">
-    <a-camera></a-camera>
+<a-scene
+  background="color: #17130c"
+  renderer="colorManagement: true"
+  vr-mode-ui="enabled: true"
+  hand-locomotion>
+
+  <!-- PLAYER -->
+  <a-entity id="player" position="0 0 0">
+
+    <a-camera
+      position="0 1.6 0"
+      look-controls>
+    </a-camera>
+
+    <!-- LEFT CONTROLLER -->
+    <a-entity
+      id="leftHand"
+      tracked-controls="hand: left">
+
+      <a-sphere
+        radius="0.09"
+        color="#33aaff"
+        material="roughness: 0.5">
+      </a-sphere>
+
+    </a-entity>
+
+    <!-- RIGHT CONTROLLER -->
+    <a-entity
+      id="rightHand"
+      tracked-controls="hand: right">
+
+      <a-sphere
+        radius="0.09"
+        color="#ff4444"
+        material="roughness: 0.5">
+      </a-sphere>
+
+    </a-entity>
+
   </a-entity>
 
-  <!-- Floor -->
-  <a-plane rotation="-90 0 0"
-    width="40" height="40"
-    color="#555">
+  <!-- BACKROOMS FLOOR -->
+  <a-plane
+    class="pushable"
+    rotation="-90 0 0"
+    width="30"
+    height="30"
+    color="#827b55">
   </a-plane>
 
-  <!-- Backrooms walls -->
-  <a-box position="0 2 -10"
-    width="20" height="4" depth="0.3"
-    color="#c6b878"></a-box>
-
-  <a-box position="-10 2 0"
-    width="0.3" height="4" depth="20"
-    color="#c6b878"></a-box>
-
-  <a-box position="10 2 0"
-    width="0.3" height="4" depth="20"
-    color="#c6b878"></a-box>
-
-  <a-box position="0 2 10"
-    width="20" height="4" depth="0.3"
-    color="#c6b878"></a-box>
-
-  <!-- Ceiling lights -->
-  <a-box position="0 3.8 0"
-    width="3" height="0.08" depth="1"
-    color="#ffffcc"
-    material="emissive: #ffffcc; emissiveIntensity: 0.8">
+  <!-- BACKROOMS WALLS -->
+  <a-box class="pushable"
+    position="0 2 -15"
+    width="30" height="4" depth="0.3"
+    color="#c6b879">
   </a-box>
 
-  <a-light type="ambient" color="#ffffff" intensity="0.6"></a-light>
-  <a-light type="point" position="0 3 0"
-    intensity="0.8" color="#fff2bb"></a-light>
+  <a-box class="pushable"
+    position="0 2 15"
+    width="30" height="4" depth="0.3"
+    color="#c6b879">
+  </a-box>
+
+  <a-box class="pushable"
+    position="-15 2 0"
+    width="0.3" height="4" depth="30"
+    color="#c6b879">
+  </a-box>
+
+  <a-box class="pushable"
+    position="15 2 0"
+    width="0.3" height="4" depth="30"
+    color="#c6b879">
+  </a-box>
+
+  <!-- CORRIDOR WALLS -->
+  <a-box class="pushable"
+    position="-5 2 -5"
+    width="0.3" height="4" depth="12"
+    color="#c6b879">
+  </a-box>
+
+  <a-box class="pushable"
+    position="5 2 -5"
+    width="0.3" height="4" depth="12"
+    color="#c6b879">
+  </a-box>
+
+  <!-- CEILING -->
+  <a-plane
+    position="0 4 0"
+    rotation="90 0 0"
+    width="30"
+    height="30"
+    color="#aaa18a">
+  </a-plane>
+
+  <!-- LIGHTS -->
+  <a-box
+    position="0 3.9 -3"
+    width="3"
+    height="0.08"
+    depth="1"
+    color="#ffffdd"
+    material="emissive: #ffffdd; emissiveIntensity: 1">
+  </a-box>
+
+  <a-box
+    position="0 3.9 -10"
+    width="3"
+    height="0.08"
+    depth="1"
+    color="#ffffdd"
+    material="emissive: #ffffdd; emissiveIntensity: 1">
+  </a-box>
+
+  <a-light
+    type="ambient"
+    color="#ffffff"
+    intensity="0.55">
+  </a-light>
+
+  <a-light
+    type="point"
+    position="0 3.5 -5"
+    color="#fff0c0"
+    intensity="1.1"
+    distance="25">
+  </a-light>
 
 </a-scene>
 
 <script>
-function chooseMode(mode) {
-  document.getElementById("status").textContent =
-    "Selected mode: " + mode;
-}
+
+// VR ONLY GATE
+const scene = document.querySelector("a-scene");
+const gate = document.getElementById("vrGate");
+
+scene.addEventListener("enter-vr", () => {
+  gate.style.display = "none";
+});
+
+scene.addEventListener("exit-vr", () => {
+  gate.style.display = "flex";
+});
+
+// HAND-BASED MOVEMENT
+AFRAME.registerComponent("hand-locomotion", {
+
+  init: function () {
+    this.left = new THREE.Vector3();
+    this.right = new THREE.Vector3();
+
+    this.previousLeft = new THREE.Vector3();
+    this.previousRight = new THREE.Vector3();
+
+    this.hasPrevious = false;
+
+    this.raycaster = new THREE.Raycaster();
+
+    this.player = this.el.querySelector("#player");
+  },
+
+  tick: function () {
+
+    if (!this.el.is("vr-mode")) {
+      this.hasPrevious = false;
+      return;
+    }
+
+    const leftHand = this.el.querySelector("#leftHand");
+    const rightHand = this.el.querySelector("#rightHand");
+
+    if (!leftHand || !rightHand) return;
+
+    const hands = [
+      {
+        entity: leftHand,
+        current: this.left,
+        previous: this.previousLeft
+      },
+      {
+        entity: rightHand,
+        current: this.right,
+        previous: this.previousRight
+      }
+    ];
+
+    const sceneObjects = Array.from(
+      this.el.querySelectorAll(".pushable")
+    ).map(object => object.object3D);
+
+    this.el.object3D.updateMatrixWorld(true);
+
+    for (const hand of hands) {
+
+      hand.entity.object3D.getWorldPosition(
+        hand.current
+      );
+
+      if (this.hasPrevious) {
+
+        const movement = new THREE.Vector3()
+          .subVectors(hand.current, hand.previous);
+
+        const distance = movement.length();
+
+        if (distance > 0.002 && distance < 0.25) {
+
+          const direction = movement.clone().normalize();
+
+          this.raycaster.set(
+            hand.previous,
+            direction
+          );
+
+          this.raycaster.far = distance + 0.09;
+
+          const hits = this.raycaster.intersectObjects(
+            sceneObjects,
+            true
+          );
+
+          if (hits.length > 0) {
+
+            // Push the player opposite
+            // to the hand's movement.
+
+            const push = movement.clone().negate()
+              .multiplyScalar(1.15);
+
+            // Limit movement per frame.
+            if (push.length() > 0.14) {
+              push.setLength(0.14);
+            }
+
+            this.player.object3D.position.add(push);
+
+            // Compensate for player movement.
+            hand.previous.copy(hand.current).add(push);
+
+          } else {
+            hand.previous.copy(hand.current);
+          }
+
+        } else {
+          hand.previous.copy(hand.current);
+        }
+
+      } else {
+        hand.previous.copy(hand.current);
+      }
+    }
+
+    this.hasPrevious = true;
+  }
+
+});
+
 </script>
 
 </body>
