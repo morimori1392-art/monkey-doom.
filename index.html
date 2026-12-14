@@ -154,7 +154,10 @@ AFRAME.registerComponent('gtag-movement', {
       player.position.z,-58,58
     );
 
-    this.velocity.multiplyScalar(0.985);
+    // FLOOR FRICTION — REDUCES SLIDING
+    this.velocity.x *= Math.pow(0.94,dt*60);
+    this.velocity.z *= Math.pow(0.94,dt*60);
+    this.velocity.y *= Math.pow(0.985,dt*60);
   }
 });
 
