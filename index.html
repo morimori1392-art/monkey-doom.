@@ -14,18 +14,17 @@ function inSafeZone(x,z) {
   return Math.abs(x)<10 && z>5 && z<22;
 }
 
-// GORILLA TAG STYLE ARM MOVEMENT
+// GORILLA TAG STYLE MOVEMENT
 AFRAME.registerComponent('gtag-movement', {
-  schema: {
-    handRadius: {default:0.24},
-    gravity: {default:9.8},
-    maxSpeed: {default:9}
+  schema:{
+    handRadius:{default:0.24},
+    gravity:{default:9.8},
+    maxSpeed:{default:9}
   },
 
   init:function() {
     this.leftHand=document.querySelector('#leftHand');
     this.rightHand=document.querySelector('#rightHand');
-
     this.previousHands=[null,null];
     this.velocity=new THREE.Vector3();
     this.previousPlayerPosition=this.el.object3D.position.clone();
@@ -37,21 +36,13 @@ AFRAME.registerComponent('gtag-movement', {
 
     const player=this.el.object3D;
     const hands=[this.leftHand,this.rightHand];
-
-    const playerMovement=player.position.clone()
-      .sub(this.previousPlayerPosition);
-
-    const solids=document.querySelectorAll('.solid');
-
     const totalPush=new THREE.Vector3();
+    const solids=document.querySelectorAll('.solid');
 
     hands.forEach((hand,index)=>{
       if(!hand || !hand.object3D)return;
 
-      // Hand position in the player's local space
       const localPosition=hand.object3D.position.clone();
-
-      // Convert to world position
       const worldPosition=new THREE.Vector3();
       hand.object3D.getWorldPosition(worldPosition);
 
@@ -60,12 +51,10 @@ AFRAME.registerComponent('gtag-movement', {
         return;
       }
 
-      // Calculate arm movement without counting player movement
       const handMovement=localPosition.clone()
         .sub(this.previousHands[index]);
 
       handMovement.applyQuaternion(player.quaternion);
-
       this.previousHands[index]=localPosition.clone();
 
       if(handMovement.length()>0.5)return;
@@ -75,8 +64,6 @@ AFRAME.registerComponent('gtag-movement', {
 
       solids.forEach(object=>{
         if(!object.object3D)return;
-
-        // Ignore objects in hidden maps
         if(object.closest('[visible="false"]'))return;
 
         const bounds=new THREE.Box3()
@@ -86,7 +73,6 @@ AFRAME.registerComponent('gtag-movement', {
 
         if(!bounds.containsPoint(worldPosition))return;
 
-        // Find the closest surface of the expanded box
         const distances=[
           worldPosition.x-bounds.min.x,
           bounds.max.x-worldPosition.x,
@@ -111,8 +97,6 @@ AFRAME.registerComponent('gtag-movement', {
         ];
 
         const normal=normals[face];
-
-        // Only push when the hand moves INTO the surface
         const intoSurface=handMovement.dot(normal);
 
         if(intoSurface<0) {
@@ -125,46 +109,32 @@ AFRAME.registerComponent('gtag-movement', {
         }
       });
 
-      if(strongestPush) {
-        totalPush.add(strongestPush);
-      }
+      if(strongestPush)totalPush.add(strongestPush);
     });
 
-    // Push player opposite to the hand movement
     if(totalPush.length()>0) {
-      this.velocity.addScaledVector(
-        totalPush,
-        1/dt
-      );
+      this.velocity.addScaledVector(totalPush,1/dt);
     }
 
-    // Gravity
     this.velocity.y-=this.data.gravity*dt;
-
-    // Speed limit
     this.velocity.clampLength(0,this.data.maxSpeed);
 
-    // Move player
     player.position.addScaledVector(this.velocity,dt);
 
-    // Floor protection
-    if(player.position.y<0) {
-      player.position.y=0;
+    // RAISED FLOOR HEIGHT
+    if(player.position.y<0.2) {
+      player.position.y=0.2;
       if(this.velocity.y<0)this.velocity.y=0;
     }
 
-    // Factory boundaries
     player.position.x=THREE.MathUtils.clamp(
       player.position.x,-58,58
     );
-
     player.position.z=THREE.MathUtils.clamp(
       player.position.z,-58,58
     );
 
-    // Friction
     this.velocity.multiplyScalar(0.985);
-
     this.previousPlayerPosition.copy(player.position);
   }
 });
@@ -330,8 +300,8 @@ function showScreen(id) {
     );
   });
 
-  const player=document.getElementById('player');
-  player.setAttribute('position','0 0 12');
+  document.getElementById('player')
+    .setAttribute('position','0 0.2 12');
 }
 
 // SAFE ZONE
@@ -352,7 +322,6 @@ function buildSafeZone(f) {
   text(f,'SAFE ZONE',0,4.2,5.25,7,'#7dffbd');
   text(f,'MONSTERS CANNOT ENTER',0,3.6,5.25,5);
   text(f,'EXIT AT YOUR OWN RISK',0,4.1,22.25,5,'#ffcc55');
-
   text(f,'CHOOSE YOUR GAME MODE',0,3.7,5.25,6);
 
   button(f,'CASUAL ESCAPE',-5,2.7,5.25,'#167b42',
@@ -408,7 +377,8 @@ function makeMonster(parent,x,z,scale=1) {
 function buildFactory() {
   const f=document.getElementById('factory');
 
-  box(f,0,-0.25,0,120,0.5,120,'#292d30');
+  // RAISED FACTORY FLOOR
+  box(f,0,-0.05,0,120,0.5,120,'#292d30');
 
   box(f,0,4,-60,120,8,0.6,'#44494b');
   box(f,0,4,60,120,8,0.6,'#34393c');
@@ -465,7 +435,7 @@ function buildFactory() {
   }
 
   for(let z=-50;z<=50;z+=8)
-    box(f,0,0.025,z,0.12,0.03,110,'#d0a52c');
+    box(f,0,0.225,z,0.12,0.03,110,'#d0a52c');
 
   text(f,'NIGHTFALL INDUSTRIAL FACILITY',
     0,6.1,-59.5,12,'#9affae');
@@ -501,8 +471,8 @@ function buildMapMenu() {
     ['FACTORY','factory','#777777']
   ];
 
-  choices.forEach((c,i)=>{
-    button(m,c[0],0,3.5-i*0.85,-8.7,c[2],
+  choices.forEach(c=>{
+    button(m,c[0],0,3.5-choices.indexOf(c)*0.85,-8.7,c[2],
       ()=>showScreen(c[1]));
   });
 
@@ -565,7 +535,9 @@ function buildMystery() {
 function buildOtherMap(id,name,floorColor,wallColor,objectColor) {
   const m=document.getElementById(id);
 
-  box(m,0,-0.2,0,100,0.4,100,floorColor);
+  // RAISED MAP FLOORS
+  box(m,0,0,0,100,0.4,100,floorColor);
+
   box(m,0,4,-50,100,8,0.5,wallColor);
   box(m,0,4,50,100,8,0.5,wallColor);
   box(m,-50,4,0,0.5,8,100,wallColor);
@@ -604,8 +576,10 @@ window.addEventListener('DOMContentLoaded',()=>{
 
   buildOtherMap('backrooms','BACKROOMS',
     '#b8ad76','#c8bd82','#a99b64');
+
   buildOtherMap('school','SCHOOL',
     '#777777','#d5d0c0','#315b83');
+
   buildOtherMap('mall','GROCERY MALL',
     '#a7a7a7','#dedede','#368c55');
 
@@ -630,7 +604,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   <a-entity id="mall" visible="false"></a-entity>
   <a-entity id="otherFactory" visible="false"></a-entity>
 
-  <a-entity id="player" position="0 0 12" gtag-movement>
+  <a-entity id="player" position="0 0.2 12" gtag-movement>
     <a-camera id="camera" position="0 1.6 0">
       <a-cursor color="white"
         raycaster="objects:.clickable; far:12">
