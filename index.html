@@ -9,10 +9,10 @@
 <style>body{margin:0}</style>
 
 <script>
-const FLOOR_HEIGHT=1.2;
-const PLAYER_GROUND_Y=1.2;
+const FLOOR_TOP=1.2;
+const PLAYER_GROUND_Y=0.2;
 
-// NO-SLIDING GORILLA TAG MOVEMENT
+// NO-SLIDING ARM PUSH MOVEMENT
 AFRAME.registerComponent('gtag-movement',{
   schema:{
     pushMultiplier:{default:2.2},
@@ -34,6 +34,7 @@ AFRAME.registerComponent('gtag-movement',{
 
       const world=new THREE.Vector3();
       hand.object3D.getWorldPosition(world);
+
       const current=world.clone();
 
       if(!this.previousHands[index]){
@@ -41,37 +42,38 @@ AFRAME.registerComponent('gtag-movement',{
         return;
       }
 
-      const previous=this.previousHands[index];
-      const movement=current.clone().sub(previous);
+      const movement=current.clone().sub(this.previousHands[index]);
       this.previousHands[index]=current;
 
       if(movement.length()>0.2)return;
 
+      // Hand must be near the top of the floor
       const touchingFloor=
-        world.y<=FLOOR_HEIGHT+0.2 &&
-        world.y>=FLOOR_HEIGHT-0.45;
+        world.y<=FLOOR_TOP+0.25 &&
+        world.y>=FLOOR_TOP-0.45;
 
       if(!touchingFloor)return;
 
-      const horizontal=new THREE.Vector3(
-        -movement.x,0,-movement.z
+      const push=new THREE.Vector3(
+        -movement.x,
+        0,
+        -movement.z
       );
 
-      horizontal.applyQuaternion(player.quaternion);
-      horizontal.multiplyScalar(this.data.pushMultiplier);
+      push.applyQuaternion(player.quaternion);
+      push.multiplyScalar(this.data.pushMultiplier);
 
-      const distance=horizontal.length();
+      const distance=push.length();
 
       if(distance>this.data.maxPushPerFrame){
-        horizontal.multiplyScalar(
-          this.data.maxPushPerFrame/distance
-        );
+        push.multiplyScalar(this.data.maxPushPerFrame/distance);
       }
 
-      player.position.x+=horizontal.x;
-      player.position.z+=horizontal.z;
+      player.position.x+=push.x;
+      player.position.z+=push.z;
     });
 
+    // Keep player at the correct ground height
     player.position.y=PLAYER_GROUND_Y;
 
     player.position.x=THREE.MathUtils.clamp(player.position.x,-58,58);
@@ -547,7 +549,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   <a-entity id="mall" visible="false"></a-entity>
   <a-entity id="otherFactory" visible="false"></a-entity>
 
-  <a-entity id="player" position="0 1.2 12" gtag-movement>
+  <a-entity id="player" position="0 0.2 12" gtag-movement>
     <a-camera id="camera" position="0 1.6 0">
       <a-cursor color="white"
         raycaster="objects:.clickable; far:12">
