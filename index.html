@@ -12,31 +12,22 @@
 const FLOOR_HEIGHT=1.2;
 const PLAYER_GROUND_Y=0.2;
 
-// GORILLA TAG MOVEMENT - NO SLIDING
+// FIXED GORILLA TAG STYLE MOVEMENT
 AFRAME.registerComponent('gtag-movement',{
   schema:{
-    pushStrength:{default:14},
-    jumpStrength:{default:5.5},
-    gravity:{default:9.8},
-    maxSpeed:{default:8}
+    pushMultiplier:{default:2.2},
+    maxPushPerFrame:{default:0.12}
   },
 
   init:function(){
     this.leftHand=document.querySelector('#leftHand');
     this.rightHand=document.querySelector('#rightHand');
     this.previousHands=[null,null];
-    this.velocity=new THREE.Vector3();
-    this.grounded=false;
   },
 
-  tick:function(time,delta){
+  tick:function(){
     const player=this.el.object3D;
-    const dt=Math.min(delta,40)/1000;
     const hands=[this.leftHand,this.rightHand];
-
-    if(dt<=0)return;
-
-    let pushedThisFrame=false;
 
     hands.forEach((hand,index)=>{
       if(!hand || !hand.object3D)return;
@@ -44,91 +35,64 @@ AFRAME.registerComponent('gtag-movement',{
       const world=new THREE.Vector3();
       hand.object3D.getWorldPosition(world);
 
-      const local=hand.object3D.position.clone();
+      const current=world.clone();
 
       if(!this.previousHands[index]){
-        this.previousHands[index]=local.clone();
+        this.previousHands[index]=current;
         return;
       }
 
-      const movement=local.clone().sub(this.previousHands[index]);
-      this.previousHands[index].copy(local);
+      const previous=this.previousHands[index];
+      const movement=current.clone().sub(previous);
 
-      // Ignore tracking spikes
-      if(movement.length()>0.18)return;
+      this.previousHands[index]=current;
 
-      // Only push when the hand is near the floor
+      // Ignore tracking jumps
+      if(movement.length()>0.2)return;
+
+      // Only move when hand touches the floor area
       const touchingFloor=
-        world.y<=FLOOR_HEIGHT+0.18 &&
+        world.y<=FLOOR_HEIGHT+0.2 &&
         world.y>=FLOOR_HEIGHT-0.45;
 
       if(!touchingFloor)return;
 
-      // Push down to jump
-      if(this.grounded && movement.y < -0.045){
-        this.velocity.y=this.data.jumpStrength;
-        this.grounded=false;
-      }
-
-      // Horizontal arm push
+      // Horizontal movement only
       const horizontal=new THREE.Vector3(
         -movement.x,
         0,
         -movement.z
       );
 
-      if(horizontal.length()<0.01)return;
-
+      // Convert movement into player direction
       horizontal.applyQuaternion(player.quaternion);
 
-      this.velocity.x+=horizontal.x*this.data.pushStrength;
-      this.velocity.z+=horizontal.z*this.data.pushStrength;
+      horizontal.multiplyScalar(this.data.pushMultiplier);
 
-      pushedThisFrame=true;
-    });
+      // Limit movement speed per frame
+      const distance=horizontal.length();
 
-    // NO SLIDING: stop horizontal movement when hands stop pushing
-    if(!pushedThisFrame){
-      this.velocity.x=0;
-      this.velocity.z=0;
-    }
-
-    // Speed limit
-    const horizontalSpeed=Math.sqrt(
-      this.velocity.x*this.velocity.x+
-      this.velocity.z*this.velocity.z
-    );
-
-    if(horizontalSpeed>this.data.maxSpeed){
-      const scale=this.data.maxSpeed/horizontalSpeed;
-      this.velocity.x*=scale;
-      this.velocity.z*=scale;
-    }
-
-    // Gravity
-    this.velocity.y-=this.data.gravity*dt;
-
-    // Apply movement
-    player.position.x+=this.velocity.x*dt;
-    player.position.y+=this.velocity.y*dt;
-    player.position.z+=this.velocity.z*dt;
-
-    // Floor collision
-    if(player.position.y<=PLAYER_GROUND_Y){
-      player.position.y=PLAYER_GROUND_Y;
-
-      if(this.velocity.y<0){
-        this.velocity.y=0;
+      if(distance>this.data.maxPushPerFrame){
+        horizontal.multiplyScalar(
+          this.data.maxPushPerFrame/distance
+        );
       }
 
-      this.grounded=true;
-    }else{
-      this.grounded=false;
-    }
+      player.position.x+=horizontal.x;
+      player.position.z+=horizontal.z;
+    });
+
+    // No vertical movement or flying
+    player.position.y=PLAYER_GROUND_Y;
 
     // Map boundaries
-    player.position.x=THREE.MathUtils.clamp(player.position.x,-58,58);
-    player.position.z=THREE.MathUtils.clamp(player.position.z,-58,58);
+    player.position.x=THREE.MathUtils.clamp(
+      player.position.x,-58,58
+    );
+
+    player.position.z=THREE.MathUtils.clamp(
+      player.position.z,-58,58
+    );
   }
 });
 
@@ -301,8 +265,6 @@ function showScreen(id){
   const movement=player.components['gtag-movement'];
   if(movement){
     movement.previousHands=[null,null];
-    movement.velocity.set(0,0,0);
-    movement.grounded=true;
   }
 }
 
