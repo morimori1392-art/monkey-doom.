@@ -9,25 +9,48 @@
 <style>body{margin:0}</style>
 
 <script>
-const FLOOR_TOP=1.2;
-const PLAYER_GROUND_Y=0.2;
+const FLOOR_TOP = 0;
+const PLAYER_GROUND_Y = 0;
 
-// NO-SLIDING ARM PUSH MOVEMENT
+// GORILLA TAG STYLE ARM MOVEMENT
 AFRAME.registerComponent('gtag-movement',{
   schema:{
-    pushMultiplier:{default:2.2},
-    maxPushPerFrame:{default:0.12}
+    pushMultiplier:{default:3.2},
+    maxPushPerFrame:{default:0.2},
+    jumpStrength:{default:4.5},
+    gravity:{default:10}
   },
 
   init:function(){
     this.leftHand=document.querySelector('#leftHand');
     this.rightHand=document.querySelector('#rightHand');
+    this.camera=document.querySelector('#camera');
+
     this.previousHands=[null,null];
+    this.verticalVelocity=0;
+    this.grounded=true;
   },
 
-  tick:function(){
+  resetHands:function(){
+    this.previousHands=[null,null];
+    this.verticalVelocity=0;
+  },
+
+  tick:function(time,delta){
     const player=this.el.object3D;
     const hands=[this.leftHand,this.rightHand];
+    const dt=Math.min(delta,40)/1000;
+
+    if(!this.camera)return;
+
+    const cameraQuaternion=new THREE.Quaternion();
+    this.camera.object3D.getWorldQuaternion(cameraQuaternion);
+
+    const cameraEuler=new THREE.Euler().setFromQuaternion(
+      cameraQuaternion,'YXZ'
+    );
+
+    const yaw=cameraEuler.y;
 
     hands.forEach((hand,index)=>{
       if(!hand || !hand.object3D)return;
@@ -35,34 +58,36 @@ AFRAME.registerComponent('gtag-movement',{
       const world=new THREE.Vector3();
       hand.object3D.getWorldPosition(world);
 
-      const current=world.clone();
+      // Use local controller movement to avoid movement feedback
+      const current=hand.object3D.position.clone();
 
       if(!this.previousHands[index]){
-        this.previousHands[index]=current;
+        this.previousHands[index]=current.clone();
         return;
       }
 
       const movement=current.clone().sub(this.previousHands[index]);
-      this.previousHands[index]=current;
+      this.previousHands[index].copy(current);
 
-      if(movement.length()>0.2)return;
+      if(movement.length()>0.25)return;
 
-      // Hand must be near the top of the floor
       const touchingFloor=
-        world.y<=FLOOR_TOP+0.25 &&
+        world.y<=FLOOR_TOP+0.32 &&
         world.y>=FLOOR_TOP-0.45;
 
       if(!touchingFloor)return;
 
+      // Push the player opposite to the hand movement
       const push=new THREE.Vector3(
         -movement.x,
         0,
         -movement.z
       );
 
-      push.applyQuaternion(player.quaternion);
+      push.applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
       push.multiplyScalar(this.data.pushMultiplier);
 
+      // Limit each movement step, but allow fast arm pushes
       const distance=push.length();
 
       if(distance>this.data.maxPushPerFrame){
@@ -71,10 +96,29 @@ AFRAME.registerComponent('gtag-movement',{
 
       player.position.x+=push.x;
       player.position.z+=push.z;
+
+      // Push down on the floor to jump
+      if(movement.y < -0.055 && this.grounded){
+        this.verticalVelocity=this.data.jumpStrength+
+          Math.min(Math.abs(movement.y)*5,2);
+
+        this.grounded=false;
+      }
     });
 
-    // Keep player at the correct ground height
-    player.position.y=PLAYER_GROUND_Y;
+    // Vertical movement only: gravity and jumping
+    if(!this.grounded){
+      this.verticalVelocity-=this.data.gravity*dt;
+      player.position.y+=this.verticalVelocity*dt;
+
+      if(player.position.y<=PLAYER_GROUND_Y){
+        player.position.y=PLAYER_GROUND_Y;
+        this.verticalVelocity=0;
+        this.grounded=true;
+      }
+    }else{
+      player.position.y=PLAYER_GROUND_Y;
+    }
 
     player.position.x=THREE.MathUtils.clamp(player.position.x,-58,58);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-58,58);
@@ -248,14 +292,12 @@ function showScreen(id){
   player.setAttribute('position',`0 ${PLAYER_GROUND_Y} 12`);
 
   const movement=player.components['gtag-movement'];
-  if(movement){
-    movement.previousHands=[null,null];
-  }
+  if(movement)movement.resetHands();
 }
 
 // SAFE ZONE
 function buildSafeZone(f){
-  box(f,0,0.03,13.5,20,0.12,17,'#183b36');
+  box(f,0,-0.06,13.5,20,0.12,17,'#183b36');
 
   box(f,-10,2.5,13.5,0.4,5,17,'#384c49');
   box(f,10,2.5,13.5,0.4,5,17,'#384c49');
@@ -324,7 +366,8 @@ function makeMonster(parent,x,z,scale=1){
 function buildFactory(){
   const f=document.getElementById('factory');
 
-  box(f,0,0.95,0,120,0.5,120,'#292d30');
+  // FLOOR TOP IS NOW EXACTLY Y=0
+  box(f,0,-0.25,0,120,0.5,120,'#292d30');
 
   box(f,0,4,-60,120,8,0.6,'#44494b');
   box(f,0,4,60,120,8,0.6,'#34393c');
@@ -379,7 +422,7 @@ function buildFactory(){
   }
 
   for(let z=-50;z<=50;z+=8)
-    box(f,0,1.225,z,0.12,0.03,110,'#d0a52c');
+    box(f,0,0.025,z,0.12,0.03,110,'#d0a52c');
 
   text(f,'NIGHTFALL INDUSTRIAL FACILITY',0,6.1,-59.5,12,'#9affae');
   text(f,'SECTOR 09  //  KEEP OUT',0,5.3,-59.5,6,'#d5a928');
@@ -481,7 +524,8 @@ function buildMystery(){
 function buildOtherMap(id,name,floorColor,wallColor,objectColor){
   const m=document.getElementById(id);
 
-  box(m,0,1,0,100,0.4,100,floorColor);
+  // Other map floor tops are also Y=0
+  box(m,0,-0.2,0,100,0.4,100,floorColor);
 
   box(m,0,4,-50,100,8,0.5,wallColor);
   box(m,0,4,50,100,8,0.5,wallColor);
@@ -549,7 +593,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   <a-entity id="mall" visible="false"></a-entity>
   <a-entity id="otherFactory" visible="false"></a-entity>
 
-  <a-entity id="player" position="0 0.2 12" gtag-movement>
+  <a-entity id="player" position="0 0 12" gtag-movement>
     <a-camera id="camera" position="0 1.6 0">
       <a-cursor color="white"
         raycaster="objects:.clickable; far:12">
