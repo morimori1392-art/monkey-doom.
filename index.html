@@ -13,12 +13,12 @@ const FLOOR_TOP = 0;
 const PLAYER_GROUND_Y = 0;
 const ARM_LENGTH = 1.5;
 
-// GORILLA TAG STYLE MOVEMENT
+// NEW GORILLA-STYLE MOVEMENT
 AFRAME.registerComponent('gtag-movement',{
   schema:{
-    pushMultiplier:{default:2.5},
-    maxPushPerFrame:{default:0.09},
-    jumpStrength:{default:3.8},
+    pushMultiplier:{default:2.4},
+    maxPushPerFrame:{default:0.075},
+    jumpStrength:{default:3.0},
     gravity:{default:10}
   },
 
@@ -26,73 +26,108 @@ AFRAME.registerComponent('gtag-movement',{
     this.leftHand=document.querySelector('#leftHand');
     this.rightHand=document.querySelector('#rightHand');
     this.camera=document.querySelector('#camera');
+
     this.previousHands=[null,null];
+    this.previousPlayerPosition=new THREE.Vector3();
     this.verticalVelocity=0;
     this.grounded=true;
+    this.solids=[];
+    this.lastSolidRefresh=0;
+
+    this.resetHands();
   },
 
   resetHands:function(){
     this.previousHands=[null,null];
     this.verticalVelocity=0;
     this.grounded=true;
+
+    if(this.el){
+      this.previousPlayerPosition.copy(
+        this.el.object3D.position
+      );
+    }
+  },
+
+  refreshSolids:function(time){
+    if(time-this.lastSolidRefresh<500)return;
+
+    this.solids=Array.from(
+      document.querySelectorAll('.solid')
+    );
+
+    this.lastSolidRefresh=time;
+  },
+
+  findContact:function(tip){
+    const bounds=new THREE.Box3();
+
+    for(const solid of this.solids){
+      if(!solid.object3D || !solid.object3D.visible)continue;
+
+      bounds.setFromObject(solid.object3D);
+      bounds.expandByScalar(0.16);
+
+      if(bounds.containsPoint(tip)){
+        return true;
+      }
+    }
+
+    return false;
   },
 
   tick:function(time,delta){
     const player=this.el.object3D;
-    const hands=[this.leftHand,this.rightHand];
     const dt=Math.min(delta,40)/1000;
 
-    if(!this.camera)return;
+    if(!this.leftHand || !this.rightHand){
+      this.leftHand=document.querySelector('#leftHand');
+      this.rightHand=document.querySelector('#rightHand');
+      return;
+    }
 
-    const cameraQuaternion=new THREE.Quaternion();
-    this.camera.object3D.getWorldQuaternion(cameraQuaternion);
+    this.refreshSolids(time);
 
-    const cameraEuler=new THREE.Euler().setFromQuaternion(
-      cameraQuaternion,'YXZ'
+    const playerMovement=player.position.clone().sub(
+      this.previousPlayerPosition
     );
-    const yaw=cameraEuler.y;
+
+    const hands=[this.leftHand,this.rightHand];
 
     hands.forEach((hand,index)=>{
       if(!hand || !hand.object3D)return;
 
-      // Calculate the actual bottom tip of the arm
+      // Actual bottom of the arm in world space
       const tip=hand.object3D.localToWorld(
         new THREE.Vector3(0,-ARM_LENGTH,0)
       );
 
-      const current=hand.object3D.position.clone();
+      const currentWorld=new THREE.Vector3();
+      hand.object3D.getWorldPosition(currentWorld);
 
       if(!this.previousHands[index]){
-        this.previousHands[index]=current.clone();
+        this.previousHands[index]=currentWorld.clone();
         return;
       }
 
-      const movement=current.clone().sub(
-        this.previousHands[index]
-      );
+      // Remove movement caused by the player moving
+      const movement=currentWorld.clone()
+        .sub(this.previousHands[index])
+        .sub(playerMovement);
 
-      this.previousHands[index].copy(current);
+      this.previousHands[index].copy(currentWorld);
 
-      // Ignore tracking jumps
-      if(movement.length()>0.2)return;
+      // Ignore sudden tracking jumps
+      if(movement.length()>0.25)return;
 
-      // Only allow movement when the arm tip touches the floor
-      const touchingFloor =
-        tip.y <= FLOOR_TOP + 0.22 &&
-        tip.y >= FLOOR_TOP - 0.30;
+      // No contact means absolutely no pushing
+      if(!this.findContact(tip))return;
 
-      if(!touchingFloor)return;
-
-      // Move opposite to the hand's horizontal movement
+      // Push the player opposite to the hand movement
       const push=new THREE.Vector3(
         -movement.x,
         0,
         -movement.z
-      );
-
-      push.applyAxisAngle(
-        new THREE.Vector3(0,1,0),
-        yaw
       );
 
       push.multiplyScalar(this.data.pushMultiplier);
@@ -105,18 +140,22 @@ AFRAME.registerComponent('gtag-movement',{
         );
       }
 
-      // No momentum: movement happens only during a push
+      // Direct movement only: no horizontal momentum
       player.position.x+=push.x;
       player.position.z+=push.z;
 
-      // Jump only from a downward floor push
-      if(movement.y < -0.09 && this.grounded){
+      // Jump from a downward push while grounded
+      if(
+        movement.y < -0.10 &&
+        this.grounded &&
+        player.position.y<=PLAYER_GROUND_Y+0.03
+      ){
         this.verticalVelocity=this.data.jumpStrength;
         this.grounded=false;
       }
     });
 
-    // Gravity and jumping
+    // Gravity and controlled jumping
     if(!this.grounded){
       this.verticalVelocity-=this.data.gravity*dt;
       player.position.y+=this.verticalVelocity*dt;
@@ -131,13 +170,16 @@ AFRAME.registerComponent('gtag-movement',{
       this.verticalVelocity=0;
     }
 
-    // Map boundaries
+    // Keep player inside the maps
     player.position.x=THREE.MathUtils.clamp(
       player.position.x,-58,58
     );
+
     player.position.z=THREE.MathUtils.clamp(
       player.position.z,-58,58
     );
+
+    this.previousPlayerPosition.copy(player.position);
   }
 });
 
