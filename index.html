@@ -5,693 +5,831 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NIGHTFALL VR</title>
+
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
 
 <style>
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#c9e8ff}
-#computerPanel{
-display:none;position:fixed;z-index:20;left:50%;top:50%;
-transform:translate(-50%,-50%);width:280px;padding:18px;
-background:#17344b;color:white;border:3px solid #55cfff;
-border-radius:15px;font-family:Arial;text-align:center;
-}
-#computerPanel input{
-width:90%;padding:12px;margin:8px 0;font-size:18px;
-text-align:center;border-radius:7px;border:0;
-}
-#computerPanel button{
-padding:10px 15px;margin:5px;border:0;border-radius:7px;
-background:#42c8ff;color:#071b2b;font-weight:bold;
+html,body {
+  margin:0;
+  width:100%;
+  height:100%;
+  overflow:hidden;
+  background:#b9d9ee;
+  font-family:Arial,sans-serif;
 }
 </style>
 
 <script>
-/* JOYSTICK MOVEMENT ONLY */
-AFRAME.registerComponent('joystick-only',{
-schema:{speed:{default:3.5}},
-tick:function(time,delta){
-const scene=this.el.sceneEl;
-if(!scene.renderer || !scene.renderer.xr)return;
-const session=scene.renderer.xr.getSession();
-if(!session || !scene.camera)return;
+/* =====================================
+   NIGHTFALL - JOYSTICK ONLY MOVEMENT
+===================================== */
 
-let x=0,y=0;
-for(const source of session.inputSources){
-if(!source.gamepad || source.handedness!=='left')continue;
-const axes=source.gamepad.axes;
-if(axes.length>=4){x=axes[2]||0;y=axes[3]||0;}
-else if(axes.length>=2){x=axes[0]||0;y=axes[1]||0;}
-}
-if(Math.abs(x)<0.15)x=0;
-if(Math.abs(y)<0.15)y=0;
+AFRAME.registerComponent('joystick-only', {
+  schema:{speed:{default:3.5}},
 
-const forward=new THREE.Vector3();
-scene.camera.getWorldDirection(forward);
-forward.y=0;
-forward.normalize();
+  tick:function(time,delta) {
+    const scene=this.el.sceneEl;
+    if(!scene.renderer || !scene.renderer.xr) return;
 
-const right=new THREE.Vector3()
-.crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();
+    const session=scene.renderer.xr.getSession();
+    if(!session || !scene.camera) return;
 
-const movement=new THREE.Vector3()
-.addScaledVector(right,x)
-.addScaledVector(forward,-y);
+    let x=0;
+    let y=0;
 
-if(movement.length()>1)movement.normalize();
+    for(const source of session.inputSources) {
+      if(!source.gamepad || source.handedness!=='left') continue;
 
-const dt=Math.min(delta/1000,0.05);
-this.el.object3D.position.x+=movement.x*this.data.speed*dt;
-this.el.object3D.position.z+=movement.z*this.data.speed*dt;
-}
+      const axes=source.gamepad.axes;
+
+      if(axes.length>=4) {
+        x=axes[2] || 0;
+        y=axes[3] || 0;
+      } else if(axes.length>=2) {
+        x=axes[0] || 0;
+        y=axes[1] || 0;
+      }
+    }
+
+    if(Math.abs(x)<0.15) x=0;
+    if(Math.abs(y)<0.15) y=0;
+
+    const forward=new THREE.Vector3();
+    scene.camera.getWorldDirection(forward);
+    forward.y=0;
+    forward.normalize();
+
+    const right=new THREE.Vector3()
+      .crossVectors(forward,new THREE.Vector3(0,1,0))
+      .normalize();
+
+    const movement=new THREE.Vector3()
+      .addScaledVector(right,x)
+      .addScaledVector(forward,-y);
+
+    if(movement.length()>1) movement.normalize();
+
+    const dt=Math.min(delta/1000,0.05);
+
+    this.el.object3D.position.x += movement.x*this.data.speed*dt;
+    this.el.object3D.position.z += movement.z*this.data.speed*dt;
+
+    /* Keep player above the floor */
+    this.el.object3D.position.y=0;
+  }
 });
 
-/* MONSTER AI */
-AFRAME.registerComponent('monster-ai',{
-schema:{speed:{default:1.4}},
-init:function(){
-this.wanderTimer=0;
-this.wanderAngle=Math.random()*Math.PI*2;
-},
-tick:function(time,delta){
+
+/* =====================================
+   BUTTON SYSTEM
+===================================== */
+
+AFRAME.registerComponent('game-button', {
+  schema:{action:{default:''}},
+
+  init:function() {
+    this.el.classList.add('clickable');
+
+    this.el.addEventListener('click',()=>{
+      if(window.gameAction) {
+        window.gameAction(this.data.action);
+      }
+    });
+  }
+});
+
+
+/* =====================================
+   MONSTER AI
+===================================== */
+
+AFRAME.registerComponent('monster-ai', {
+  schema:{
+    speed:{default:1.5}
+  },
+
+  tick:function(time,delta) {
+    const player=document.querySelector('#playerRig');
+    if(!player || !this.el.object3D.visible) return;
+
+    const monster=this.el.object3D;
+    const target=player.object3D.position;
+
+    const dx=target.x-monster.position.x;
+    const dz=target.z-monster.position.z;
+    const distance=Math.sqrt(dx*dx+dz*dz);
+
+    if(distance>2 && distance<25) {
+      const direction=new THREE.Vector3(dx,0,dz).normalize();
+      const dt=Math.min(delta/1000,0.05);
+
+      monster.position.x += direction.x*this.data.speed*dt;
+      monster.position.z += direction.z*this.data.speed*dt;
+
+      monster.rotation.y=Math.atan2(direction.x,direction.z);
+    }
+  }
+});
+
+
+/* =====================================
+   MAIN GAME
+===================================== */
+
+window.addEventListener('DOMContentLoaded',()=>{
+
+const scene=document.querySelector('a-scene');
 const player=document.querySelector('#playerRig');
-if(!player)return;
-const p=player.object3D.position;
-const m=this.el.object3D.position;
-const dx=p.x-m.x;
-const dz=p.z-m.z;
-const distance=Math.sqrt(dx*dx+dz*dz);
-let angle;
 
-if(distance<14){
-angle=Math.atan2(dx,dz);
-}else{
-this.wanderTimer-=delta;
-if(this.wanderTimer<=0){
-this.wanderTimer=2500;
-this.wanderAngle=Math.random()*Math.PI*2;
-}
-angle=this.wanderAngle;
+const lobby=document.querySelector('#lobby');
+const mapMenu=document.querySelector('#mapMenu');
+const challengeRoom=document.querySelector('#challengeRoom');
+const monsterRoom=document.querySelector('#monsterRoom');
+const mapWorld=document.querySelector('#mapWorld');
+const cosmeticsRoom=document.querySelector('#cosmeticsRoom');
+
+let selectedMode='casual';
+let selectedMap='Backrooms';
+let handColour='#258cff';
+let roomCode='';
+
+const worldRoot=document.querySelector('#worldObjects');
+
+
+/* =====================================
+   HELPER FUNCTIONS
+===================================== */
+
+function box(parent,x,y,z,w,h,d,color,extra='') {
+  const el=document.createElement('a-box');
+  el.setAttribute('position',`${x} ${y} ${z}`);
+  el.setAttribute('width',w);
+  el.setAttribute('height',h);
+  el.setAttribute('depth',d);
+  el.setAttribute('color',color);
+  el.setAttribute('material','roughness:0.8');
+  if(extra) el.setAttribute('material',extra);
+  parent.appendChild(el);
+  return el;
 }
 
-const dt=Math.min(delta/1000,0.04);
-const speed=distance<14?this.data.speed:0.45;
-m.x+=Math.sin(angle)*speed*dt;
-m.z+=Math.cos(angle)*speed*dt;
-this.el.object3D.rotation.y=angle;
+function text(parent,x,y,z,value,size=0.5,color='#ffffff') {
+  const el=document.createElement('a-text');
+  el.setAttribute('position',`${x} ${y} ${z}`);
+  el.setAttribute('value',value);
+  el.setAttribute('align','center');
+  el.setAttribute('color',color);
+  el.setAttribute('width',8);
+  el.setAttribute('wrap-count',28);
+  el.setAttribute('scale',`${size} ${size} ${size}`);
+  parent.appendChild(el);
+  return el;
 }
-});
 
-/* CLICKABLE OBJECTS */
-AFRAME.registerComponent('clickable',{
-init:function(){
-this.el.classList.add('clickable');
-this.el.addEventListener('click',()=>{
-const action=this.el.getAttribute('data-action');
-if(action)window.gameAction(action);
-});
+function button(parent,x,y,z,label,action,color='#247bd0',w=3,h=0.8) {
+  const b=document.createElement('a-box');
+  b.setAttribute('position',`${x} ${y} ${z}`);
+  b.setAttribute('width',w);
+  b.setAttribute('height',h);
+  b.setAttribute('depth',0.22);
+  b.setAttribute('color',color);
+  b.setAttribute('material','metalness:0.1;roughness:0.5');
+  b.setAttribute('game-button',`action:${action}`);
+  parent.appendChild(b);
+
+  const t=document.createElement('a-text');
+  t.setAttribute('value',label);
+  t.setAttribute('position',`${x} ${y} ${z+0.13}`);
+  t.setAttribute('align','center');
+  t.setAttribute('color','#ffffff');
+  t.setAttribute('width',5);
+  t.setAttribute('scale','0.65 0.65 0.65');
+  t.setAttribute('raycastable','');
+  parent.appendChild(t);
+
+  return b;
 }
+
+function light(parent,x,y,z,intensity=1.1,distance=18) {
+  const l=document.createElement('a-entity');
+  l.setAttribute('position',`${x} ${y} ${z}`);
+  l.setAttribute('light',{
+    type:'point',
+    color:'#ffffff',
+    intensity:intensity,
+    distance:distance
+  });
+  parent.appendChild(l);
+}
+
+function hideAll() {
+  lobby.setAttribute('visible',false);
+  mapMenu.setAttribute('visible',false);
+  challengeRoom.setAttribute('visible',false);
+  monsterRoom.setAttribute('visible',false);
+  mapWorld.setAttribute('visible',false);
+  cosmeticsRoom.setAttribute('visible',false);
+}
+
+function showScreen(screen) {
+  hideAll();
+  screen.setAttribute('visible',true);
+}
+
+function clearWorld() {
+  while(worldRoot.firstChild) {
+    worldRoot.removeChild(worldRoot.firstChild);
+  }
+}
+
+
+/* =====================================
+   LOBBY BUILDING
+===================================== */
+
+function buildLobby() {
+
+  const g=lobby;
+
+  /* Floor */
+  box(g,0,-0.2,0,34,0.4,28,'#cbd5df');
+
+  /* Floor tiles */
+  for(let x=-15;x<=15;x+=3) {
+    for(let z=-12;z<=12;z+=3) {
+      box(g,x,0.015,z,2.9,0.025,2.9,
+        ((x+z)%2===0)?'#dce5ec':'#c8d5df');
+    }
+  }
+
+  /* Back wall */
+  box(g,0,4,-14,34,8,0.4,'#e8edf2');
+
+  /* Front wall sections */
+  box(g,-10,4,14,14,8,0.4,'#e8edf2');
+  box(g,10,4,14,14,8,0.4,'#e8edf2');
+
+  /* Left wall */
+  box(g,-17,4,0,0.4,8,28,'#e8edf2');
+
+  /* Right wall with hallway opening */
+  box(g,17,4,-5,0.4,8,18,'#e8edf2');
+  box(g,17,4,12,0.4,8,4,'#e8edf2');
+
+  /* Ceiling */
+  box(g,0,8,0,34,0.35,28,'#f5f8fb');
+
+  /* Blue wall panels */
+  for(let x=-14;x<=14;x+=7) {
+    box(g,x,4,-13.72,4,3,0.08,'#a9c9e4');
+  }
+
+  /* Lobby decorations */
+  for(let x=-14;x<=14;x+=7) {
+    box(g,x,0.15,-9,3.5,0.15,0.3,'#4b91c9');
+  }
+
+  /* Ceiling lights */
+  for(let x=-12;x<=12;x+=6) {
+    for(let z=-9;z<=9;z+=6) {
+      box(g,x,7.75,z,2.2,0.12,1.2,'#ffffff',
+        'emissive:#ffffff;emissiveIntensity:0.7');
+      light(g,x,7,z,1.5,17);
+    }
+  }
+
+  /* Main sign */
+  box(g,0,6.3,-13.65,9,1.7,0.25,'#276da8');
+  text(g,0,6.15,-13.45,'NIGHTFALL',0.85,'#ffffff');
+  text(g,0,5.55,-13.4,'VR GAME LOBBY',0.3,'#dceeff');
+
+  /* Game mode display wall */
+  text(g,0,5.7,-7.2,'CHOOSE YOUR GAME MODE',0.48,'#245b86');
+
+  const modes=[
+    {x:-9,label:'CASUAL ESCAPE',action:'casual',color:'#248bce'},
+    {x:0,label:'BE THE MONSTER',action:'monster',color:'#9b4ac7'},
+    {x:9,label:'RANDOM CHALLENGES',action:'challenge',color:'#df9b35'}
+  ];
+
+  modes.forEach(m=>{
+    box(g,m.x,3.1,-7.1,6.5,4.5,0.45,'#b8cbdc');
+    box(g,m.x,3.3,-6.83,5.9,3.8,0.2,m.color);
+    text(g,m.x,4.7,-6.68,m.label,0.43,'#ffffff');
+    text(g,m.x,3.9,-6.67,'ENTER',0.35,'#ffffff');
+    button(g,m.x,2,-6.6,'PLAY',m.action,'#174d83',3.8,0.8);
+  });
+
+  /* Room code computer */
+  box(g,-12,1.5,5,4.2,2.8,2.5,'#5d6875');
+  box(g,-12,3.2,3.85,3.3,2,0.25,'#222e3a');
+  box(g,-12,3.2,3.68,3,1.7,0.08,'#5ba8d8');
+  text(g,-12,3.55,3.57,'ROOM COMPUTER',0.28,'#ffffff');
+  text(g,-12,3.1,3.57,'JOIN A ROOM',0.28,'#ffffff');
+  button(g,-12,2,3.55,'ROOM CODES','computer','#287bb4',3.2,0.7);
+
+  /* Lobby decorations */
+  box(g,12,1.2,5,2,2.2,2,'#8aa8c0');
+  box(g,12,2.4,5,2.2,0.2,2.2,'#d7e5f0');
+  text(g,12,3,5,'NIGHTFALL',0.3,'#245b86');
+
+  /* Hallway floor */
+  box(g,22, -0.2,5,10,0.4,7,'#cbd5df');
+
+  /* Hallway ceiling */
+  box(g,22,8,5,10,0.3,7,'#f5f8fb');
+
+  /* Hallway side walls */
+  box(g,22,4,1.5,10,8,0.3,'#e8edf2');
+  box(g,22,4,8.5,10,8,0.3,'#e8edf2');
+
+  /* Hallway lights */
+  for(let x=18;x<=26;x+=4) {
+    box(g,x,7.7,5,1.5,0.12,1.3,'#ffffff',
+      'emissive:#ffffff;emissiveIntensity:0.7');
+    light(g,x,7,5,1.2,12);
+  }
+
+  text(g,22,5.7,1.8,'COSMETICS',0.45,'#245b86');
+
+  /* Cosmetics entrance sign */
+  box(g,27,5,5,0.25,2.5,3,'#4c91c7');
+}
+
+
+/* =====================================
+   COSMETICS ROOM
+===================================== */
+
+function buildCosmetics() {
+  const g=cosmeticsRoom;
+
+  box(g,31,-0.2,5,8,0.4,12,'#cbd5df');
+  box(g,31,8,5,8,0.3,12,'#f5f8fb');
+
+  box(g,27,4,5,0.3,8,12,'#e8edf2');
+  box(g,35,4,5,0.3,8,12,'#e8edf2');
+  box(g,31,4,-1,8,8,0.3,'#e8edf2');
+
+  for(let x=29;x<=33;x+=2) {
+    light(g,x,7,4,1.4,14);
+    box(g,x,7.7,4,1.2,0.1,1.2,'#ffffff',
+      'emissive:#ffffff;emissiveIntensity:0.7');
+  }
+
+  text(g,31,6, -0.65,'COSMETICS SHOP',0.55,'#245b86');
+
+  /* Cosmetic stands */
+  const colours=[
+    {x:29,color:'#258cff',label:'BLUE'},
+    {x:31,color:'#e34a4a',label:'RED'},
+    {x:33,color:'#38b96b',label:'GREEN'}
+  ];
+
+  colours.forEach(c=>{
+    box(g,c.x,1.2,3,1.4,2.2,1.4,'#8195a7');
+    box(g,c.x,2.4,3,1.5,0.15,1.5,'#dce6ef');
+
+    const ball=document.createElement('a-sphere');
+    ball.setAttribute('position',`${c.x} 3.2 3`);
+    ball.setAttribute('radius','0.55');
+    ball.setAttribute('color',c.color);
+    g.appendChild(ball);
+
+    text(g,c.x,4.1,3,c.label,0.3,'#245b86');
+    button(g,c.x,1.9,4.2,'SELECT',`colour-${c.label.toLowerCase()}`,
+      '#287bb4',1.5,0.6);
+  });
+
+  button(g,31,0.8,9,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
+}
+
+
+/* =====================================
+   MAP MENU
+===================================== */
+
+function buildMapMenu() {
+  const g=mapMenu;
+
+  box(g,0,3,-4,18,7,0.4,'#dce7ef');
+  text(g,0,5.7,-3.7,'CHOOSE A MAP',0.8,'#245b86');
+
+  const maps=[
+    {x:-6,label:'BACKROOMS',action:'map-backrooms',color:'#d7c98a'},
+    {x:0,label:'SCHOOL',action:'map-school',color:'#73a7d5'},
+    {x:6,label:'GROCERY MALL',action:'map-mall',color:'#65b98a'},
+    {x:-6,label:'FACTORY',action:'map-factory',color:'#8a9cac'}
+  ];
+
+  maps.forEach((m,i)=>{
+    const z=i===3?3:0;
+    const x=i===3?0:m.x;
+
+    box(g,x,3.3,z-3,4.5,2.6,0.3,m.color);
+    text(g,x,3.7,z-2.8,m.label,0.35,'#ffffff');
+    button(g,x,2.3,z-2.7,'PLAY',m.action,'#276fa8',2.5,0.65);
+  });
+
+  button(g,0,0.8,5,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
+}
+
+
+/* =====================================
+   RANDOM CHALLENGES
+===================================== */
+
+function buildChallengeRoom() {
+  const g=challengeRoom;
+
+  box(g,0,-0.2,0,18,0.4,18,'#cbd5df');
+  box(g,0,8,0,18,0.3,18,'#f5f8fb');
+
+  box(g,0,4,-9,18,8,0.3,'#e8edf2');
+  box(g,-9,4,0,0.3,8,18,'#e8edf2');
+  box(g,9,4,0,0.3,8,18,'#e8edf2');
+
+  text(g,0,6,-8.6,'RANDOM CHALLENGES',0.65,'#245b86');
+
+  /* Central table */
+  box(g,0,1.5,0,4,0.5,4,'#697d8e');
+  box(g,0,1.1,0,0.5,2,0.5,'#697d8e');
+
+  /* Eight seats */
+  for(let i=0;i<8;i++) {
+    const a=i*Math.PI/4;
+    const x=Math.sin(a)*4.2;
+    const z=Math.cos(a)*4.2;
+
+    const seat=box(g,x,0.7,z,1,1.2,1,'#4d8dbd');
+    seat.setAttribute('rotation',`0 ${i*45} 0`);
+  }
+
+  text(g,0,2.1,0,'CHALLENGE TABLE',0.3,'#ffffff');
+
+  button(g,0,3,-2.5,'PICK A CHALLENGE','random-challenge',
+    '#d18a2e',4,0.8);
+
+  text(g,0,4,-2.5,'Press to get a harmless random challenge',0.25,'#245b86');
+
+  button(g,0,0.8,7,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
+}
+
+
+/* =====================================
+   MONSTER ROOM
+===================================== */
+
+function buildMonsterRoom() {
+  const g=monsterRoom;
+
+  box(g,0,-0.2,0,18,0.4,18,'#cbd5df');
+  box(g,0,8,0,18,0.3,18,'#f5f8fb');
+
+  box(g,0,4,-9,18,8,0.3,'#e8edf2');
+  box(g,-9,4,0,0.3,8,18,'#e8edf2');
+  box(g,9,4,0,0.3,8,18,'#e8edf2');
+
+  for(let x=-6;x<=6;x+=6) {
+    light(g,x,7,0,1.3,15);
+  }
+
+  text(g,0,6,-8.6,'MONSTER SELECTION',0.65,'#245b86');
+
+  /* Monster display */
+  const body=document.createElement('a-capsule');
+  body.setAttribute('position','0 2.1 -3');
+  body.setAttribute('radius','0.65');
+  body.setAttribute('height','2.4');
+  body.setAttribute('color','#6c4b91');
+  g.appendChild(body);
+
+  const head=document.createElement('a-sphere');
+  head.setAttribute('position','0 3.7 -3');
+  head.setAttribute('radius','0.7');
+  head.setAttribute('color','#7958a1');
+  g.appendChild(head);
+
+  const eye1=document.createElement('a-sphere');
+  eye1.setAttribute('position','-0.25 3.8 -2.4');
+  eye1.setAttribute('radius','0.1');
+  eye1.setAttribute('color','#ffffff');
+  g.appendChild(eye1);
+
+  const eye2=document.createElement('a-sphere');
+  eye2.setAttribute('position','0.25 3.8 -2.4');
+  eye2.setAttribute('radius','0.1');
+  eye2.setAttribute('color','#ffffff');
+  g.appendChild(eye2);
+
+  text(g,0,4.8,-2.7,'THE NIGHT MONSTER',0.35,'#245b86');
+
+  button(g,0,1,2,'CHOOSE MAP','choose-map','#287bb4',3.5,0.8);
+  button(g,0,0.8,7,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
+}
+
+
+/* =====================================
+   MAP BUILDING
+===================================== */
+
+function makeMap(name) {
+  clearWorld();
+
+  const g=worldRoot;
+
+  const mapColors={
+    Backrooms:'#d8c98c',
+    School:'#b8d2e6',
+    'Grocery Mall':'#b5d9c0',
+    Factory:'#aebbc6'
+  };
+
+  const floorColor=mapColors[name] || '#cbd5df';
+
+  /* Large bright floor */
+  box(g,0,-0.2,0,60,0.4,60,floorColor);
+
+  /* Main room walls */
+  box(g,0,5,-20,60,10,0.4,'#e5e8e7');
+  box(g,0,5,20,60,10,0.4,'#e5e8e7');
+  box(g,-30,5,0,0.4,10,40,'#e5e8e7');
+  box(g,30,5,0,0.4,10,40,'#e5e8e7');
+
+  /* Ceiling */
+  box(g,0,10,0,60,0.3,60,'#f4f4ef');
+
+  /* Lights */
+  for(let x=-24;x<=24;x+=12) {
+    for(let z=-12;z<=12;z+=12) {
+      box(g,x,9.7,z,3,0.1,2,'#ffffff',
+        'emissive:#ffffff;emissiveIntensity:0.7');
+      light(g,x,8.8,z,1.5,22);
+    }
+  }
+
+  text(g,0,7,-18, name.toUpperCase(),0.7,'#315b7c');
+
+  if(name==='Backrooms') {
+    for(let x=-24;x<=24;x+=8) {
+      box(g,x,2,0,0.3,4,32,'#d0c18b');
+    }
+
+    for(let z=-12;z<=12;z+=8) {
+      box(g,0,2,z,48,4,0.3,'#d0c18b');
+    }
+  }
+
+  if(name==='School') {
+    /* Classroom doors */
+    for(let x=-20;x<=20;x+=10) {
+      box(g,x,2,-19.7,3,4,0.2,'#6689aa');
+      box(g,x,2,19.7,3,4,0.2,'#6689aa');
+    }
+
+    /* Desks */
+    for(let x=-20;x<=20;x+=8) {
+      for(let z=-10;z<=10;z+=8) {
+        box(g,x,1,z,2.5,0.3,1.5,'#a17d57');
+        box(g,x,0.5,z,0.2,1,0.2,'#65798a');
+      }
+    }
+  }
+
+  if(name==='Grocery Mall') {
+    /* Shelves */
+    for(let x=-20;x<=20;x+=8) {
+      box(g,x,1.7,0,2,3.4,15,'#6b9d80');
+      box(g,x,3.5,0,2.2,0.15,15,'#e4e9df');
+    }
+
+    /* Checkout counters */
+    for(let x=-12;x<=12;x+=8) {
+      box(g,x,1,15,4,2,2,'#6e9eae');
+    }
+  }
+
+  if(name==='Factory') {
+    /* Factory pillars */
+    for(let x=-24;x<=24;x+=12) {
+      for(let z=-12;z<=12;z+=12) {
+        box(g,x,4,z,1,8,1,'#748696');
+      }
+    }
+
+    /* Machinery */
+    for(let x=-18;x<=18;x+=12) {
+      box(g,x,1.5,0,4,3,4,'#788d9d');
+      box(g,x,3.2,0,4.5,0.3,4.5,'#9eacb5');
+    }
+  }
+
+  /* Monster */
+  const monster=document.createElement('a-entity');
+  monster.setAttribute('position','0 0 -10');
+  monster.setAttribute('monster-ai','speed:1.5');
+  g.appendChild(monster);
+
+  const monsterBody=document.createElement('a-capsule');
+  monsterBody.setAttribute('position','0 1.4 0');
+  monsterBody.setAttribute('radius','0.55');
+  monsterBody.setAttribute('height','2');
+  monsterBody.setAttribute('color','#55436f');
+  monster.appendChild(monsterBody);
+
+  const monsterHead=document.createElement('a-sphere');
+  monsterHead.setAttribute('position','0 2.8 0');
+  monsterHead.setAttribute('radius','0.55');
+  monsterHead.setAttribute('color','#71568c');
+  monster.appendChild(monsterHead);
+
+  /* Return button */
+  button(g,0,2,17,'BACK TO LOBBY','back-lobby','#287bb4',4,1);
+
+  player.object3D.position.set(0,0,12);
+  showScreen(mapWorld);
+}
+
+
+/* =====================================
+   RANDOM CHALLENGE PICKER
+===================================== */
+
+const challenges=[
+  'Visit the blue room',
+  'Find three objects',
+  'Explore the whole room',
+  'Stand beside the computer',
+  'Find the exit sign',
+  'Visit the cosmetics room',
+  'Explore without running',
+  'Find the monster display'
+];
+
+function pickChallenge() {
+  const choice=challenges[Math.floor(Math.random()*challenges.length)];
+  alert('YOUR CHALLENGE:\n\n'+choice);
+}
+
+
+/* =====================================
+   GAME ACTIONS
+===================================== */
+
+window.gameAction=function(action) {
+
+  if(action==='casual') {
+    selectedMode='casual';
+    showScreen(mapMenu);
+    return;
+  }
+
+  if(action==='monster') {
+    selectedMode='monster';
+    showScreen(monsterRoom);
+    return;
+  }
+
+  if(action==='challenge') {
+    selectedMode='challenge';
+    showScreen(challengeRoom);
+    return;
+  }
+
+  if(action==='choose-map') {
+    showScreen(mapMenu);
+    return;
+  }
+
+  if(action==='computer') {
+    roomCode=prompt('Enter a room code:') || '';
+    if(roomCode) {
+      alert('Room code entered: '+roomCode+
+      '\n\nOnline multiplayer is not connected yet.');
+    }
+    return;
+  }
+
+  if(action==='random-challenge') {
+    pickChallenge();
+    return;
+  }
+
+  if(action==='back-lobby') {
+    player.object3D.position.set(0,0,9);
+    showScreen(lobby);
+    return;
+  }
+
+  if(action.startsWith('colour-')) {
+    const colour=action.split('-')[1];
+
+    const colours={
+      blue:'#258cff',
+      red:'#e34a4a',
+      green:'#38b96b'
+    };
+
+    handColour=colours[colour] || '#258cff';
+    alert('Selected '+colour.toUpperCase()+
+      '. Cosmetic selection saved for this session.');
+    return;
+  }
+
+  if(action.startsWith('map-')) {
+    const mapNames={
+      'map-backrooms':'Backrooms',
+      'map-school':'School',
+      'map-mall':'Grocery Mall',
+      'map-factory':'Factory'
+    };
+
+    selectedMap=mapNames[action] || 'Backrooms';
+    makeMap(selectedMap);
+  }
+};
+
+
+/* =====================================
+   BUILD EVERYTHING
+===================================== */
+
+buildLobby();
+buildCosmetics();
+buildMapMenu();
+buildChallengeRoom();
+buildMonsterRoom();
+
+showScreen(lobby);
+
 });
 </script>
 </head>
 
 <body>
 
-<div id="computerPanel">
-<h2>ROOM COMPUTER</h2>
-<p>Create a demo room code or enter one.</p>
-<input id="roomCode" maxlength="8" placeholder="ROOM CODE">
-<br>
-<button onclick="createRoom()">CREATE ROOM</button>
-<button onclick="joinRoom()">JOIN ROOM</button>
-<button onclick="closeComputer()">CLOSE</button>
-<p id="computerMessage"></p>
-</div>
-
 <a-scene
-renderer="colorManagement:true"
-background="color:#c9e8ff"
-vr-mode-ui="enabled:true"
-cursor="rayOrigin:mouse"
-raycaster="objects:.clickable">
+  renderer="antialias:true; colorManagement:true"
+  background="color:#b9d9ee"
+  vr-mode-ui="enabled:true"
+  shadow="type:pcfsoft"
+  raycaster="objects:.clickable">
 
-<!-- PLAYER -->
-<a-entity id="playerRig" joystick-only="speed:3.5" position="0 0 9">
-<a-camera position="0 1.6 0" look-controls="pointerLockEnabled:false">
-<a-cursor color="#ffffff" raycaster="objects:.clickable"></a-cursor>
-</a-camera>
-</a-entity>
+  <a-assets></a-assets>
 
-<!-- VR CONTROLLER POINTERS -->
-<a-entity laser-controls="hand:left"
-raycaster="objects:.clickable;far:25"
-line="color:#ffffff;opacity:0.9"></a-entity>
-<a-entity laser-controls="hand:right"
-raycaster="objects:.clickable;far:25"
-line="color:#55ddff;opacity:0.9"></a-entity>
+  <!-- PLAYER -->
+  <a-entity id="playerRig"
+    position="0 0 9"
+    joystick-only="speed:3.5">
 
-<!-- GLOBAL LIGHTING -->
-<a-entity light="type:ambient;color:#ffffff;intensity:1.8"></a-entity>
-<a-entity light="type:directional;color:#ffffff;intensity:2"
-position="-5 12 5"></a-entity>
+    <a-camera
+      position="0 1.6 0"
+      look-controls="enabled:true">
 
-<!-- MAIN LOBBY -->
-<a-entity id="lobby">
-<a-sky color="#c9e8ff"></a-sky>
+      <a-entity
+        cursor="rayOrigin:mouse"
+        raycaster="objects:.clickable; far:20"
+        position="0 0 -1"
+        geometry="primitive:ring; radiusInner:0.008; radiusOuter:0.014"
+        material="color:#ffffff; shader:flat">
+      </a-entity>
 
-<!-- FLOOR -->
-<a-plane rotation="-90 0 0" width="34" height="28"
-color="#b9c6d0"></a-plane>
+    </a-camera>
 
-<!-- WALLS -->
-<a-box position="0 4 -14" width="34" height="8" depth="0.5"
-color="#e7f0f5"></a-box>
-<a-box position="-17 4 0" width="0.5" height="8" depth="28"
-color="#d5e2eb"></a-box>
+    <!-- VR CONTROLLERS -->
+    <a-entity
+      laser-controls="hand:left"
+      raycaster="objects:.clickable; far:20"
+      line="color:#ffffff; opacity:0.8">
+    </a-entity>
 
-<!-- RIGHT WALL WITH OPEN HALLWAY ENTRANCE -->
-<a-box position="17 4 -5" width="0.5" height="8" depth="18"
-color="#d5e2eb"></a-box>
-<a-box position="17 4 11.5" width="0.5" height="8" depth="5"
-color="#d5e2eb"></a-box>
+    <a-entity
+      laser-controls="hand:right"
+      raycaster="objects:.clickable; far:20"
+      line="color:#ffffff; opacity:0.8">
+    </a-entity>
 
-<!-- CEILING -->
-<a-box position="0 8 0" width="34" height="0.5" depth="28"
-color="#f5faff"></a-box>
+  </a-entity>
 
-<!-- MAIN LIGHTS -->
-<a-entity light="type:point;color:#ffffff;intensity:2.5;distance:35"
-position="0 7 0"></a-entity>
-<a-entity light="type:point;color:#ffffff;intensity:2.5;distance:30"
-position="-10 7 -8"></a-entity>
-<a-entity light="type:point;color:#ffffff;intensity:2.5;distance:30"
-position="10 7 -8"></a-entity>
-<a-entity light="type:point;color:#ffffff;intensity:2.5;distance:30"
-position="-10 7 8"></a-entity>
-<a-entity light="type:point;color:#ffffff;intensity:2.5;distance:30"
-position="10 7 8"></a-entity>
+  <!-- SCREENS -->
+  <a-entity id="lobby" visible="true"></a-entity>
+  <a-entity id="mapMenu" visible="false"></a-entity>
+  <a-entity id="challengeRoom" visible="false"></a-entity>
+  <a-entity id="monsterRoom" visible="false"></a-entity>
+  <a-entity id="cosmeticsRoom" visible="false"></a-entity>
 
-<!-- CEILING LIGHT PANELS -->
-<a-box position="0 7.7 0" width="5" height="0.1"
-depth="1.5" color="#ffffff"></a-box>
-<a-box position="-10 7.7 -7" width="4" height="0.1"
-depth="1.5" color="#ffffff"></a-box>
-<a-box position="10 7.7 -7" width="4" height="0.1"
-depth="1.5" color="#ffffff"></a-box>
+  <!-- MAP -->
+  <a-entity id="mapWorld" visible="false">
+    <a-entity id="worldObjects"></a-entity>
+  </a-entity>
 
-<!-- NIGHTFALL SIGN -->
-<a-box position="0 5.8 -13.65" width="10" height="2.2"
-depth="0.3" color="#31536c"></a-box>
-<a-text value="NIGHTFALL" position="0 6 -13.4"
-align="center" width="12" color="#ffffff"></a-text>
-<a-text value="WELCOME TO THE LOBBY" position="0 5 -13.4"
-align="center" width="8" color="#bceaff"></a-text>
-
-<!-- GAME CAPSULE 1 -->
-<a-entity position="-9 3 -5">
-<a-box width="5" height="4" depth="0.4" color="#287da5"></a-box>
-<a-box position="0 0 0.25" width="4.5" height="2.5"
-depth="0.1" color="#b8e9ff"></a-box>
-<a-text value="CASUAL ESCAPE" position="0 1.5 0.4"
-align="center" width="5" color="#ffffff"></a-text>
-<a-text value="Explore and escape" position="0 0 0.4"
-align="center" width="4" color="#17415a"></a-text>
-<a-box class="clickable" data-action="casual"
-position="0 -2.5 0.5" width="3" height="0.7"
-depth="0.3" color="#32d69b"></a-box>
-<a-text value="PLAY" position="0 -2.5 0.7"
-align="center" width="3" color="#082c25"></a-text>
-</a-entity>
-
-<!-- GAME CAPSULE 2 -->
-<a-entity position="0 3 -5">
-<a-box width="5" height="4" depth="0.4" color="#8056a7"></a-box>
-<a-box position="0 0 0.25" width="4.5" height="2.5"
-depth="0.1" color="#d5b9f0"></a-box>
-<a-text value="BE THE MONSTER" position="0 1.5 0.4"
-align="center" width="5" color="#ffffff"></a-text>
-<a-text value="Become the hunter" position="0 0 0.4"
-align="center" width="4" color="#3e2857"></a-text>
-<a-box class="clickable" data-action="monster"
-position="0 -2.5 0.5" width="3" height="0.7"
-depth="0.3" color="#32d69b"></a-box>
-<a-text value="PLAY" position="0 -2.5 0.7"
-align="center" width="3" color="#082c25"></a-text>
-</a-entity>
-
-<!-- GAME CAPSULE 3 -->
-<a-entity position="9 3 -5">
-<a-box width="5" height="4" depth="0.4" color="#c18a42"></a-box>
-<a-box position="0 0 0.25" width="4.5" height="2.5"
-depth="0.1" color="#ffe0a5"></a-box>
-<a-text value="RANDOM CHALLENGES" position="0 1.5 0.4"
-align="center" width="5" color="#ffffff"></a-text>
-<a-text value="Surprise challenges" position="0 0 0.4"
-align="center" width="4" color="#65431f"></a-text>
-<a-box class="clickable" data-action="challenges"
-position="0 -2.5 0.5" width="3" height="0.7"
-depth="0.3" color="#32d69b"></a-box>
-<a-text value="PLAY" position="0 -2.5 0.7"
-align="center" width="3" color="#082c25"></a-text>
-</a-entity>
-
-<!-- COMPUTER DESK -->
-<a-box position="-12 1 6" width="4" height="0.4"
-depth="2" color="#536b7b"></a-box>
-<a-box position="-12 2.4 5.3" width="2.5" height="1.7"
-depth="0.2" color="#203d52"></a-box>
-<a-box position="-12 2.4 5.15" width="2.2" height="1.4"
-depth="0.08" color="#72d9ff"></a-box>
-<a-text value="ROOM COMPUTER" position="-12 2.6 5.1"
-align="center" width="2.5" color="#12354a"></a-text>
-<a-box class="clickable" data-action="computer"
-position="-12 1.7 4.8" width="2.3" height="0.5"
-depth="0.3" color="#36caff"></a-box>
-<a-text value="OPEN COMPUTER" position="-12 1.7 4.6"
-align="center" width="2.2" color="#082c3d"></a-text>
-
-<!-- HALLWAY SIGN -->
-<a-text value="COSMETICS ROOM →"
-position="13 3.5 5" rotation="0 -90 0"
-align="center" width="6" color="#23516c"></a-text>
-
-<!-- HALLWAY FLOOR -->
-<a-box position="22 0.05 5" width="10"
-height="0.1" depth="7" color="#aebfcb"></a-box>
-
-<!-- HALLWAY WALLS -->
-<a-box position="22 3 1.5" width="10"
-height="6" depth="0.3" color="#d4e2eb"></a-box>
-<a-box position="22 3 8.5" width="10"
-height="6" depth="0.3" color="#d4e2eb"></a-box>
-<a-box position="22 6 5" width="10"
-height="0.3" depth="7" color="#f5faff"></a-box>
-
-<!-- HALLWAY LIGHTS -->
-<a-entity light="type:point;color:#ffffff;intensity:3;distance:25"
-position="18 5 5"></a-entity>
-<a-entity light="type:point;color:#ffffff;intensity:3;distance:25"
-position="22 5 5"></a-entity>
-<a-entity light="type:point;color:#ffffff;intensity:3;distance:25"
-position="26 5 5"></a-entity>
-
-<!-- COSMETICS ROOM -->
-<a-box position="31 3 5" width="8" height="6"
-depth="12" color="#eaf3f8"></a-box>
-<a-box position="31 0.05 5" width="8" height="0.1"
-depth="12" color="#b9c9d5"></a-box>
-<a-box position="31 6 5" width="8" height="0.3"
-depth="12" color="#ffffff"></a-box>
-
-<a-entity light="type:point;color:#ffffff;intensity:3;distance:30"
-position="31 5 5"></a-entity>
-
-<a-box position="31 4.5 -0.8" width="7" height="1.5"
-depth="0.3" color="#31536c"></a-box>
-<a-text value="COSMETICS SHOP" position="31 4.5 -0.55"
-align="center" width="7" color="#ffffff"></a-text>
-<a-text value="CHOOSE YOUR COSMETICS"
-position="31 3 0.2" align="center"
-width="6" color="#24465b"></a-text>
-
-<!-- COSMETIC STANDS -->
-<a-cylinder position="28 0.8 3" radius="0.8" height="1.5"
-color="#728c9e"></a-cylinder>
-<a-cylinder position="31 0.8 3" radius="0.8" height="1.5"
-color="#728c9e"></a-cylinder>
-<a-cylinder position="34 0.8 3" radius="0.8" height="1.5"
-color="#728c9e"></a-cylinder>
-
-<a-sphere class="clickable" data-action="red"
-position="28 1.9 3" radius="0.55" color="#ff3434"></a-sphere>
-<a-sphere class="clickable" data-action="blue"
-position="31 1.9 3" radius="0.55" color="#328cff"></a-sphere>
-<a-sphere class="clickable" data-action="green"
-position="34 1.9 3" radius="0.55" color="#37d879"></a-sphere>
-
-<a-cylinder position="28 0.8 7" radius="0.8" height="1.5"
-color="#728c9e"></a-cylinder>
-<a-cylinder position="31 0.8 7" radius="0.8" height="1.5"
-color="#728c9e"></a-cylinder>
-<a-cylinder position="34 0.8 7" radius="0.8" height="1.5"
-color="#728c9e"></a-cylinder>
-
-<a-sphere class="clickable" data-action="purple"
-position="28 1.9 7" radius="0.55" color="#bd65ff"></a-sphere>
-<a-sphere class="clickable" data-action="orange"
-position="31 1.9 7" radius="0.55" color="#ffb52e"></a-sphere>
-<a-sphere class="clickable" data-action="cyan"
-position="34 1.9 7" radius="0.55" color="#55eaff"></a-sphere>
-
-</a-entity>
-
-<!-- MAP MENU -->
-<a-entity id="mapMenu" visible="false">
-<a-sky color="#c9e8ff"></a-sky>
-<a-plane rotation="-90 0 0" width="70" height="70"
-color="#b6c7d4"></a-plane>
-
-<a-entity light="type:ambient;color:#ffffff;intensity:2"></a-entity>
-<a-entity light="type:directional;color:#ffffff;intensity:2"
-position="-5 12 5"></a-entity>
-
-<a-text value="CHOOSE YOUR MAP" position="0 5 -6"
-align="center" width="12" color="#18364b"></a-text>
-
-<a-box class="clickable" data-action="map-backrooms"
-position="-9 2 -6" width="5" height="3" depth="0.5"
-color="#e2c78e"></a-box>
-<a-text value="BACKROOMS" position="-9 2 -5.7"
-align="center" width="5" color="#44351d"></a-text>
-
-<a-box class="clickable" data-action="map-school"
-position="-3 2 -6" width="5" height="3" depth="0.5"
-color="#91c7ee"></a-box>
-<a-text value="SCHOOL" position="-3 2 -5.7"
-align="center" width="5" color="#173e59"></a-text>
-
-<a-box class="clickable" data-action="map-mall"
-position="3 2 -6" width="5" height="3" depth="0.5"
-color="#b5e8d0"></a-box>
-<a-text value="GROCERY MALL" position="3 2 -5.7"
-align="center" width="5" color="#174b35"></a-text>
-
-<a-box class="clickable" data-action="map-factory"
-position="9 2 -6" width="5" height="3" depth="0.5"
-color="#b8c3d0"></a-box>
-<a-text value="FACTORY" position="9 2 -5.7"
-align="center" width="5" color="#263b4d"></a-text>
-
-<a-box class="clickable" data-action="back-lobby"
-position="0 0.8 -4" width="4" height="0.8"
-depth="0.4" color="#32d69b"></a-box>
-<a-text value="BACK TO LOBBY" position="0 0.8 -3.75"
-align="center" width="4" color="#082c25"></a-text>
-</a-entity>
-
-<!-- RANDOM CHALLENGES -->
-<a-entity id="challengeRoom" visible="false">
-<a-sky color="#c9e8ff"></a-sky>
-<a-plane rotation="-90 0 0" width="40" height="40"
-color="#c7d4df"></a-plane>
-<a-entity light="type:ambient;color:#ffffff;intensity:2"></a-entity>
-
-<a-text value="RANDOM CHALLENGES" position="0 5 -5"
-align="center" width="10" color="#18364b"></a-text>
-
-<a-cylinder position="0 1 -4" radius="2" height="1"
-color="#e5a64c"></a-cylinder>
-<a-text value="PICK A RANDOM CHALLENGE!"
-position="0 2 -4" align="center" width="6"
-color="#ffffff"></a-text>
-
-<a-text id="challengeResult" value="Ready?"
-position="0 3 -4" align="center" width="7"
-color="#17364a"></a-text>
-
-<a-box class="clickable" data-action="random-challenge"
-position="0 0.8 -2" width="4" height="0.8"
-depth="0.4" color="#32d69b"></a-box>
-<a-text value="PICK CHALLENGE" position="0 0.8 -1.75"
-align="center" width="4" color="#082c25"></a-text>
-
-<a-box class="clickable" data-action="back-lobby"
-position="0 0.5 2" width="4" height="0.8"
-depth="0.4" color="#32d69b"></a-box>
-<a-text value="BACK TO LOBBY" position="0 0.5 2.25"
-align="center" width="4" color="#082c25"></a-text>
-</a-entity>
-
-<!-- MONSTER MODE -->
-<a-entity id="monsterRoom" visible="false">
-<a-sky color="#c9e8ff"></a-sky>
-<a-plane rotation="-90 0 0" width="40" height="40"
-color="#b6c7d4"></a-plane>
-<a-entity light="type:ambient;color:#ffffff;intensity:2"></a-entity>
-
-<a-text value="BE THE MONSTER" position="0 5 -6"
-align="center" width="10" color="#18364b"></a-text>
-<a-text value="MONSTER MODE" position="0 4 -6"
-align="center" width="8" color="#34546a"></a-text>
-
-<a-box class="clickable" data-action="monster-start"
-position="0 1 -4" width="5" height="1.2"
-depth="0.5" color="#a86be0"></a-box>
-<a-text value="CHOOSE A MAP"
-position="0 1 -3.7" align="center"
-width="5" color="#ffffff"></a-text>
-
-<a-box class="clickable" data-action="back-lobby"
-position="0 0 1" width="4" height="0.8"
-depth="0.4" color="#32d69b"></a-box>
-<a-text value="BACK TO LOBBY" position="0 0 1.25"
-align="center" width="4" color="#082c25"></a-text>
-</a-entity>
-
-<!-- MAP WORLD -->
-<a-entity id="mapWorld" visible="false"></a-entity>
+  <!-- AMBIENT LIGHT -->
+  <a-entity light="type:ambient; color:#ffffff; intensity:1.2"></a-entity>
+  <a-entity light="type:directional; color:#ffffff; intensity:0.6"
+    position="-2 8 4">
+  </a-entity>
 
 </a-scene>
-
-<script>
-const $=id=>document.getElementById(id);
-let selectedMode="casual";
-let selectedMap="backrooms";
-let handColor="#ff3434";
-
-function showScreen(screen){
-$("lobby").setAttribute("visible",screen==="lobby");
-$("mapMenu").setAttribute("visible",screen==="mapMenu");
-$("challengeRoom").setAttribute("visible",screen==="challenges");
-$("monsterRoom").setAttribute("visible",screen==="monster");
-$("mapWorld").setAttribute("visible",screen==="map");
-if(screen!=="lobby")closeComputer();
-}
-
-function clearMap(){
-const world=$("mapWorld");
-while(world.firstChild)world.removeChild(world.firstChild);
-}
-
-function box(parent,x,y,z,w,h,d,color){
-const el=document.createElement("a-box");
-el.setAttribute("position",`${x} ${y} ${z}`);
-el.setAttribute("width",w);
-el.setAttribute("height",h);
-el.setAttribute("depth",d);
-el.setAttribute("color",color);
-parent.appendChild(el);
-return el;
-}
-
-function addLight(parent,x,y,z){
-const el=document.createElement("a-entity");
-el.setAttribute("position",`${x} ${y} ${z}`);
-el.setAttribute("light",
-"type:point;color:#ffffff;intensity:2.5;distance:30");
-parent.appendChild(el);
-}
-
-function makeMonster(parent,x,z){
-const m=document.createElement("a-entity");
-m.setAttribute("position",`${x} 0 ${z}`);
-m.setAttribute("monster-ai","speed:1.4");
-
-const body=document.createElement("a-capsule");
-body.setAttribute("position","0 1.2 0");
-body.setAttribute("radius","0.55");
-body.setAttribute("height","2.2");
-body.setAttribute("color","#79513e");
-m.appendChild(body);
-
-const head=document.createElement("a-sphere");
-head.setAttribute("position","0 2.5 0");
-head.setAttribute("radius","0.48");
-head.setAttribute("color","#5b392e");
-m.appendChild(head);
-
-for(const side of [-1,1]){
-const eye=document.createElement("a-sphere");
-eye.setAttribute("position",`${side*0.18} 2.55 0.4`);
-eye.setAttribute("radius","0.08");
-eye.setAttribute("color","#ff3030");
-m.appendChild(eye);
-}
-parent.appendChild(m);
-}
-
-function buildRoom(name){
-clearMap();
-const world=$("mapWorld");
-
-let wall="#e6dfbd";
-let floor="#d0c5a7";
-
-if(name==="school"){wall="#d7e9f5";floor="#9daebb";}
-if(name==="mall"){wall="#e4f2e8";floor="#c3d6d1";}
-if(name==="factory"){wall="#bdcbd4";floor="#8798a4";}
-
-const ground=document.createElement("a-plane");
-ground.setAttribute("rotation","-90 0 0");
-ground.setAttribute("width","60");
-ground.setAttribute("height","60");
-ground.setAttribute("color",floor);
-world.appendChild(ground);
-
-box(world,0,5,-15,30,10,1,wall);
-box(world,0,5,15,30,10,1,wall);
-box(world,-15,5,0,1,10,30,wall);
-box(world,15,5,0,1,10,30,wall);
-box(world,0,10,0,30,0.5,30,"#f2f6f8");
-
-for(let x=-10;x<=10;x+=10){
-for(let z=-10;z<=10;z+=10){
-addLight(world,x,8,z);
-box(world,x,9.7,z,2,0.15,2,"#ffffff");
-}
-}
-
-if(name==="backrooms"){
-for(let i=0;i<12;i++){
-const x=(Math.random()-0.5)*24;
-const z=(Math.random()-0.5)*24;
-box(world,x,2.5,z,0.2,5,0.2,"#d5c58d");
-}
-}
-
-if(name==="school"){
-for(let z=-10;z<=10;z+=6){
-box(world,-9,1.4,z,4,2.8,1,"#b77a4a");
-box(world,9,1.4,z,4,2.8,1,"#b77a4a");
-}
-box(world,0,2,-13.8,8,3,0.3,"#4382a5");
-}
-
-if(name==="mall"){
-for(let x=-10;x<=10;x+=5){
-box(world,x,1.5,-5,3,3,2,"#e5b66d");
-box(world,x,1.5,5,3,3,2,"#82b8a2");
-}
-}
-
-if(name==="factory"){
-for(let x=-10;x<=10;x+=5){
-box(world,x,2,-5,1,4,1,"#6f8795");
-box(world,x,2,5,1,4,1,"#6f8795");
-}
-box(world,0,0.6,0,7,1,3,"#536c7b");
-box(world,0,1.4,0,5,0.6,2,"#91a6b4");
-}
-
-makeMonster(world,0,-8);
-
-const title=document.createElement("a-text");
-title.setAttribute("value",name.toUpperCase());
-title.setAttribute("position","0 7 -13.8");
-title.setAttribute("align","center");
-title.setAttribute("width","10");
-title.setAttribute("color","#263f50");
-world.appendChild(title);
-
-const back=box(world,0,0.7,10,4,0.9,0.5,"#32d69b");
-back.classList.add("clickable");
-back.setAttribute("data-action","back-lobby");
-back.setAttribute("clickable","");
-const label=document.createElement("a-text");
-label.setAttribute("value","BACK TO LOBBY");
-label.setAttribute("position","0 0.7 10.3");
-label.setAttribute("align","center");
-label.setAttribute("width","4");
-label.setAttribute("color","#082c25");
-world.appendChild(label);
-}
-
-/* GAME BUTTONS */
-window.gameAction=function(action){
-
-if(action==="casual"){
-selectedMode="casual";
-showScreen("mapMenu");
-}
-
-if(action==="monster"){
-selectedMode="monster";
-showScreen("monster");
-}
-
-if(action==="challenges"){
-showScreen("challenges");
-}
-
-if(action==="computer"){
-openComputer();
-}
-
-if(action==="back-lobby"){
-clearMap();
-showScreen("lobby");
-}
-
-if(action.startsWith("map-")){
-selectedMap=action.replace("map-","");
-buildRoom(selectedMap);
-showScreen("map");
-}
-
-if(action==="monster-start"){
-selectedMode="monster";
-showScreen("mapMenu");
-}
-
-if(action==="random-challenge"){
-const challenges=[
-"Jump up and down!",
-"Stand still for 10 seconds!",
-"Spin around!",
-"Find something blue!",
-"Make a funny sound!",
-"Choose the next player!",
-"Use your monster voice!",
-"Take a short break!"
-];
-const result=challenges[Math.floor(Math.random()*challenges.length)];
-$("challengeResult").setAttribute("value",result);
-}
-
-const colors={
-red:"#ff3434",
-blue:"#328cff",
-green:"#37d879",
-purple:"#bd65ff",
-orange:"#ffb52e",
-cyan:"#55eaff"
-};
-
-if(colors[action]){
-handColor=colors[action];
-const rig=$("playerRig");
-rig.setAttribute("data-hand-color",handColor);
-}
-};
-
-/* ROOM COMPUTER DEMO */
-function openComputer(){
-$("computerPanel").style.display="block";
-}
-function closeComputer(){
-$("computerPanel").style.display="none";
-}
-function createRoom(){
-const code=Math.random().toString(36).substring(2,7).toUpperCase();
-$("roomCode").value=code;
-$("computerMessage").textContent="Demo code created: "+code;
-}
-function joinRoom(){
-const code=$("roomCode").value.trim().toUpperCase();
-$("computerMessage").textContent=code
-?"Online joining is not connected yet."
-:"Enter a room code first.";
-}
-</script>
 
 </body>
 </html>
