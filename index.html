@@ -94,7 +94,7 @@ AFRAME.registerComponent('realistic-surface',{
 
 /* =====================================
    GORILLA TAG STYLE ARM MOVEMENT
-   No joystick locomotion.
+   Virtual ground reach - no crouching
 ===================================== */
 
 AFRAME.registerComponent('gorilla-movement',{
@@ -102,22 +102,19 @@ AFRAME.registerComponent('gorilla-movement',{
     pushStrength:{default:9},
     maxSpeed:{default:7.5},
     gravity:{default:9.8},
-    handReach:{default:1.2}
+    handReach:{default:1.65}
   },
 
   init:function(){
     this.velocity=new THREE.Vector3();
     this.previousLeft=null;
     this.previousRight=null;
-    this.handWorld=new THREE.Vector3();
-    this.previousWorld=new THREE.Vector3();
     this.delta=new THREE.Vector3();
     this.direction=new THREE.Vector3();
     this.raycaster=new THREE.Raycaster();
     this.scene=this.el.sceneEl;
     this.left=document.querySelector('#leftController');
     this.right=document.querySelector('#rightController');
-    this.ready=false;
   },
 
   getHandPosition:function(hand){
@@ -142,7 +139,6 @@ AFRAME.registerComponent('gorilla-movement',{
 
   pushFromWall:function(handPosition,handDelta){
     const length=handDelta.length();
-
     if(length<0.002)return;
 
     this.direction.copy(handDelta).normalize();
@@ -158,8 +154,8 @@ AFRAME.registerComponent('gorilla-movement',{
       if(!hit.object.visible)continue;
 
       const normal=hit.face
-        ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld)
-        : null;
+        ?hit.face.normal.clone().transformDirection(hit.object.matrixWorld)
+        :null;
 
       if(!normal || Math.abs(normal.y)>0.55)continue;
 
@@ -177,15 +173,32 @@ AFRAME.registerComponent('gorilla-movement',{
 
     this.delta.subVectors(current,previous);
 
-    /* Push against the floor */
-    if(current.y<this.data.handReach && this.delta.y<-0.002){
-      this.velocity.x-=this.delta.x*this.data.pushStrength;
-      this.velocity.z-=this.delta.z*this.data.pushStrength;
+    /*
+      VIRTUAL GROUND CONTACT
 
-      this.velocity.y+=Math.min(
-        5.5,
-        Math.abs(this.delta.y)*this.data.pushStrength
+      The controller does not have to physically touch
+      the floor. When it enters the ground-reach area,
+      horizontal hand movement can push the player.
+    */
+
+    if(current.y<this.data.handReach){
+
+      const horizontalMovement=Math.sqrt(
+        this.delta.x*this.delta.x+
+        this.delta.z*this.delta.z
       );
+
+      if(horizontalMovement>0.0015){
+        this.velocity.x-=this.delta.x*this.data.pushStrength;
+        this.velocity.z-=this.delta.z*this.data.pushStrength;
+      }
+
+      if(this.delta.y<-0.002){
+        this.velocity.y+=Math.min(
+          5.5,
+          Math.abs(this.delta.y)*this.data.pushStrength*0.7
+        );
+      }
     }
 
     /* Push against nearby vertical walls */
@@ -206,7 +219,11 @@ AFRAME.registerComponent('gorilla-movement',{
       ?this.scene.renderer.xr.getSession()
       :null;
 
-    if(!session || !session.inputSources.length)return;
+    if(!session || !session.inputSources.length){
+      this.previousLeft=null;
+      this.previousRight=null;
+      return;
+    }
 
     if(!this.left)this.left=document.querySelector('#leftController');
     if(!this.right)this.right=document.querySelector('#rightController');
@@ -1385,10 +1402,10 @@ showScreen(lobby);
 
   <a-assets></a-assets>
 
-  <!-- PLAYER RIG: ARM MOVEMENT -->
+  <!-- PLAYER RIG: VIRTUAL GROUND REACH -->
   <a-entity id="playerRig"
     position="0 0 9"
-    gorilla-movement="pushStrength:9;maxSpeed:7.5;gravity:9.8;handReach:1.2">
+    gorilla-movement="pushStrength:9;maxSpeed:7.5;gravity:9.8;handReach:1.65">
 
     <a-camera
       position="0 1.6 0"
