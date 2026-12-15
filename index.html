@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -236,13 +235,13 @@ AFRAME.registerComponent('mode-panel',{
   });
 
   label('NIGHTFALL',0,1.08,.02,1.8,20,'#8ed7ff');
-  label('GAME MODES',0,.82,.02,1.8,22,'#ffffff');
+  label('TELEPORT MODES',0,.82,.02,1.8,22,'#ffffff');
 
-  button(0,.42,.04,1.55,.32,'#247bd0','CASUAL','casual');
-  button(0,.02,.04,1.55,.32,'#9b4ac7','MONSTER','monster');
-  button(0,-.38,.04,1.55,.32,'#df9b35','CHALLENGE','challenge');
+  button(0,.42,.04,1.55,.32,'#247bd0','CASUAL ESCAPE','casual');
+  button(0,.02,.04,1.55,.32,'#9b4ac7','BE THE MONSTER','monster');
+  button(0,-.38,.04,1.55,.32,'#df9b35','CHALLENGES','challenge');
 
-  label('SELECT A MODE',0,-.72,.02,1.6,20,'#c9dff0');
+  label('SELECT A MODE TO TELEPORT',0,-.72,.02,1.6,20,'#c9dff0');
   button(0,-1.04,.04,1.1,.25,'#526b86','CLOSE','close-mode-panel');
  }
 });
@@ -699,12 +698,15 @@ function buildLobby(){
   }
  }
 
+ /* CLOSED LOBBY WALLS */
  box(g,0,4,-14,34,8,.4,'#e8edf2');
- box(g,-10,4,14,14,8,.4,'#e8edf2');
- box(g,10,4,14,8,8,.4,'#e8edf2');
+ box(g,0,4,14,34,8,.4,'#e8edf2');
  box(g,-17,4,0,.4,8,28,'#e8edf2');
+
+ /* EAST WALL WITH ONE HALLWAY DOORWAY */
  box(g,17,4,-5,.4,8,18,'#e8edf2');
  box(g,17,4,12,.4,8,4,'#e8edf2');
+
  box(g,0,8,0,34,.35,28,'#f5f8fb');
 
  for(let x=-12;x<=12;x+=6){
@@ -785,63 +787,102 @@ function buildLobby(){
  roundButton(-12,2.55,-10.8,'VOTE','start-voting','#9b4ac7');
  roundButton(-10.8,2.55,-10.8,'PLAY','monster','#38b96b');
 
- /* PHYSICAL HALLWAY TO COSMETICS */
+ /* HALLWAY TO THE BIG COSMETICS ROOM */
  box(g,22,-.2,5,10,.4,4,'#cbd5df');
  box(g,22,4,3,10,8,.3,'#e8edf2');
  box(g,22,4,7,10,8,.3,'#e8edf2');
  box(g,22,8,5,10,.3,4,'#f5f8fb');
- for(let x=19;x<=25;x+=3)ceilingLight(g,x,7.75,5);
+
+ for(let x=18;x<=26;x+=3){
+  ceilingLight(g,x,7.75,5);
+ }
+
  text(g,22,3.4,4.7,'COSMETICS ROOM',.28,'#245b86');
  text(g,22,2.9,4.7,'WALK THIS WAY',.2,'#287bb4');
 }
 
-/* COSMETICS ROOM: BUILT INTO LOBBY SO IT IS WALKABLE */
+/* BIG COSMETICS ROOM */
 function buildCosmetics(){
  let g=lobby;
 
- box(g,31,-.2,5,8,.4,12,'#cbd5df');
- box(g,31,8,5,8,.3,12,'#f5f8fb');
- box(g,31,4,-1,8,8,.3,'#e8edf2');
- box(g,31,4,11,8,8,.3,'#e8edf2');
- box(g,35,4,5,.3,8,12,'#e8edf2');
- box(g,27,4,-.5,.3,8,1,'#e8edf2');
- box(g,27,4,8.5,.3,8,5,'#e8edf2');
+ /* 24 x 24 ROOM */
+ box(g,39,-.2,5,24,.4,24,'#cbd5df');
+ box(g,39,8,5,24,.3,24,'#f5f8fb');
 
- for(let x=29;x<=33;x+=2)ceilingLight(g,x,7.7,4);
+ /* CLOSED NORTH, SOUTH AND EAST WALLS */
+ box(g,39,4,-7,24,8,.3,'#e8edf2');
+ box(g,39,4,17,24,8,.3,'#e8edf2');
+ box(g,51,4,5,.3,8,24,'#e8edf2');
 
- text(g,31,6.8,-.65,'NIGHTFALL COSMETICS',.5,'#245b86');
- coinDisplay=text(g,31,6.1,-.65,'COINS: '+shopCoins,.35,'#d18a2e');
+ /* WEST WALL WITH A HALLWAY DOORWAY */
+ box(g,27,4,-4,.3,8,6,'#e8edf2');
+ box(g,27,4,14,.3,8,6,'#e8edf2');
 
- previewMonkey=makeMonkey(g,'29.5 1.1 2.5',playerName);
- text(g,29.5,4.2,2.5,'CHARACTER PREVIEW',.25,'#245b86');
+ for(let x=30;x<=48;x+=6){
+  ceilingLight(g,x,7.7,5);
+ }
 
- text(g,31,3.7,-2.1,'BODY COLOUR',.25,'#245b86');
+ /* COSMETIC DISPLAYS ABOVE THE SHOP NAME */
+ text(g,39,7.15,-6.65,'★ COSMETIC COLLECTION ★',.34,'#d18a2e');
+
+ const displayItems=[
+  {x:31,name:'TOP HAT',id:'shop-select-top-hat',color:'#202020'},
+  {x:36,name:'CROWN',id:'shop-select-crown',color:'#ffd43b'},
+  {x:42,name:'BEANIE',id:'shop-select-beanie',color:'#e34a4a'},
+  {x:47,name:'GLASSES',id:'shop-select-blue-glasses',color:'#258cff'}
+ ];
+
+ displayItems.forEach(it=>{
+  box(g,it.x,6.35,-5.2,2.4,.65,.25,it.color);
+  button(g,it.x,5.65,-5.1,it.name,it.id,'#287bb4',2.3,.45);
+ });
+
+ text(g,39,4.95,-6.65,'NIGHTFALL COSMETICS',.62,'#245b86');
+ coinDisplay=text(g,39,4.35,-6.65,'COINS: '+shopCoins,.32,'#d18a2e');
+
+ /* CHARACTER PREVIEW */
+ previewMonkey=makeMonkey(g,'31 1.1 2.5',playerName);
+ text(g,31,4.2,2.5,'CHARACTER PREVIEW',.25,'#245b86');
+
+ /* BODY COLOUR */
+ text(g,39,3.9,-2.1,'BODY COLOUR',.3,'#245b86');
  [
-  {x:29.5,name:'BLUE',color:'#258cff'},
-  {x:30.5,name:'RED',color:'#e34a4a'},
-  {x:31.5,name:'GREEN',color:'#38b96b'},
-  {x:32.5,name:'PURPLE',color:'#9b4ac7'}
- ].forEach(v=>button(g,v.x,3.1,-2.1,v.name,
-  'shop-colour-'+v.name.toLowerCase(),v.color,.9,.45));
+  {x:34,name:'BLUE',color:'#258cff'},
+  {x:36,name:'RED',color:'#e34a4a'},
+  {x:38,name:'GREEN',color:'#38b96b'},
+  {x:40,name:'PURPLE',color:'#9b4ac7'}
+ ].forEach(v=>button(g,v.x,3.2,-2.1,v.name,
+  'shop-colour-'+v.name.toLowerCase(),v.color,1.5,.5));
 
- shopDisplay=text(g,31,5.1,3.3,'SELECT A COSMETIC',.3,'#245b86');
- let positions=[[-1.5,4.2],[0,4.2],[1.5,4.2],[-1.5,5.8],[0,5.8],[1.5,5.8],[0,7.2],[-2,7.2]];
+ /* COSMETIC SELECTION DISPLAY */
+ shopDisplay=text(g,39,5.1,3.3,'SELECT A COSMETIC',.3,'#245b86');
+
+ let positions=[
+  [32,6],[36,6],[40,6],[44,6],
+  [32,9],[36,9],[40,9],[44,9]
+ ];
+
  cosmeticItems.forEach((it,i)=>{
   let p=positions[i];
-  button(g,31+p[0],2.7,p[1],it.name,'shop-select-'+it.id,'#287bb4',1.35,.55);
+  button(g,p[0],2.8,p[1],it.name,
+   'shop-select-'+it.id,'#287bb4',3,.65);
  });
- button(g,31,1.5,3.3,'BUY / EQUIP','shop-buy','#d18a2e',3,.7);
 
- box(g,32.8,3.2,9.8,3.5,4.8,.18,'#526d83',
+ button(g,39,1.5,3.3,'BUY / EQUIP','shop-buy','#d18a2e',4,.7);
+
+ /* MIRROR */
+ box(g,47,3.2,9.8,3.5,4.8,.18,'#526d83',
   'metalness:.85;roughness:.08');
- box(g,32.8,3.2,9.67,3.15,4.4,.08,'#a9d9ec',
+ box(g,47,3.2,9.67,3.15,4.4,.08,'#a9d9ec',
   'metalness:.7;roughness:.12;opacity:.8');
- mirrorMonkey=makeMonkey(g,'32.8 1.1 8.5',playerName,1.1);
- mirrorNameTag=text(g,32.8,5.5,8.5,playerName,.3,'#245b86');
- text(g,32.8,1.1,7.5,'MIRROR PREVIEW',.25,'#245b86');
+ mirrorMonkey=makeMonkey(g,'47 1.1 8.5',playerName,1.1);
+ mirrorNameTag=text(g,47,5.5,8.5,playerName,.3,'#245b86');
+ text(g,47,1.1,7.5,'MIRROR PREVIEW',.25,'#245b86');
 
- text(g,27.9,3.5,5,'← LOBBY',.22,'#245b86');
- applyPreviewCosmetic();updateShopText();
+ text(g,29,3.5,5,'← LOBBY',.3,'#245b86');
+
+ applyPreviewCosmetic();
+ updateShopText();
 }
 
 function buildMapMenu(){
@@ -1173,7 +1214,7 @@ function finishRound(){
 function updateMirror(){
  if(!mirrorMonkey)return;
  let p=player.object3D.position;
- mirrorMonkey.object3D.position.set(32.8+(p.x-31)*.12,1.1,8.5+(p.z-5)*.12);
+ mirrorMonkey.object3D.position.set(47+(p.x-39)*.12,1.1,8.5+(p.z-5)*.12);
  mirrorMonkey.object3D.rotation.y=player.object3D.rotation.y;
  if(mirrorNameTag)mirrorNameTag.setAttribute('value',playerName);
 }
@@ -1232,34 +1273,40 @@ window.gameAction=function(a){
   return;
  }
 
+ /* MODE TELEPORTS */
  if(a==='casual'){
   stopTimers();
   window.roundActive=false;
-  resetPlayer(0,0,6);
+  window.challengeSeated=false;
+  challengePlayerSeated=false;
+  $('#cam').setAttribute('position','0 1.6 0');
   showScreen(mapMenu);
   resetPlayer(0,0,6);
-  NF.notify('CASUAL MODE');
+  NF.notify('TELEPORTED TO CASUAL ESCAPE!');
   return;
  }
 
  if(a==='monster'){
   stopTimers();
   window.roundActive=false;
-  resetPlayer(0,0,7);
+  window.challengeSeated=false;
+  challengePlayerSeated=false;
+  $('#cam').setAttribute('position','0 1.6 0');
   showScreen(monsterRoom);
   resetPlayer(0,0,7);
-  NF.notify('MONSTER MODE');
+  NF.notify('TELEPORTED TO MONSTER MODE!');
   return;
  }
 
  if(a==='challenge'){
   stopTimers();
+  window.roundActive=false;
   window.challengeSeated=false;
   challengePlayerSeated=false;
   $('#cam').setAttribute('position','0 1.6 0');
   showScreen(challengeRoom);
   resetPlayer(0,0,7);
-  NF.notify('CHALLENGE MODE');
+  NF.notify('TELEPORTED TO CHALLENGES!');
   return;
  }
 
