@@ -9,44 +9,30 @@
 
 <style>
 html,body{
-  margin:0;
-  width:100%;
-  height:100%;
-  overflow:hidden;
-  background:#b9d9ee;
+  margin:0;width:100%;height:100%;
+  overflow:hidden;background:#b9d9ee;
   font-family:Arial,sans-serif;
 }
 </style>
 
 <script>
-window.NF={
-  solids:()=>[],
-  notify:()=>{}
-};
-
+window.NF={solids:()=>[],notify:()=>{}};
 const THREE=AFRAME.THREE;
 
-/* =================================
-   SURFACE TEXTURE
-================================= */
+/* SURFACE TEXTURE */
 let noiseTex=null;
-
 function getNoise(){
   if(noiseTex)return noiseTex;
-
   const c=document.createElement('canvas');
   c.width=c.height=128;
   const x=c.getContext('2d');
-
   x.fillStyle='#e6e6e6';
   x.fillRect(0,0,128,128);
-
   for(let i=0;i<4000;i++){
     const s=170+Math.random()*80|0;
     x.fillStyle=`rgba(${s},${s},${s},0.15)`;
     x.fillRect(Math.random()*128,Math.random()*128,1.5,1.5);
   }
-
   noiseTex=new THREE.CanvasTexture(c);
   noiseTex.wrapS=noiseTex.wrapT=THREE.RepeatWrapping;
   noiseTex.colorSpace=THREE.SRGBColorSpace;
@@ -66,15 +52,12 @@ AFRAME.registerComponent('realistic-surface',{
   }
 });
 
-/* =================================
-   SMOOTH JOYSTICK MOVEMENT
-================================= */
+/* SMOOTH JOYSTICK */
 AFRAME.registerComponent('smooth-joystick',{
   schema:{
     speed:{default:4.5},
     acceleration:{default:12}
   },
-
   init(){
     this.axisX=0;
     this.axisY=0;
@@ -82,7 +65,6 @@ AFRAME.registerComponent('smooth-joystick',{
     this.forward=new THREE.Vector3();
     this.right=new THREE.Vector3();
     this.target=new THREE.Vector3();
-
     this.camera=document.querySelector('#cam');
     this.left=document.querySelector('#leftController');
 
@@ -91,7 +73,6 @@ AFRAME.registerComponent('smooth-joystick',{
       this.axisX=a.x||0;
       this.axisY=a.y||0;
     };
-
     this.onEnd=()=>{
       this.axisX=0;
       this.axisY=0;
@@ -102,7 +83,6 @@ AFRAME.registerComponent('smooth-joystick',{
       this.left.addEventListener('thumbstickup',this.onEnd);
     }
   },
-
   tick(time,delta){
     const dt=Math.min(delta/1000,0.05);
     if(!dt)return;
@@ -127,15 +107,12 @@ AFRAME.registerComponent('smooth-joystick',{
     this.camera.object3D.getWorldDirection(this.forward);
     this.forward.y=0;
     this.forward.normalize();
-
     this.right.set(-this.forward.z,0,this.forward.x);
 
     this.target.set(0,0,0);
     this.target.addScaledVector(this.right,x);
     this.target.addScaledVector(this.forward,-y);
-
     if(this.target.length()>1)this.target.normalize();
-
     this.target.multiplyScalar(this.data.speed);
 
     this.velocity.lerp(
@@ -147,7 +124,6 @@ AFRAME.registerComponent('smooth-joystick',{
     this.el.object3D.position.z+=this.velocity.z*dt;
     this.el.object3D.position.y=0;
   },
-
   remove(){
     if(this.left){
       this.left.removeEventListener('thumbstickmoved',this.onMove);
@@ -156,9 +132,7 @@ AFRAME.registerComponent('smooth-joystick',{
   }
 });
 
-/* =================================
-   BUTTONS
-================================= */
+/* BUTTONS */
 function chainVisible(o){
   while(o){
     if(!o.visible)return false;
@@ -169,10 +143,8 @@ function chainVisible(o){
 
 AFRAME.registerComponent('game-button',{
   schema:{action:{default:''}},
-
   init(){
     this.el.classList.add('clickable');
-
     this.el.addEventListener('click',()=>{
       if(chainVisible(this.el.object3D)&&window.gameAction){
         window.gameAction(this.data.action);
@@ -181,21 +153,16 @@ AFRAME.registerComponent('game-button',{
   }
 });
 
-/* =================================
-   MONSTER AI
-================================= */
+/* MONSTER AI */
 AFRAME.registerComponent('monster-ai',{
   schema:{speed:{default:1.5}},
-
   tick(time,delta){
     if(!window.roundActive||window.playerRole==='monster')return;
-
     const player=document.querySelector('#playerRig');
     if(!player||!this.el.object3D.visible)return;
 
     const mo=this.el.object3D;
     const target=player.object3D.position;
-
     const dx=target.x-mo.position.x;
     const dz=target.z-mo.position.z;
     const dist=Math.sqrt(dx*dx+dz*dz);
@@ -206,20 +173,16 @@ AFRAME.registerComponent('monster-ai',{
       mo.position.z+=(dz/dist)*this.data.speed*dt;
       mo.rotation.y=Math.atan2(dx,dz);
     }
-
     if(dist<1.5&&window.eliminatePlayer){
       window.eliminatePlayer(this.el);
     }
   }
 });
 
-/* =================================
-   MAIN GAME
-================================= */
+/* MAIN GAME */
 window.addEventListener('DOMContentLoaded',()=>{
 
 const $=s=>document.querySelector(s);
-
 const player=$('#playerRig');
 const lobby=$('#lobby');
 const mapMenu=$('#mapMenu');
@@ -235,19 +198,15 @@ const hud=$('#hud');
 
 let selectedMap='Backrooms';
 let selectedType='Infection';
-
 let mapVotes={};
 let typeVotes={};
-
 let voteSeconds=10;
 let roundSeconds=90;
-
 let voteTimer=null;
 let roundTimer=null;
 let hudTimer=null;
 let cheeseTimer=null;
 let challengeSpinTimer=null;
-
 let current=lobby;
 let monsterChanceDisplay=null;
 let mapVoteDisplay=null;
@@ -265,26 +224,160 @@ window.playerRole='survivor';
 let monsterHistory=0;
 let roundNumber=0;
 
-/* =================================
-   NOTIFICATIONS
-================================= */
+/* COSMETICS DATA */
+const cosmeticItems=[
+  {id:'top-hat',name:'TOP HAT',type:'hat',price:0,color:'#202020'},
+  {id:'crown',name:'CROWN',type:'hat',price:100,color:'#ffd43b'},
+  {id:'beanie',name:'BEANIE',type:'hat',price:75,color:'#e34a4a'},
+  {id:'blue-glasses',name:'BLUE GLASSES',type:'face',price:50,color:'#258cff'},
+  {id:'shades',name:'DARK SHADES',type:'face',price:80,color:'#171717'},
+  {id:'headphones',name:'HEADPHONES',type:'head',price:125,color:'#9b4ac7'},
+  {id:'shoulder-pet',name:'SHOULDER PET',type:'pet',price:200,color:'#38b96b'}
+];
+
+let shopCoins=Number(localStorage.getItem('nfCoins'))||250;
+let ownedCosmetics;
+try{
+  ownedCosmetics=JSON.parse(localStorage.getItem('nfOwned')||'["top-hat"]');
+  if(!Array.isArray(ownedCosmetics))ownedCosmetics=['top-hat'];
+}catch(e){
+  ownedCosmetics=['top-hat'];
+}
+let equippedCosmetic=localStorage.getItem('nfEquipped')||'top-hat';
+let playerColour=localStorage.getItem('nfColour')||'#258cff';
+let selectedCosmetic='top-hat';
+let shopDisplay=null;
+let coinDisplay=null;
+let previewMonkey=null;
+let cosmeticObjects=[];
+
+function saveShop(){
+  localStorage.setItem('nfCoins',shopCoins);
+  localStorage.setItem('nfOwned',JSON.stringify(ownedCosmetics));
+  localStorage.setItem('nfEquipped',equippedCosmetic);
+  localStorage.setItem('nfColour',playerColour);
+}
+
+function updateShopText(){
+  if(coinDisplay){
+    coinDisplay.setAttribute('value','COINS: '+shopCoins);
+  }
+  if(shopDisplay){
+    const item=cosmeticItems.find(x=>x.id===selectedCosmetic);
+    if(item){
+      const owned=ownedCosmetics.includes(item.id);
+      shopDisplay.setAttribute(
+        'value',
+        item.name+'\n'+(owned?'OWNED':'PRICE: '+item.price+' COINS')
+      );
+    }
+  }
+}
+
+function clearPreviewCosmetics(){
+  cosmeticObjects.forEach(o=>o.remove());
+  cosmeticObjects=[];
+}
+
+function addPreviewPart(tag,position,scale,color){
+  const e=document.createElement(tag);
+  e.setAttribute('position',position);
+  e.setAttribute('scale',scale);
+  e.setAttribute('color',color);
+  e.setAttribute('material','roughness:0.35;metalness:0.2');
+  previewMonkey.appendChild(e);
+  cosmeticObjects.push(e);
+  return e;
+}
+
+function applyPreviewCosmetic(){
+  if(!previewMonkey)return;
+  clearPreviewCosmetics();
+
+  const item=cosmeticItems.find(x=>x.id===equippedCosmetic);
+  if(!item)return;
+
+  if(item.type==='hat'){
+    if(item.id==='crown'){
+      addPreviewPart('a-cylinder','0 2.15 0','0.48 0.12 0.48',item.color);
+      for(let i=0;i<5;i++){
+        const a=i*Math.PI*2/5;
+        addPreviewPart(
+          'a-cone',
+          `${Math.sin(a)*0.34} 2.35 ${Math.cos(a)*0.34}`,
+          '0.12 0.35 0.12',
+          item.color
+        );
+      }
+    }else if(item.id==='beanie'){
+      addPreviewPart('a-sphere','0 2.15 0','0.52 0.28 0.52',item.color);
+    }else{
+      addPreviewPart('a-cylinder','0 2.05 0','0.5 0.08 0.5',item.color);
+      addPreviewPart('a-cylinder','0 2.28 0','0.34 0.25 0.34',item.color);
+    }
+  }
+
+  if(item.type==='face'){
+    addPreviewPart('a-box','0 1.55 0.49','0.8 0.13 0.08',item.color);
+    addPreviewPart('a-box','-0.2 1.55 0.55','0.22 0.18 0.08',item.color);
+    addPreviewPart('a-box','0.2 1.55 0.55','0.22 0.18 0.08',item.color);
+  }
+
+  if(item.type==='head'){
+    addPreviewPart('a-torus','0 1.8 0','1 1 1',item.color);
+  }
+
+  if(item.type==='pet'){
+    addPreviewPart('a-sphere','0.65 1.2 0','0.3 0.3 0.3',item.color);
+    addPreviewPart('a-sphere','0.65 1.45 0','0.2 0.2 0.2',item.color);
+  }
+}
+
+function chooseCosmetic(id){
+  selectedCosmetic=id;
+  updateShopText();
+}
+
+function buyOrEquipCosmetic(){
+  const item=cosmeticItems.find(x=>x.id===selectedCosmetic);
+  if(!item)return;
+
+  if(ownedCosmetics.includes(item.id)){
+    equippedCosmetic=item.id;
+    saveShop();
+    applyPreviewCosmetic();
+    updateShopText();
+    NF.notify('EQUIPPED: '+item.name);
+    return;
+  }
+
+  if(shopCoins<item.price){
+    NF.notify('NOT ENOUGH COINS!');
+    return;
+  }
+
+  shopCoins-=item.price;
+  ownedCosmetics.push(item.id);
+  equippedCosmetic=item.id;
+  saveShop();
+  applyPreviewCosmetic();
+  updateShopText();
+  NF.notify('PURCHASED AND EQUIPPED: '+item.name);
+}
+
+/* NOTIFICATIONS */
 NF.notify=function(msg,ms=4500){
   hud.setAttribute('value',msg);
   hud.setAttribute('visible',true);
-
   clearTimeout(hudTimer);
-
   hudTimer=setTimeout(()=>{
     hud.setAttribute('visible',false);
   },ms);
 };
 
-/* =================================
-   HELPERS
-================================= */
+/* HELPERS */
 function box(parent,x,y,z,w,h,d,color,extra){
   const el=document.createElement('a-box');
-
   el.setAttribute('position',`${x} ${y} ${z}`);
   el.setAttribute('width',w);
   el.setAttribute('height',h);
@@ -292,7 +385,6 @@ function box(parent,x,y,z,w,h,d,color,extra){
   el.setAttribute('color',color);
   el.setAttribute('material',extra||'roughness:0.82;metalness:0.04');
   el.setAttribute('realistic-surface','');
-
   parent.appendChild(el);
 
   (parent.__solids=parent.__solids||[]).push({
@@ -300,13 +392,11 @@ function box(parent,x,y,z,w,h,d,color,extra){
     y0:y-h/2,y1:y+h/2,
     z0:z-d/2,z1:z+d/2
   });
-
   return el;
 }
 
 function text(parent,x,y,z,value,size=0.5,color='#ffffff'){
   const el=document.createElement('a-text');
-
   el.setAttribute('position',`${x} ${y} ${z}`);
   el.setAttribute('value',value);
   el.setAttribute('align','center');
@@ -314,14 +404,12 @@ function text(parent,x,y,z,value,size=0.5,color='#ffffff'){
   el.setAttribute('width',8);
   el.setAttribute('wrap-count',28);
   el.setAttribute('scale',`${size} ${size} ${size}`);
-
   parent.appendChild(el);
   return el;
 }
 
 function button(parent,x,y,z,label,action,color='#247bd0',w=3,h=0.8){
   const b=document.createElement('a-box');
-
   b.setAttribute('position',`${x} ${y} ${z}`);
   b.setAttribute('width',w);
   b.setAttribute('height',h);
@@ -329,7 +417,6 @@ function button(parent,x,y,z,label,action,color='#247bd0',w=3,h=0.8){
   b.setAttribute('color',color);
   b.setAttribute('material','metalness:0.25;roughness:0.32');
   b.setAttribute('game-button',`action:${action}`);
-
   parent.appendChild(b);
 
   const t=document.createElement('a-text');
@@ -339,7 +426,6 @@ function button(parent,x,y,z,label,action,color='#247bd0',w=3,h=0.8){
   t.setAttribute('color','#ffffff');
   t.setAttribute('width',5);
   t.setAttribute('scale','0.65 0.65 0.65');
-
   parent.appendChild(t);
   return b;
 }
@@ -357,7 +443,6 @@ function wallTrim(parent,x,y,z,w,h,d,color='#9aaebe'){
 function room(g,cx,cz,w,d,hgt,ceilY){
   box(g,cx,-0.2,cz,w,0.4,d,'#cbd5df');
   box(g,cx,ceilY,cz,w,0.3,d,'#f5f8fb');
-
   box(g,cx,hgt/2,cz-d/2,w,hgt,0.3,'#e8edf2');
   box(g,cx-w/2,hgt/2,cz,0.3,hgt,d,'#e8edf2');
   box(g,cx+w/2,hgt/2,cz,0.3,hgt,d,'#e8edf2');
@@ -388,7 +473,6 @@ function clearWorld(){
 
 function resetPlayer(x,y,z){
   player.object3D.position.set(x,y,z);
-
   const movement=player.components['smooth-joystick'];
   if(movement)movement.velocity.set(0,0,0);
 }
@@ -397,12 +481,10 @@ function stopTimers(){
   clearInterval(voteTimer);
   clearInterval(roundTimer);
   clearTimeout(cheeseTimer);
-
   if(challengeSpinTimer){
     clearInterval(challengeSpinTimer);
     challengeSpinTimer=null;
   }
-
   voteTimer=null;
   roundTimer=null;
   cheeseTimer=null;
@@ -414,19 +496,14 @@ function returnToLobby(){
   window.roundActive=false;
   window.challengeSeated=false;
   challengePlayerSeated=false;
-
   $('#cam').setAttribute('position','0 1.6 0');
-
   resetPlayer(0,0,9);
   showScreen(lobby);
 }
 
-/* =================================
-   MAIN LOBBY
-================================= */
+/* MAIN LOBBY */
 function buildLobby(){
   const g=lobby;
-
   box(g,0,-0.2,0,34,0.4,28,'#cbd5df');
 
   for(let x=-15;x<=15;x+=3){
@@ -452,21 +529,17 @@ function buildLobby(){
   for(let x=-14;x<=14;x+=7){
     box(g,x,4,-13.72,4,3,0.08,'#a9c9e4',
       'metalness:0.2;roughness:0.18');
-
     box(g,x,4,-13.65,0.1,3.2,0.12,'#718da5');
     box(g,x,4,-13.65,4.1,0.1,0.12,'#718da5');
     box(g,x,2.45,-13.65,4.1,0.1,0.12,'#718da5');
   }
 
   for(let x=-12;x<=12;x+=6){
-    for(let z=-9;z<=9;z+=6){
-      ceilingLight(g,x,7.75,z);
-    }
+    for(let z=-9;z<=9;z+=6)ceilingLight(g,x,7.75,z);
   }
 
   box(g,0,6.3,-13.65,9,1.7,0.25,'#276da8',
     'metalness:0.25;roughness:0.35');
-
   text(g,0,6.15,-13.45,'NIGHTFALL',0.85);
   text(g,0,5.55,-13.4,'VR GAME LOBBY',0.3,'#dceeff');
   text(g,0,5.7,-7.2,'CHOOSE YOUR GAME MODE',0.48,'#245b86');
@@ -479,39 +552,31 @@ function buildLobby(){
     box(g,m.x,3.1,-7.1,6.5,4.5,0.45,'#b8cbdc');
     box(g,m.x,3.3,-6.83,5.9,3.8,0.2,m.color,
       'metalness:0.15;roughness:0.35');
-
     text(g,m.x,4.7,-6.68,m.label,0.43);
     text(g,m.x,3.9,-6.67,'ENTER',0.35);
-
     button(g,m.x,2,-6.6,'PLAY',m.action,'#174d83',3.8,0.8);
   });
 
   /* BTM DESK */
   box(g,-12,1.25,5,5.5,0.35,3.2,'#465767');
   box(g,-12,0.75,6.35,5.2,0.8,0.2,'#344454');
-
   [[-14.2,4],[-9.8,4],[-14.2,6],[-9.8,6]].forEach(p=>{
     box(g,p[0],0.55,p[1],0.25,1.1,0.25,'#283746');
   });
-
   box(g,-12,1.55,4,0.35,0.5,0.35,'#263746');
   box(g,-12,1.8,4,1.5,0.12,0.8,'#263746');
   box(g,-12,2.65,3.95,3.8,2.1,0.3,'#172633');
-
   box(g,-12,2.68,3.77,3.45,1.75,0.06,'#163e59',
     'emissive:#0b4168;emissiveIntensity:0.35;roughness:0.2');
-
   text(g,-12,3.25,3.72,'NIGHTFALL',0.35,'#8ed7ff');
   text(g,-12,2.9,3.72,'BE THE MONSTER',0.34);
   text(g,-12,2.55,3.72,'ENTER THE MONSTER MODE',0.17,'#b5dfff');
-
   button(g,-12,2.05,3.65,'ENTER MODE',
     'monster','#913fbd',2.7,0.55);
 
-  /* DECORATIVE CAMERA */
+  /* CAMERA */
   box(g,-9.5,3.8,5,0.5,0.25,0.5,'#263746');
   box(g,-9.5,4.1,5,0.75,0.45,0.75,'#344454');
-
   const lens=document.createElement('a-sphere');
   lens.setAttribute('position','-9.5 4.1 5.38');
   lens.setAttribute('radius','0.17');
@@ -522,56 +587,87 @@ function buildLobby(){
   box(g,12,1.2,5,2,2.2,2,'#8aa8c0');
   box(g,12,2.4,5,2.2,0.2,2.2,'#d7e5f0');
   text(g,12,3,5,'NIGHTFALL',0.3,'#245b86');
-
   button(g,12,1.5,8,'COSMETICS SHOP',
     'cosmetics','#287bb4',3.5,0.8);
 }
 
-/* =================================
-   COSMETICS
-================================= */
+/* COSMETICS SHOP */
 function buildCosmetics(){
   const g=cosmeticsRoom;
   room(g,31,5,8,12,8,8);
 
-  for(let x=29;x<=33;x+=2){
-    ceilingLight(g,x,7.7,4);
-  }
+  for(let x=29;x<=33;x+=2)ceilingLight(g,x,7.7,4);
 
-  text(g,31,6,-0.65,'COSMETICS SHOP',0.55,'#245b86');
+  text(g,31,6.8,-0.65,'NIGHTFALL COSMETICS',0.5,'#245b86');
+  coinDisplay=text(g,31,6.1,-0.65,'COINS: '+shopCoins,0.35,'#d18a2e');
 
-  [
-    {x:29,color:'#258cff',label:'BLUE'},
-    {x:31,color:'#e34a4a',label:'RED'},
-    {x:33,color:'#38b96b',label:'GREEN'}
-  ].forEach(c=>{
-    box(g,c.x,1.2,3,1.4,2.2,1.4,'#8195a7');
-    box(g,c.x,2.4,3,1.5,0.15,1.5,'#dce6ef');
+  /* CHARACTER PREVIEW */
+  previewMonkey=document.createElement('a-entity');
+  previewMonkey.setAttribute('position','31 1.1 0.8');
+  g.appendChild(previewMonkey);
 
-    const ball=document.createElement('a-sphere');
-    ball.setAttribute('position',`${c.x} 3.2 3`);
-    ball.setAttribute('radius','0.55');
-    ball.setAttribute('color',c.color);
-    ball.setAttribute('material','roughness:0.3;metalness:0.15');
-    g.appendChild(ball);
+  const body=document.createElement('a-capsule');
+  body.setAttribute('position','0 0.65 0');
+  body.setAttribute('radius','0.38');
+  body.setAttribute('height','1.3');
+  body.setAttribute('color',playerColour);
+  previewMonkey.appendChild(body);
 
-    text(g,c.x,4.1,3,c.label,0.3,'#245b86');
+  const head=document.createElement('a-sphere');
+  head.setAttribute('position','0 1.55 0');
+  head.setAttribute('radius','0.48');
+  head.setAttribute('color',playerColour);
+  previewMonkey.appendChild(head);
 
-    button(g,c.x,1.9,4.2,'SELECT',
-      'colour-'+c.label.toLowerCase(),'#287bb4',1.5,0.6);
+  [-0.18,0.18].forEach(x=>{
+    const eye=document.createElement('a-sphere');
+    eye.setAttribute('position',`${x} 1.62 0.42`);
+    eye.setAttribute('radius','0.07');
+    eye.setAttribute('color','#ffffff');
+    previewMonkey.appendChild(eye);
   });
 
-  button(g,31,0.8,9,'BACK TO LOBBY',
-    'back-lobby','#287bb4',3,0.8);
+  text(g,31,4.2,0.8,'CHARACTER PREVIEW',0.25,'#245b86');
+  text(g,31,3.7,-2.1,'BODY COLOUR',0.25,'#245b86');
+
+  [
+    {x:29.5,name:'BLUE',color:'#258cff'},
+    {x:30.5,name:'RED',color:'#e34a4a'},
+    {x:31.5,name:'GREEN',color:'#38b96b'},
+    {x:32.5,name:'PURPLE',color:'#9b4ac7'}
+  ].forEach(v=>{
+    button(g,v.x,3.1,-2.1,v.name,
+      'shop-colour-'+v.name.toLowerCase(),
+      v.color,0.9,0.45);
+  });
+
+  shopDisplay=text(g,31,5.1,3.3,'SELECT A COSMETIC',0.3,'#245b86');
+
+  const positions=[
+    [-1.5,4.2],[0,4.2],[1.5,4.2],
+    [-1.5,5.8],[0,5.8],[1.5,5.8],[0,7.2]
+  ];
+
+  cosmeticItems.forEach((item,i)=>{
+    const p=positions[i];
+    button(g,31+p[0],2.7,p[1],item.name,
+      'shop-select-'+item.id,'#287bb4',1.35,0.55);
+  });
+
+  button(g,31,1.5,3.3,'BUY / EQUIP',
+    'shop-buy','#d18a2e',3,0.7);
+
+  button(g,31,0.7,9,'BACK TO LOBBY',
+    'back-lobby','#287bb4',3,0.7);
+
+  applyPreviewCosmetic();
+  updateShopText();
 }
 
-/* =================================
-   MAP MENU
-================================= */
+/* MAP MENU */
 function buildMapMenu(){
   const g=mapMenu;
   room(g,0,0,20,16,7,7.5);
-
   text(g,0,5.7,-7.7,'CHOOSE A MAP',0.8,'#245b86');
 
   [
@@ -582,7 +678,6 @@ function buildMapMenu(){
   ].forEach(m=>{
     box(g,m.x,3.3,m.z-3,4.5,2.6,0.3,m.color);
     text(g,m.x,3.7,m.z-2.8,m.label,0.35);
-
     button(g,m.x,2.3,m.z-2.7,'PLAY',
       m.action,'#276fa8',2.5,0.65);
   });
@@ -591,21 +686,14 @@ function buildMapMenu(){
     'back-lobby','#287bb4',3,0.8);
 }
 
-/* =================================
-   VOTING ROOMS
-================================= */
+/* VOTING ROOMS */
 function buildMapVoteRoom(){
   const g=mapVoteRoom;
   room(g,0,0,20,18,8,8);
-
-  for(let x=-6;x<=6;x+=6){
-    ceilingLight(g,x,7.7,0);
-  }
+  for(let x=-6;x<=6;x+=6)ceilingLight(g,x,7.7,0);
 
   text(g,0,6,-8.6,'VOTE FOR THE MAP',0.7,'#245b86');
-
-  mapVoteDisplay=text(g,0,5.3,-8.5,
-    'TIME LEFT: 10',0.35,'#247bd0');
+  mapVoteDisplay=text(g,0,5.3,-8.5,'TIME LEFT: 10',0.35,'#247bd0');
 
   [
     {x:-6,z:-2,name:'BACKROOMS',id:'Backrooms',color:'#d7c98a'},
@@ -615,7 +703,6 @@ function buildMapVoteRoom(){
   ].forEach(m=>{
     text(g,m.x,4.7,m.z-0.7,m.name,0.32,'#245b86');
     box(g,m.x,3.5,m.z,3.7,1.9,0.15,m.color);
-
     button(g,m.x,2.2,m.z+1.25,'VOTE',
       'vote-map-'+m.id.replaceAll(' ','_'),
       '#287bb4',2.5,0.65);
@@ -625,19 +712,12 @@ function buildMapVoteRoom(){
 function buildTypeVoteRoom(){
   const g=typeVoteRoom;
   room(g,0,0,20,18,8,8);
-
-  for(let x=-6;x<=6;x+=6){
-    ceilingLight(g,x,7.7,0);
-  }
+  for(let x=-6;x<=6;x+=6)ceilingLight(g,x,7.7,0);
 
   text(g,0,6.8,-8.6,'VOTE FOR GAME TYPE',0.65,'#245b86');
-
   monsterChanceDisplay=text(g,0,6.1,-8.5,
-    'YOUR MONSTER CHANCE: 50% | SOLO DEMO',
-    0.3,'#9b4ac7');
-
-  typeVoteDisplay=text(g,5,5.5,-8.5,
-    'TIME LEFT: 10',0.35,'#247bd0');
+    'YOUR MONSTER CHANCE: 50% | SOLO DEMO',0.3,'#9b4ac7');
+  typeVoteDisplay=text(g,0,5.5,-8.5,'TIME LEFT: 10',0.35,'#247bd0');
 
   [
     {x:-6,z:-2,name:'INFECTION',id:'Infection',color:'#4a9b75',d:'Players become infected'},
@@ -648,61 +728,39 @@ function buildTypeVoteRoom(){
     box(g,m.x,3.4,m.z,3.7,2,0.2,m.color);
     text(g,m.x,3.7,m.z+0.15,m.name,0.34);
     text(g,m.x,3.1,m.z+0.15,m.d,0.2);
-
     button(g,m.x,2.1,m.z+1.3,'VOTE',
       'vote-type-'+m.id.replaceAll(' ','_'),
       '#287bb4',2.5,0.65);
   });
 }
 
-/* =================================
-   WAITING ROOM
-================================= */
+/* WAITING ROOM */
 function buildWaitingRoom(){
   const g=waitingRoom;
   room(g,0,0,14,14,7,7);
-
-  for(let x=-4;x<=4;x+=4){
-    ceilingLight(g,x,6.7,0);
-  }
+  for(let x=-4;x<=4;x+=4)ceilingLight(g,x,6.7,0);
 
   text(g,0,5.5,-6.65,'WAITING LOBBY',0.7,'#245b86');
-  text(g,0,4.6,-6.6,
-    'YOU ARE WAITING FOR THE NEXT ROUND',
-    0.25,'#245b86');
+  text(g,0,4.6,-6.6,'YOU ARE WAITING FOR THE NEXT ROUND',0.25,'#245b86');
 
-  [-3,0,3].forEach(x=>{
-    box(g,x,1,0,2.5,1.5,1.2,'#668cae');
-  });
+  [-3,0,3].forEach(x=>box(g,x,1,0,2.5,1.5,1.2,'#668cae'));
 
-  waitingText=text(g,0,3.4,-6.5,
-    'ROUND IN PROGRESS',0.35,'#247bd0');
-
-  text(g,0,2.5,-6.5,
-    'You can watch and wait for the next round.',
-    0.23,'#245b86');
+  waitingText=text(g,0,3.4,-6.5,'ROUND IN PROGRESS',0.35,'#247bd0');
+  text(g,0,2.5,-6.5,'You can watch and wait for the next round.',0.23,'#245b86');
 
   button(g,0,0.8,5,'RETURN TO MAIN LOBBY',
     'back-lobby','#287bb4',4,0.8);
 }
 
-/* =================================
-   RANDOM CHALLENGES
-   SPINNING TABLE GAME
-================================= */
+/* RANDOM CHALLENGES */
 function buildChallengeRoom(){
   const g=challengeRoom;
-
   room(g,0,0,22,22,8,8);
-
-  for(let x=-6;x<=6;x+=6){
-    ceilingLight(g,x,7.7,0);
-  }
+  for(let x=-6;x<=6;x+=6)ceilingLight(g,x,7.7,0);
 
   text(g,0,6,-10.5,'NIGHTFALL: LAST SEAT',0.65,'#245b86');
   text(g,0,5.3,-10.4,'THE SPINNING TABLE GAME',0.3,'#9b4ac7');
 
-  // Circular table base
   const table=document.createElement('a-cylinder');
   table.setAttribute('position','0 1.25 0');
   table.setAttribute('radius','3');
@@ -711,16 +769,13 @@ function buildChallengeRoom(){
   table.setAttribute('material','metalness:0.5;roughness:0.3');
   g.appendChild(table);
 
-  // Tabletop
   const tabletop=document.createElement('a-cylinder');
   tabletop.setAttribute('position','0 1.51 0');
   tabletop.setAttribute('radius','2.85');
   tabletop.setAttribute('height','0.12');
   tabletop.setAttribute('color','#53677b');
-  tabletop.setAttribute('material','metalness:0.4;roughness:0.25');
   g.appendChild(tabletop);
 
-  // Centre circle
   const centre=document.createElement('a-cylinder');
   centre.setAttribute('position','0 1.59 0');
   centre.setAttribute('radius','0.65');
@@ -728,7 +783,6 @@ function buildChallengeRoom(){
   centre.setAttribute('color','#172b40');
   g.appendChild(centre);
 
-  // Pointer
   const pointer=document.createElement('a-entity');
   pointer.setAttribute('id','challengePointer');
   pointer.setAttribute('position','0 1.72 0');
@@ -741,10 +795,8 @@ function buildChallengeRoom(){
   pointerShape.setAttribute('color','#f3bd45');
   pointerShape.setAttribute('rotation','-90 0 0');
   pointer.appendChild(pointerShape);
-
   g.appendChild(pointer);
 
-  // Eight seats
   for(let i=0;i<8;i++){
     const a=i*Math.PI/4;
     const x=Math.sin(a)*4.3;
@@ -769,19 +821,13 @@ function buildChallengeRoom(){
     text(g,x,1.85,z,'SEAT '+(i+1),0.2,'#245b86');
   }
 
-  // Game instructions and controls
-  text(g,0,3.5,-7.5,
-    'SIT DOWN AND SPIN THE POINTER',0.3,'#245b86');
-
-  text(g,0,3,-7.5,
-    'The pointer randomly selects a seat.',0.23,'#245b86');
+  text(g,0,3.5,-7.5,'SIT DOWN AND SPIN THE POINTER',0.3,'#245b86');
+  text(g,0,3,-7.5,'The pointer randomly selects a seat.',0.23,'#245b86');
 
   button(g,0,2.1,-7.5,'SIT DOWN',
     'challenge-sit','#287bb4',3,0.7);
-
   button(g,0,1.1,-7.5,'SPIN',
     'challenge-spin','#d18a2e',3,0.7);
-
   button(g,0,0.8,8,'LEAVE GAME',
     'back-lobby','#287bb4',3,0.8);
 
@@ -791,16 +837,11 @@ function buildChallengeRoom(){
   window.challengeSpinning=false;
 }
 
-/* =================================
-   BTM ROOM
-================================= */
+/* BTM ROOM */
 function buildMonsterRoom(){
   const g=monsterRoom;
   room(g,0,0,18,18,8,8);
-
-  for(let x=-6;x<=6;x+=6){
-    ceilingLight(g,x,7.7,0);
-  }
+  for(let x=-6;x<=6;x+=6)ceilingLight(g,x,7.7,0);
 
   text(g,0,6,-8.6,'BE THE MONSTER',0.65,'#245b86');
 
@@ -826,25 +867,15 @@ function buildMonsterRoom(){
     g.appendChild(e);
   });
 
-  text(g,0,4.8,-2.7,
-    'PLAY AS MONSTER OR SURVIVOR',
-    0.3,'#245b86');
-
-  button(g,0,1,2,'START VOTING',
-    'start-voting','#287bb4',3.5,0.8);
-
-  button(g,0,0.8,7,'BACK TO MAIN LOBBY',
-    'back-lobby','#287bb4',3.5,0.8);
+  text(g,0,4.8,-2.7,'PLAY AS MONSTER OR SURVIVOR',0.3,'#245b86');
+  button(g,0,1,2,'START VOTING','start-voting','#287bb4',3.5,0.8);
+  button(g,0,0.8,7,'BACK TO MAIN LOBBY','back-lobby','#287bb4',3.5,0.8);
 }
 
-/* =================================
-   MAP GENERATION
-================================= */
+/* MAP GENERATION */
 function makeMap(name){
   clearWorld();
-
   const g=worldRoot;
-
   const cols={
     Backrooms:'#d8c98c',
     School:'#b8d2e6',
@@ -853,7 +884,6 @@ function makeMap(name){
   };
 
   box(g,0,-0.2,0,60,0.4,60,cols[name]||'#cbd5df');
-
   box(g,0,5,-20,60,10,0.4,'#e5e8e7');
   box(g,0,5,20,60,10,0.4,'#e5e8e7');
   box(g,-30,5,0,0.4,10,40,'#e5e8e7');
@@ -861,9 +891,7 @@ function makeMap(name){
   box(g,0,10,0,60,0.3,60,'#f4f4ef');
 
   for(let x=-24;x<=24;x+=12){
-    for(let z=-12;z<=12;z+=12){
-      ceilingLight(g,x,9.7,z);
-    }
+    for(let z=-12;z<=12;z+=12)ceilingLight(g,x,9.7,z);
   }
 
   for(let x=-27;x<=27;x+=18){
@@ -877,13 +905,8 @@ function makeMap(name){
   text(g,0,7,-18,name.toUpperCase(),0.7,'#315b7c');
 
   if(name==='Backrooms'){
-    for(let x=-24;x<=24;x+=8){
-      box(g,x,2,0,0.3,4,32,'#d0c18b');
-    }
-
-    for(let z=-12;z<=12;z+=8){
-      box(g,0,2,z,48,4,0.3,'#d0c18b');
-    }
+    for(let x=-24;x<=24;x+=8)box(g,x,2,0,0.3,4,32,'#d0c18b');
+    for(let z=-12;z<=12;z+=8)box(g,0,2,z,48,4,0.3,'#d0c18b');
   }
 
   if(name==='School'){
@@ -891,7 +914,6 @@ function makeMap(name){
       box(g,x,2,-19.7,3,4,0.2,'#6689aa');
       box(g,x,2,19.7,3,4,0.2,'#6689aa');
     }
-
     for(let x=-20;x<=20;x+=8){
       for(let z=-10;z<=10;z+=8){
         box(g,x,1,z,2.5,0.3,1.5,'#a17d57');
@@ -905,12 +927,10 @@ function makeMap(name){
       box(g,x,1.7,0,2,3.4,15,'#6b9d80');
       box(g,x,3.5,0,2.2,0.15,15,'#e4e9df');
     }
-
     for(let x=-12;x<=12;x+=8){
       box(g,x,1,15,4,2,2,'#6e9eae');
       box(g,x,2.1,15,4.2,0.15,2.2,'#dce5e9');
     }
-
     text(g,-16,4,-8,'FOOD',0.4);
     text(g,0,4,-8,'SUPPLIES',0.4);
     text(g,16,4,-8,'MARKET',0.4);
@@ -918,16 +938,12 @@ function makeMap(name){
 
   if(name==='Factory'){
     for(let x=-24;x<=24;x+=12){
-      for(let z=-12;z<=12;z+=12){
-        box(g,x,4,z,1,8,1,'#748696');
-      }
+      for(let z=-12;z<=12;z+=12)box(g,x,4,z,1,8,1,'#748696');
     }
-
     for(let x=-18;x<=18;x+=12){
       box(g,x,1.5,0,4,3,4,'#788d9d');
       box(g,x,3.2,0,4.5,0.3,4.5,'#9eacb5');
     }
-
     for(let x=-20;x<=20;x+=10){
       const p=document.createElement('a-cylinder');
       p.setAttribute('position',`${x} 7 -12`);
@@ -939,9 +955,7 @@ function makeMap(name){
     }
   }
 
-  // Monsters
   const count=selectedType==='2 Monsters'?2:1;
-
   for(let i=0;i<count;i++){
     const mo=document.createElement('a-entity');
     mo.setAttribute('position',`${i===0?0:12} 0 -10`);
@@ -955,102 +969,72 @@ function makeMap(name){
     };
 
     add('a-capsule',{
-      position:'0 1.4 0',
-      radius:0.55,
-      height:2,
+      position:'0 1.4 0',radius:0.55,height:2,
       color:i===0?'#55436f':'#8b4969'
     });
-
     add('a-sphere',{
-      position:'0 2.8 0',
-      radius:0.55,
-      color:'#71568c'
+      position:'0 2.8 0',radius:0.55,color:'#71568c'
     });
 
     [-0.2,0.2].forEach(x=>{
       add('a-sphere',{
-        position:`${x} 2.9 0.48`,
-        radius:0.09,
-        color:'#ffffff',
+        position:`${x} 2.9 0.48`,radius:0.09,color:'#ffffff',
         material:'emissive:#ffffff;emissiveIntensity:0.8'
       });
     });
 
     [-0.65,0.65].forEach(x=>{
       add('a-capsule',{
-        position:`${x} 1.45 0`,
-        radius:0.19,
-        height:1.6,
-        rotation:`0 0 ${x<0?12:-12}`,
-        color:'#55436f'
+        position:`${x} 1.45 0`,radius:0.19,height:1.6,
+        rotation:`0 0 ${x<0?12:-12}`,color:'#55436f'
       });
     });
 
     [-0.25,0.25].forEach(x=>{
       add('a-capsule',{
-        position:`${x} 0.35 0`,
-        radius:0.2,
-        height:0.9,
-        color:'#49395f'
+        position:`${x} 0.35 0`,radius:0.2,height:0.9,color:'#49395f'
       });
     });
   }
 
-  button(g,0,2,17,'BACK TO LOBBY',
-    'back-lobby','#287bb4',4,1);
-
+  button(g,0,2,17,'BACK TO LOBBY','back-lobby','#287bb4',4,1);
   resetPlayer(0,0,12);
   showScreen(mapWorld);
 }
 
-/* =================================
-   VOTING SYSTEM
-================================= */
+/* VOTING SYSTEM */
 function runVote(display,onDone,screen){
   voteSeconds=10;
   showScreen(screen);
   resetPlayer(0,0,7);
-
   display.setAttribute('value','TIME LEFT: 10 SECONDS');
 
   voteTimer=setInterval(()=>{
     voteSeconds--;
-
     if(voteSeconds<=0){
       clearInterval(voteTimer);
       voteTimer=null;
       onDone();
       return;
     }
-
-    display.setAttribute(
-      'value','TIME LEFT: '+voteSeconds+' SECONDS'
-    );
+    display.setAttribute('value','TIME LEFT: '+voteSeconds+' SECONDS');
   },1000);
 }
 
 function pickWinner(votes,fallback){
   const entries=Object.entries(votes);
-
-  if(!entries.length){
-    return fallback[Math.floor(Math.random()*fallback.length)];
-  }
-
+  if(!entries.length)return fallback[Math.floor(Math.random()*fallback.length)];
   const top=Math.max(...entries.map(x=>x[1]));
   const winners=entries.filter(x=>x[1]===top);
-
   return winners[Math.floor(Math.random()*winners.length)][0];
 }
 
-function getMonsterChance(){
-  return 50;
-}
+function getMonsterChance(){return 50;}
 
 function updateMonsterChance(){
   if(monsterChanceDisplay){
     monsterChanceDisplay.setAttribute(
-      'value',
-      'YOUR MONSTER CHANCE: '+getMonsterChance()+'% | SOLO DEMO'
+      'value','YOUR MONSTER CHANCE: '+getMonsterChance()+'% | SOLO DEMO'
     );
   }
 }
@@ -1058,82 +1042,58 @@ function updateMonsterChance(){
 function beginVoting(){
   stopTimers();
   window.roundActive=false;
-
   mapVotes={};
   typeVotes={};
 
   runVote(mapVoteDisplay,()=>{
     selectedMap=pickWinner(
-      mapVotes,
-      ['Backrooms','School','Grocery Mall','Factory']
+      mapVotes,['Backrooms','School','Grocery Mall','Factory']
     );
-
     typeVotes={};
     updateMonsterChance();
 
     runVote(typeVoteDisplay,()=>{
       selectedType=pickWinner(
-        typeVotes,
-        ['Infection','1 Monster','2 Monsters','Shapeshifter']
+        typeVotes,['Infection','1 Monster','2 Monsters','Shapeshifter']
       );
-
       startRound();
     },typeVoteRoom);
-
   },mapVoteRoom);
 }
 
-/* =================================
-   START ROUND
-================================= */
+/* START ROUND */
 function startRound(){
   stopTimers();
   roundNumber++;
   window.roundActive=true;
 
   const chance=getMonsterChance()/100;
-
-  window.playerRole=Math.random()<chance
-    ?'monster'
-    :'survivor';
-
-  if(window.playerRole==='monster'){
-    monsterHistory++;
-  }
+  window.playerRole=Math.random()<chance?'monster':'survivor';
+  if(window.playerRole==='monster')monsterHistory++;
 
   makeMap(selectedMap);
 
   NF.notify(
-    (window.playerRole==='monster'
-      ?'YOU ARE THE MONSTER!'
-      :'YOU ARE A SURVIVOR!')+
+    (window.playerRole==='monster'?'YOU ARE THE MONSTER!':'YOU ARE A SURVIVOR!')+
     '\n'+selectedType+' - '+selectedMap+
-    (window.playerRole==='monster'
-      ?'\nCatch the survivors!'
-      :'\nAvoid the monster!'),
+    (window.playerRole==='monster'?'\nCatch the survivors!':'\nAvoid the monster!'),
     6000
   );
 
   roundSeconds=90;
-
   roundTimer=setInterval(()=>{
     roundSeconds--;
     if(roundSeconds<=0)finishRound();
   },1000);
 }
 
-/* =================================
-   PLAYER CAUGHT
-================================= */
+/* PLAYER CAUGHT */
 window.eliminatePlayer=function(monster){
   if(!window.roundActive||window.playerRole==='monster')return;
-
   window.roundActive=false;
 
-  // Non-graphic glossy cheese-style visual
   const start=player.object3D.position.clone();
   start.y+=1.3;
-
   let end=start.clone();
 
   if(monster&&monster.object3D){
@@ -1145,52 +1105,37 @@ window.eliminatePlayer=function(monster){
   }
 
   const strands=[];
-
   for(let i=0;i<7;i++){
     const a=start.clone();
     const b=end.clone();
     const offset=(i-3)*0.09;
-
-    a.x+=offset;
-    b.x+=offset;
-
+    a.x+=offset;b.x+=offset;
     const middle=a.clone().add(b).multiplyScalar(0.5);
     const length=a.distanceTo(b);
 
     const strand=document.createElement('a-cylinder');
-    strand.setAttribute('position',
-      `${middle.x} ${middle.y} ${middle.z}`);
+    strand.setAttribute('position',`${middle.x} ${middle.y} ${middle.z}`);
     strand.setAttribute('radius','0.035');
     strand.setAttribute('height',Math.max(0.05,length));
     strand.setAttribute('color','#fff3d2');
-    strand.setAttribute('material',
-      'color:#fff4d8;roughness:0.12;metalness:0.02;opacity:0.95');
-
+    strand.setAttribute('material','color:#fff4d8;roughness:0.12;metalness:0.02;opacity:0.95');
     strand.object3D.quaternion.setFromUnitVectors(
-      new THREE.Vector3(0,1,0),
-      b.clone().sub(a).normalize()
+      new THREE.Vector3(0,1,0),b.clone().sub(a).normalize()
     );
-
     mapWorld.appendChild(strand);
     strands.push(strand);
   }
 
   NF.notify('CAUGHT!',1800);
-
   cheeseTimer=setTimeout(()=>{
     strands.forEach(s=>s.remove());
     resetPlayer(0,0,4);
     showScreen(waitingRoom);
-
-    waitingText.setAttribute(
-      'value','WAITING FOR THE ROUND TO FINISH'
-    );
+    waitingText.setAttribute('value','WAITING FOR THE ROUND TO FINISH');
   },1100);
-};
+}
 
-/* =================================
-   FINISH ROUND
-================================= */
+/* FINISH ROUND */
 function finishRound(){
   stopTimers();
   window.roundActive=false;
@@ -1200,20 +1145,14 @@ function finishRound(){
   }else{
     NF.notify('ROUND FINISHED!\nNext map voting begins soon.');
   }
-
   setTimeout(beginVoting,2500);
 }
 
-/* =================================
-   GAME ACTIONS
-================================= */
+/* GAME ACTIONS */
 window.gameAction=function(a){
 
-  if(a==='casual'){
-    return showScreen(mapMenu);
-  }
+  if(a==='casual')return showScreen(mapMenu);
 
-  // BTM starts voting from the main lobby
   if(a==='monster'||a==='start-voting'||a==='choose-map'){
     return beginVoting();
   }
@@ -1228,40 +1167,25 @@ window.gameAction=function(a){
   }
 
   if(a==='challenge-sit'){
-    if(challengePlayerSeated){
-      return NF.notify('YOU ARE ALREADY SITTING!');
-    }
-
+    if(challengePlayerSeated)return NF.notify('YOU ARE ALREADY SITTING!');
     challengePlayerSeated=true;
     window.challengeSeated=true;
-
-    // Move to the front seat and lower the camera
     resetPlayer(0,0,4.3);
     $('#cam').setAttribute('position','0 1.05 0');
-
     return NF.notify('YOU ARE SEATED!\nWAIT FOR THE SPIN.');
   }
 
   if(a==='challenge-spin'){
-    if(!challengePlayerSeated){
-      return NF.notify('SIT DOWN FIRST!');
-    }
-
+    if(!challengePlayerSeated)return NF.notify('SIT DOWN FIRST!');
     if(window.challengeSpinning)return;
 
     window.challengeSpinning=true;
-
     const pointer=$('#challengePointer');
     const startRotation=pointer.object3D.rotation.y;
-
-    // Random seat from 1 to 8
     const selectedSeat=Math.floor(Math.random()*8)+1;
-
-    // Each seat is 45 degrees apart
     const targetAngle=(selectedSeat-1)*(Math.PI/4);
     const extraTurns=Math.PI*2*(5+Math.floor(Math.random()*4));
     const finalRotation=startRotation+extraTurns+targetAngle;
-
     const duration=4000;
     const startTime=performance.now();
 
@@ -1269,7 +1193,6 @@ window.gameAction=function(a){
       const elapsed=performance.now()-startTime;
       const p=Math.min(1,elapsed/duration);
       const eased=1-Math.pow(1-p,4);
-
       pointer.object3D.rotation.y=
         startRotation+(finalRotation-startRotation)*eased;
 
@@ -1277,45 +1200,31 @@ window.gameAction=function(a){
         clearInterval(challengeSpinTimer);
         challengeSpinTimer=null;
         window.challengeSpinning=false;
-
         challengeTurn++;
 
         if(selectedSeat===1){
           const safe=Math.random()<0.5;
-
           if(safe){
-            NF.notify(
-              'THE POINTER CHOSE YOUR SEAT!\n' +
-              'YOU GOT A SAFE RESULT!\nSPIN AGAIN!',
-              4500
-            );
+            NF.notify('THE POINTER CHOSE YOUR SEAT!\nYOU GOT A SAFE RESULT!\nSPIN AGAIN!',4500);
           }else{
-            NF.notify(
-              'THE POINTER CHOSE YOUR SEAT!\n' +
-              'UNLUCKY! YOU ARE OUT OF THIS ROUND.',
-              4500
-            );
-
+            NF.notify('THE POINTER CHOSE YOUR SEAT!\nUNLUCKY! YOU ARE OUT OF THIS ROUND.',4500);
             window.challengeSeated=false;
             challengePlayerSeated=false;
           }
         }else{
-          NF.notify(
-            'SEAT '+selectedSeat+' WAS SELECTED!\n' +
-            'YOUR SEAT IS SAFE.\nSPIN AGAIN!',
-            4500
-          );
+          NF.notify('SEAT '+selectedSeat+' WAS SELECTED!\nYOUR SEAT IS SAFE.\nSPIN AGAIN!',4500);
         }
       }
     },30);
-
     return;
   }
 
   if(a==='cosmetics'){
     resetPlayer(31,0,8);
     $('#cam').setAttribute('position','0 1.6 0');
-    return showScreen(cosmeticsRoom);
+    showScreen(cosmeticsRoom);
+    updateShopText();
+    return;
   }
 
   if(a==='back-lobby'){
@@ -1323,26 +1232,52 @@ window.gameAction=function(a){
     return;
   }
 
+  if(a.startsWith('shop-select-')){
+    chooseCosmetic(a.replace('shop-select-',''));
+    return;
+  }
+
+  if(a==='shop-buy'){
+    buyOrEquipCosmetic();
+    return;
+  }
+
+  if(a.startsWith('shop-colour-')){
+    const name=a.replace('shop-colour-','');
+    const colours={
+      blue:'#258cff',
+      red:'#e34a4a',
+      green:'#38b96b',
+      purple:'#9b4ac7'
+    };
+    playerColour=colours[name]||'#258cff';
+    saveShop();
+
+    if(previewMonkey){
+      previewMonkey.querySelectorAll('a-capsule,a-sphere').forEach(e=>{
+        e.setAttribute('color',playerColour);
+      });
+    }
+    applyPreviewCosmetic();
+    return NF.notify('BODY COLOUR: '+name.toUpperCase());
+  }
+
   if(a.startsWith('colour-')){
     const c=a.split('-')[1];
-
     const colours={
       blue:'#258cff',
       red:'#e34a4a',
       green:'#38b96b'
     };
-
     document.querySelectorAll('.hand-ball').forEach(h=>{
       h.setAttribute('color',colours[c]||'#258cff');
     });
-
     return NF.notify('Hand colour: '+c.toUpperCase());
   }
 
   if(a.startsWith('vote-map-')){
     const n=a.replace('vote-map-','').replaceAll('_',' ');
     mapVotes[n]=(mapVotes[n]||0)+1;
-
     return mapVoteDisplay.setAttribute(
       'value','YOUR VOTE: '+n.toUpperCase()+' | '+voteSeconds+'s LEFT'
     );
@@ -1351,7 +1286,6 @@ window.gameAction=function(a){
   if(a.startsWith('vote-type-')){
     const n=a.replace('vote-type-','').replaceAll('_',' ');
     typeVotes[n]=(typeVotes[n]||0)+1;
-
     return typeVoteDisplay.setAttribute(
       'value','YOUR VOTE: '+n.toUpperCase()+' | '+voteSeconds+'s LEFT'
     );
@@ -1364,14 +1298,11 @@ window.gameAction=function(a){
       'map-mall':'Grocery Mall',
       'map-factory':'Factory'
     }[a]||'Backrooms';
-
     makeMap(selectedMap);
   }
 };
 
-/* =================================
-   BUILD ALL ROOMS
-================================= */
+/* BUILD ALL ROOMS */
 buildLobby();
 buildCosmetics();
 buildMapMenu();
@@ -1380,7 +1311,6 @@ buildMonsterRoom();
 buildMapVoteRoom();
 buildTypeVoteRoom();
 buildWaitingRoom();
-
 showScreen(lobby);
 
 });
@@ -1388,7 +1318,6 @@ showScreen(lobby);
 </head>
 
 <body>
-
 <a-scene
   renderer="antialias:true;toneMapping:ACESFilmic;exposure:1.15"
   background="color:#b9d9ee"
@@ -1396,7 +1325,6 @@ showScreen(lobby);
   cursor="rayOrigin:mouse"
   raycaster="objects:.clickable;far:40">
 
-  <!-- PLAYER -->
   <a-entity
     id="playerRig"
     position="0 0 9"
@@ -1424,12 +1352,7 @@ showScreen(lobby);
       oculus-touch-controls="hand:left"
       raycaster="objects:.clickable;far:20;showLine:true"
       line="color:#ffffff;opacity:0.6">
-
-      <a-sphere
-        class="hand-ball"
-        radius="0.05"
-        color="#258cff">
-      </a-sphere>
+      <a-sphere class="hand-ball" radius="0.05" color="#258cff"></a-sphere>
     </a-entity>
 
     <a-entity
@@ -1438,17 +1361,10 @@ showScreen(lobby);
       oculus-touch-controls="hand:right"
       raycaster="objects:.clickable;far:20;showLine:true"
       line="color:#ffffff;opacity:0.6">
-
-      <a-sphere
-        class="hand-ball"
-        radius="0.05"
-        color="#258cff">
-      </a-sphere>
+      <a-sphere class="hand-ball" radius="0.05" color="#258cff"></a-sphere>
     </a-entity>
-
   </a-entity>
 
-  <!-- GAME ROOMS -->
   <a-entity id="lobby" visible="true"></a-entity>
   <a-entity id="mapMenu" visible="false"></a-entity>
   <a-entity id="challengeRoom" visible="false"></a-entity>
@@ -1462,19 +1378,10 @@ showScreen(lobby);
     <a-entity id="worldObjects"></a-entity>
   </a-entity>
 
-  <!-- LIGHTING -->
   <a-entity light="type:ambient;color:#ffffff;intensity:0.9"></a-entity>
-
-  <a-entity
-    light="type:directional;color:#ffffff;intensity:1.1"
-    position="-5 12 8">
-  </a-entity>
-
-  <a-entity
-    light="type:hemisphere;color:#ffffff;groundColor:#9baab7;intensity:0.5">
-  </a-entity>
+  <a-entity light="type:directional;color:#ffffff;intensity:1.1" position="-5 12 8"></a-entity>
+  <a-entity light="type:hemisphere;color:#ffffff;groundColor:#9baab7;intensity:0.5"></a-entity>
 
 </a-scene>
-
 </body>
 </html>
