@@ -8,433 +8,1533 @@
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#b9d9ee;font-family:Arial,sans-serif}
-#hud{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:5;color:white;background:#172334dd;padding:9px 18px;border-radius:14px;font-weight:bold;text-align:center;pointer-events:none}
-#notice{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:10;background:#172334ee;color:white;padding:12px 20px;border-radius:12px;display:none;text-align:center}
-#ownerPanel{position:fixed;right:12px;top:65px;z-index:20;background:#172334ee;color:white;padding:14px;border-radius:12px;display:none;width:190px}
-#ownerPanel button{width:100%;margin:4px 0;padding:8px;border:0;border-radius:7px}
-#ownerPanel input{width:95%;padding:6px;margin:4px 0}
 </style>
-</head>
-<body>
-<div id="hud">NIGHTFALL VR | Lobby</div>
-<div id="notice"></div>
-<div id="ownerPanel">
-<b>OWNER PANEL</b>
-<p id="ownerStatus">Owner controls</p>
-<button onclick="gameAction('fly')">Toggle Fly</button>
-<button onclick="gameAction('teleport')">Return to Lobby</button>
-<button onclick="gameAction('kick')">Demo Kick</button>
-<button onclick="gameAction('ban')">Demo Ban</button>
-<button onclick="gameAction('close-owner')">Close Panel</button>
-</div>
-
-<a-scene background="color:#b9d9ee" renderer="antialias:true" vr-mode-ui="enabled:true">
-<a-assets>
-<a-mixin id="wall" material="color:#d8e5e9;roughness:0.9"></a-mixin>
-<a-mixin id="wood" material="color:#8b6748;roughness:0.8"></a-mixin>
-<a-mixin id="buttonMat" material="color:#32a6ce;roughness:0.6"></a-mixin>
-</a-assets>
-
-<a-entity light="type:ambient;intensity:0.8"></a-entity>
-<a-entity light="type:directional;intensity:0.8" position="-4 8 5"></a-entity>
-
-<!-- MAIN LOBBY -->
-<a-entity id="lobby">
-<a-plane position="0 0 0" rotation="-90 0 0" width="34" height="28" material="color:#b5cbd0"></a-plane>
-<a-box position="0 3 -14" width="34" height="6" depth=".3" mixin="wall"></a-box>
-<a-box position="0 3 14" width="34" height="6" depth=".3" mixin="wall"></a-box>
-<a-box position="-17 3 0" width=".3" height="6" depth="28" mixin="wall"></a-box>
-<!-- East wall has an opening for the hallway -->
-<a-box position="17 3 -5" width=".3" height="6" depth="18" mixin="wall"></a-box>
-<a-box position="17 3 12" width=".3" height="6" depth="4" mixin="wall"></a-box>
-
-<a-text value="NIGHTFALL" position="0 4 -13.7" align="center" width="12" color="#193b55"></a-text>
-<a-text value="MAIN LOBBY" position="0 3.3 -13.7" align="center" width="7" color="#193b55"></a-text>
-
-<!-- Lobby decorations -->
-<a-cylinder position="-9 .35 -4" radius="1.1" height=".7" material="color:#805c3c"></a-cylinder>
-<a-cylinder position="-9 1.1 -4" radius=".25" height="1.1" material="color:#6b9b58"></a-cylinder>
-<a-sphere position="-9 1.8 -4" radius=".85" material="color:#478a51"></a-sphere>
-<a-cylinder position="10 .35 -5" radius="1.1" height=".7" material="color:#805c3c"></a-cylinder>
-<a-cylinder position="10 1.1 -5" radius=".25" height="1.1" material="color:#6b9b58"></a-cylinder>
-<a-sphere position="10 1.8 -5" radius=".85" material="color:#478a51"></a-sphere>
-
-<!-- Main lobby computer -->
-<a-box position="5 .65 10" width="3.5" height=".18" depth="1.5" mixin="wood"></a-box>
-<a-box position="5 .3 10" width=".25" height=".7" depth=".25" material="color:#65452f"></a-box>
-<a-box position="5 1.55 9.45" width="2.1" height="1.25" depth=".12" material="color:#202d3a"></a-box>
-<a-plane position="5 1.55 9.375" width="1.9" height="1.05" material="color:#173d55"></a-plane>
-<a-text value="PLAYER COMPUTER" position="5 1.85 9.35" align="center" width="2.8" color="#ffffff"></a-text>
-<a-text value="SETTINGS + DAILY REWARD" position="5 1.5 9.35" align="center" width="2" color="#8be8ff"></a-text>
-
-<a-entity position="4 1.05 8.9">
-<a-box class="clickable" width=".85" height=".35" depth=".12" color="#258fbe" game-button="action:settings-name"></a-box>
-<a-text value="NAME" position="0 0 .08" align="center" width="2" color="white"></a-text>
-</a-entity>
-<a-entity position="6 1.05 8.9">
-<a-box class="clickable" width=".85" height=".35" depth=".12" color="#258fbe" game-button="action:settings-colour"></a-box>
-<a-text value="COLOUR" position="0 0 .08" align="center" width="2" color="white"></a-text>
-</a-entity>
-<a-entity position="4.5 .65 8.9">
-<a-box class="clickable" width=".85" height=".35" depth=".12" color="#258fbe" game-button="action:settings-reset"></a-box>
-<a-text value="RESET" position="0 0 .08" align="center" width="2" color="white"></a-text>
-</a-entity>
-<a-entity position="5.5 .65 8.9">
-<a-box class="clickable" width=".85" height=".35" depth=".12" color="#e5a52d" game-button="action:daily"></a-box>
-<a-text value="DAILY" position="0 0 .08" align="center" width="2" color="white"></a-text>
-</a-entity>
-
-<!-- Game mode boards -->
-<a-text value="CHOOSE A GAME MODE" position="-7 3.8 -8" align="center" width="7" color="#193b55"></a-text>
-<a-entity position="-7 2.7 -8">
-<a-box width="3" height="1.2" depth=".2" color="#2d9cdb"></a-box>
-<a-text value="CASUAL ESCAPE" position="0 .15 .12" align="center" width="4" color="white"></a-text>
-<a-text value="Explore and hang out" position="0 -.25 .12" align="center" width="2.8" color="white"></a-text>
-<a-box class="clickable" position="0 -.9 .1" width="2" height=".4" depth=".15" color="#2384ba" game-button="action:casual"></a-box>
-<a-text value="PLAY" position="0 -.9 .2" align="center" width="2" color="white"></a-text>
-</a-entity>
-
-<a-entity position="-2 2.7 -8">
-<a-box width="3" height="1.2" depth=".2" color="#d34e55"></a-box>
-<a-text value="BE THE MONSTER" position="0 .15 .12" align="center" width="3.5" color="white"></a-text>
-<a-text value="Vote for a map and mode" position="0 -.25 .12" align="center" width="2.8" color="white"></a-text>
-<a-box class="clickable" position="0 -.9 .1" width="2" height=".4" depth=".15" color="#b73b42" game-button="action:monster"></a-box>
-<a-text value="PLAY" position="0 -.9 .2" align="center" width="2" color="white"></a-text>
-</a-entity>
-
-<a-entity position="3 2.7 -8">
-<a-box width="3" height="1.2" depth=".2" color="#8d65c5"></a-box>
-<a-text value="RANDOM CHALLENGES" position="0 .15 .12" align="center" width="3.5" color="white"></a-text>
-<a-text value="Try a random activity" position="0 -.25 .12" align="center" width="2.8" color="white"></a-text>
-<a-box class="clickable" position="0 -.9 .1" width="2" height=".4" depth=".15" color="#7650a9" game-button="action:challenge"></a-box>
-<a-text value="PLAY" position="0 -.9 .2" align="center" width="2" color="white"></a-text>
-</a-entity>
-
-<!-- Be The Monster computer and map cards -->
-<a-box position="-11 .6 -10" width="3" height=".15" depth="1.5" mixin="wood"></a-box>
-<a-box position="-11 1.35 -10.3" width="1.8" height="1.1" depth=".1" material="color:#1d2a36"></a-box>
-<a-plane position="-11 1.35 -10.24" width="1.6" height=".9" material="color:#153b4c"></a-plane>
-<a-text value="MAP SELECT" position="-11 1.55 -10.18" align="center" width="2.5" color="white"></a-text>
-<a-text value="BACKROOMS" position="-13 2.5 -10" align="center" width="2" color="#193b55"></a-text>
-<a-text value="SCHOOL" position="-11 2.5 -10" align="center" width="2" color="#193b55"></a-text>
-<a-text value="MALL" position="-9 2.5 -10" align="center" width="2" color="#193b55"></a-text>
-<a-text value="FACTORY" position="-13 2.5 -12" align="center" width="2" color="#193b55"></a-text>
-<a-entity position="-13 1.8 -10">
-<a-box class="clickable" width=".8" height=".6" depth=".1" color="#b8a56b" game-button="action:map-backrooms"></a-box>
-<a-text value="BACKROOMS" position="0 0 .07" align="center" width="1.4" color="white"></a-text>
-</a-entity>
-<a-entity position="-11 1.8 -10">
-<a-box class="clickable" width=".8" height=".6" depth=".1" color="#71a6c7" game-button="action:map-school"></a-box>
-<a-text value="SCHOOL" position="0 0 .07" align="center" width="1.4" color="white"></a-text>
-</a-entity>
-<a-entity position="-9 1.8 -10">
-<a-box class="clickable" width=".8" height=".6" depth=".1" color="#c58b54" game-button="action:map-mall"></a-box>
-<a-text value="MALL" position="0 0 .07" align="center" width="1.4" color="white"></a-text>
-</a-entity>
-<a-entity position="-13 1 -10">
-<a-box class="clickable" width=".8" height=".6" depth=".1" color="#777b86" game-button="action:map-factory"></a-box>
-<a-text value="FACTORY" position="0 0 .07" align="center" width="1.4" color="white"></a-text>
-</a-entity>
-
-<!-- Physical hallway to cosmetics -->
-<a-plane position="22 0 7" rotation="-90 0 0" width="10" height="6" material="color:#9bb4bd"></a-plane>
-<a-box position="22 1.5 4" width="10" height="3" depth=".2" mixin="wall"></a-box>
-<a-box position="22 1.5 10" width="10" height="3" depth=".2" mixin="wall"></a-box>
-<a-box position="22 3 7" width="10" height=".2" depth="6" material="color:#d0dfe3"></a-box>
-<a-text value="COSMETICS ROOM" position="22 2 4.8" rotation="0 0 0" align="center" width="5" color="#25465c"></a-text>
-</a-entity>
-
-<!-- COSMETICS ROOM: connected by physical hallway -->
-<a-entity id="cosmeticsRoom">
-<a-plane position="31 0 5" rotation="-90 0 0" width="8" height="12" material="color:#d8c6a7"></a-plane>
-<a-box position="31 3 -1" width="8" height="6" depth=".25" mixin="wall"></a-box>
-<a-box position="31 3 11" width="8" height="6" depth=".25" mixin="wall"></a-box>
-<a-box position="35 3 5" width=".25" height="6" depth="12" mixin="wall"></a-box>
-<!-- West wall with doorway -->
-<a-box position="27 3 2.25" width=".25" height="6" depth="6.5" mixin="wall"></a-box>
-<a-box position="27 3 9.75" width=".25" height="6" depth="2.5" mixin="wall"></a-box>
-<a-text value="COSMETICS SHOP" position="31 4.3 -0.8" align="center" width="8" color="#684d32"></a-text>
-
-<!-- Cosmetics shop counter -->
-<a-box position="31 1 1.5" width="5" height="1" depth="1" mixin="wood"></a-box>
-<a-text value="SHOP" position="31 1.8 1.5" align="center" width="4" color="#543b25"></a-text>
-<a-entity position="29 1.4 2.1">
-<a-box class="clickable" width="1" height=".4" depth=".12" color="#dfb84d" game-button="action:hat"></a-box>
-<a-text value="HAT" position="0 0 .08" align="center" width="2" color="white"></a-text>
-</a-entity>
-<a-entity position="31 1.4 2.1">
-<a-box class="clickable" width="1" height=".4" depth=".12" color="#4b9bc8" game-button="action:glasses"></a-box>
-<a-text value="GLASSES" position="0 0 .08" align="center" width="2" color="white"></a-text>
-</a-entity>
-<a-entity position="33 1.4 2.1">
-<a-box class="clickable" width="1" height=".4" depth=".12" color="#9a70bf" game-button="action:pet"></a-box>
-<a-text value="PET" position="0 0 .08" align="center" width="2" color="white"></a-text>
-</a-entity>
-<a-entity position="29 1.4 3">
-<a-box class="clickable" width="1" height=".4" depth=".12" color="#3d9c73" game-button="action:badge"></a-box>
-<a-text value="BADGE" position="0 0 .08" align="center" width="2" color="white"></a-text>
-</a-entity>
-<a-entity position="31 1.4 3">
-<a-box class="clickable" width="1" height=".4" depth=".12" color="#d57d45" game-button="action:headphones"></a-box>
-<a-text value="HEADPHONES" position="0 0 .08" align="center" width="1.7" color="white"></a-text>
-</a-entity>
-<a-entity position="33 1.4 3">
-<a-box class="clickable" width="1" height=".4" depth=".12" color="#d45b75" game-button="action:colour"></a-box>
-<a-text value="COLOUR" position="0 0 .08" align="center" width="2" color="white"></a-text>
-</a-entity>
-
-<!-- Mirror display INSIDE cosmetics room -->
-<a-box position="33.7 1.7 7" width=".15" height="3.3" depth="2.5" material="color:#292f38"></a-box>
-<a-plane position="33.6 1.7 7" rotation="0 90 0" width="2.3" height="3" material="color:#9ed7e8;metalness:.7;roughness:.15"></a-plane>
-<a-text value="MIRROR" position="33.45 3.6 7" rotation="0 90 0" align="center" width="3" color="#244a5b"></a-text>
-<a-entity id="mirrorMonkey" position="33.25 .1 7">
-<a-sphere position="0 1.45 0" radius=".38" material="color:#8b694e"></a-sphere>
-<a-sphere position="-.13 1.5 .3" radius=".055" material="color:#ffffff"></a-sphere>
-<a-sphere position=".13 1.5 .3" radius=".055" material="color:#ffffff"></a-sphere>
-<a-sphere position="-.13 1.5 .35" radius=".025" material="color:#111111"></a-sphere>
-<a-sphere position=".13 1.5 .35" radius=".025" material="color:#111111"></a-sphere>
-<a-cylinder position="0 .8 0" radius=".32" height=".9" material="color:#8b694e"></a-cylinder>
-<a-sphere position="-.42 .9 0" radius=".16" material="color:#8b694e"></a-sphere>
-<a-sphere position=".42 .9 0" radius=".16" material="color:#8b694e"></a-sphere>
-<a-sphere position="-.18 .25 0" radius=".16" material="color:#8b694e"></a-sphere>
-<a-sphere position=".18 .25 0" radius=".16" material="color:#8b694e"></a-sphere>
-</a-entity>
-<a-text id="mirrorName" value="PLAYER" position="33.3 .3 8.4" rotation="0 90 0" align="center" width="3" color="#243e50"></a-text>
-</a-entity>
-
-<!-- Secret room -->
-<a-entity id="secretRoom">
-<a-plane position="-25 0 0" rotation="-90 0 0" width="8" height="8" material="color:#353b48"></a-plane>
-<a-box position="-25 2 -4" width="8" height="4" depth=".2" material="color:#252b35"></a-box>
-<a-box position="-29 2 0" width=".2" height="4" depth="8" material="color:#252b35"></a-box>
-<a-box position="-21 2 0" width=".2" height="4" depth="8" material="color:#252b35"></a-box>
-<a-text value="SECRET ROOM" position="-25 2.5 -3.8" align="center" width="5" color="#d9e8ff"></a-text>
-<a-entity position="-25 .8 -1">
-<a-box class="clickable" width="1" height=".5" depth=".2" color="#e0bd40" game-button="action:easter"></a-box>
-<a-text value="MYSTERY" position="0 0 .12" align="center" width="2" color="#ffffff"></a-text>
-</a-entity>
-</a-entity>
-
-<!-- PLAYER -->
-<a-entity id="player" position="0 0 3">
-<a-entity id="head" camera position="0 1.6 0" look-controls>
-<a-cursor fuse="false" raycaster="objects:.clickable" material="color:#ffffff;shader:flat" geometry="primitive:ring;radiusInner:.008;radiusOuter:.013"></a-cursor>
-</a-entity>
-<a-entity id="leftHand" hand-controls="hand:left"></a-entity>
-<a-entity id="rightHand" hand-controls="hand:right"></a-entity>
-<a-entity id="leftRay" laser-controls="hand:left" raycaster="objects:.clickable;far:8"></a-entity>
-<a-entity id="rightRay" laser-controls="hand:right" raycaster="objects:.clickable;far:8"></a-entity>
-</a-entity>
-
-<!-- Game world area -->
-<a-entity id="gameWorld" visible="false">
-<a-plane id="gameFloor" position="0 0 -35" rotation="-90 0 0" width="40" height="40" material="color:#a9b5a0"></a-plane>
-<a-box position="0 3 -55" width="40" height="6" depth=".3" material="color:#b7b19a"></a-box>
-<a-box position="-20 3 -35" width=".3" height="6" depth="40" material="color:#b7b19a"></a-box>
-<a-box position="20 3 -35" width=".3" height="6" depth="40" material="color:#b7b19a"></a-box>
-<a-box position="0 3 -15" width="40" height="6" depth=".3" material="color:#b7b19a"></a-box>
-<a-text id="gameTitle" value="NIGHTFALL" position="0 4 -25" align="center" width="10" color="#ffffff"></a-text>
-<a-box position="-6 1 -30" width="3" height="2" depth="3" material="color:#8e8b7a"></a-box>
-<a-box position="7 1 -42" width="3" height="2" depth="3" material="color:#8e8b7a"></a-box>
-<a-box position="0 1 -48" width="5" height="2" depth="2" material="color:#777c7b"></a-box>
-</a-entity>
-
-<!-- Left controller mini menu -->
-<a-entity id="controllerMenu" position="0 0 0">
-<a-entity id="handMenu" visible="false">
-<a-plane position="0 .13 -.28" rotation="-25 0 0" width=".22" height=".28" material="color:#172334"></a-plane>
-<a-text value="NIGHTFALL" position="0 .2 -.27" rotation="-25 0 0" align="center" width=".4" color="white"></a-text>
-<a-text value="A: Lobby" position="0 .12 -.27" rotation="-25 0 0" align="center" width=".35" color="#8be8ff"></a-text>
-<a-text value="B: Owner" position="0 .04 -.27" rotation="-25 0 0" align="center" width=".35" color="#ffcf72"></a-text>
-</a-entity>
-</a-entity>
-
-</a-scene>
-
 <script>
-const $=id=>document.getElementById(id);
-const notify=message=>{
- const n=$('notice');n.textContent=message;n.style.display='block';
- clearTimeout(window.noticeTimer);
- window.noticeTimer=setTimeout(()=>n.style.display='none',2600);
-};
-const saved=JSON.parse(localStorage.getItem('nightfall-save')||'{}');
-const state={
- name:saved.name||'Player',
- colour:saved.colour||'#8b694e',
- coins:saved.coins??50,
- cosmetics:saved.cosmetics||[],
- map:'Backrooms',
- mode:'Infection',
- fly:false,
- owner:false,
- screen:'Lobby'
-};
-function save(){
- localStorage.setItem('nightfall-save',JSON.stringify({
- name:state.name,colour:state.colour,coins:state.coins,cosmetics:state.cosmetics
- }));
-}
-function setHud(t){$('hud').textContent='NIGHTFALL VR | '+t;state.screen=t;}
-function setPlayerColour(c){
- state.colour=c;
- const monkey=$('mirrorMonkey');
- if(monkey)monkey.querySelectorAll('a-sphere,a-cylinder').forEach(el=>el.setAttribute('material','color',c));
- save();
-}
-function updateMirror(){
- $('mirrorName').setAttribute('value',state.name);
- setPlayerColour(state.colour);
-}
-function awardCoins(n){
- state.coins+=n;save();notify('+'+n+' coins! Total: '+state.coins);
-}
-function showLobby(){
- $('lobby').setAttribute('visible',true);
- $('cosmeticsRoom').setAttribute('visible',true);
- $('secretRoom').setAttribute('visible',true);
- $('gameWorld').setAttribute('visible',false);
- $('player').setAttribute('position','0 0 3');
- setHud('Main Lobby');
-}
-function showGame(){
- $('lobby').setAttribute('visible',false);
- $('cosmeticsRoom').setAttribute('visible',false);
- $('secretRoom').setAttribute('visible',false);
- $('gameWorld').setAttribute('visible',true);
- $('player').setAttribute('position','0 0 -35');
- setHud(state.map+' | '+state.mode);
-}
-function beginVoting(){
- const maps=['Backrooms','School','Grocery Mall','Factory'];
- let votes={};maps.forEach(m=>votes[m]=0);
- let chosen=0;
- const voteMap=()=>{
-  const pick=prompt('MAP VOTING (10 seconds)\n1 Backrooms\n2 School\n3 Grocery Mall\n4 Factory\nChoose 1-4:','1');
-  chosen=Math.max(0,Math.min(3,(Number(pick)||1)-1));
-  state.map=maps[chosen];
-  const mode=prompt('GAME TYPE VOTING (10 seconds)\n1 Infection\n2 1 Monster\n3 2 Monsters\n4 Shapeshifter','1');
-  state.mode=['Infection','1 Monster','2 Monsters','Shapeshifter'][Math.max(0,Math.min(3,(Number(mode)||1)-1))];
-  notify('Map: '+state.map+' | Mode: '+state.mode);
-  setTimeout(showGame,1800);
- };
- notify('Map voting started!');
- setTimeout(voteMap,10000);
-}
-function enterChallenge(){
- const challenges=['Find the hidden room','Explore the lobby','Visit the cosmetics shop','Try the mirror'];
- const challenge=challenges[Math.floor(Math.random()*challenges.length)];
- notify('Random challenge: '+challenge);
-}
-function buyCosmetic(item,cost){
- if(state.cosmetics.includes(item)){notify('You already own '+item+'!');return;}
- if(state.coins<cost){notify('Not enough coins!');return;}
- state.coins-=cost;state.cosmetics.push(item);save();
- notify('You unlocked '+item+'!');
-}
-function gameAction(a){
- switch(a){
- case 'casual':showGame();state.mode='Casual Explore';setHud('Casual Explore');break;
- case 'monster':beginVoting();break;
- case 'challenge':enterChallenge();break;
- case 'map-backrooms':state.map='Backrooms';notify('Selected Backrooms');break;
- case 'map-school':state.map='School';notify('Selected School');break;
- case 'map-mall':state.map='Grocery Mall';notify('Selected Grocery Mall');break;
- case 'map-factory':state.map='Factory';notify('Selected Factory');break;
- case 'settings-name':{
-  const n=prompt('Enter your player name:',state.name);
-  if(n&&n.trim()){state.name=n.trim().slice(0,16);save();updateMirror();notify('Name updated!');}
-  break;
+const THREE=AFRAME.THREE;
+window.NF={solids:()=>[],notify:()=>{}};
+
+let noiseTex;
+function getNoise(){
+ if(noiseTex)return noiseTex;
+ const c=document.createElement('canvas');c.width=c.height=128;
+ const x=c.getContext('2d');
+ x.fillStyle='#e6e6e6';x.fillRect(0,0,128,128);
+ for(let i=0;i<4000;i++){
+  let s=170+Math.random()*80|0;
+  x.fillStyle=`rgba(${s},${s},${s},0.15)`;
+  x.fillRect(Math.random()*128,Math.random()*128,1.5,1.5);
  }
- case 'settings-colour':{
-  const c=prompt('Enter a colour name or hex code:','orange');
-  if(c){setPlayerColour(c);notify('Colour updated!');}
-  break;
- }
- case 'settings-reset':state.name='Player';state.colour='#8b694e';save();updateMirror();notify('Settings reset!');break;
- case 'daily':{
-  const today=new Date().toDateString();
-  if(localStorage.getItem('nightfall-daily')===today){notify('You already collected today’s reward!');}
-  else{localStorage.setItem('nightfall-daily',today);awardCoins(100);}
-  break;
- }
- case 'hat':buyCosmetic('Hat',30);break;
- case 'glasses':buyCosmetic('Glasses',25);break;
- case 'pet':buyCosmetic('Shoulder Pet',60);break;
- case 'badge':buyCosmetic('Badge',20);break;
- case 'headphones':buyCosmetic('Headphones',35);break;
- case 'colour':buyCosmetic('Colour Pack',40);break;
- case 'easter':awardCoins(50);notify('You found the secret reward!');break;
- case 'fly':
-  state.fly=!state.fly;notify('Fly mode '+(state.fly?'enabled':'disabled'));break;
- case 'teleport':
-  showLobby();notify('Returned to lobby');break;
- case 'kick':notify('Demo only: real player moderation needs a multiplayer server.');break;
- case 'ban':notify('Demo only: real player bans need a multiplayer server.');break;
- case 'close-owner':$('ownerPanel').style.display='none';break;
- }
+ noiseTex=new THREE.CanvasTexture(c);
+ noiseTex.wrapS=noiseTex.wrapT=THREE.RepeatWrapping;
+ noiseTex.colorSpace=THREE.SRGBColorSpace;
+ return noiseTex;
 }
-window.gameAction=gameAction;
+
+AFRAME.registerComponent('realistic-surface',{
+ init(){
+  this.el.addEventListener('object3dset',()=>{
+   let m=this.el.getObject3D('mesh');
+   if(m&&m.material&&!m.material.map){
+    m.material.map=getNoise();
+    m.material.needsUpdate=true;
+   }
+  });
+ }
+});
+
+AFRAME.registerComponent('smooth-joystick',{
+ schema:{
+  speed:{default:4.5},
+  acceleration:{default:15},
+  deadzone:{default:0.16}
+ },
+ init(){
+  this.x=0;this.y=0;this.flyY=0;
+  this.velocity=new THREE.Vector3();
+  this.forward=new THREE.Vector3();
+  this.right=new THREE.Vector3();
+  this.target=new THREE.Vector3();
+  this.camera=document.querySelector('#cam');
+  this.left=document.querySelector('#leftController');
+  this.rightController=document.querySelector('#rightController');
+
+  this.move=e=>{
+   const a=e.detail||{};
+   if(typeof a.x==='number')this.x=a.x;
+   if(typeof a.y==='number')this.y=a.y;
+  };
+  this.flyMove=e=>{
+   const a=e.detail||{};
+   if(typeof a.y==='number')this.flyY=a.y;
+  };
+  this.end=()=>{this.x=0;this.y=0;this.flyY=0;};
+
+  if(this.left){
+   this.left.addEventListener('thumbstickmoved',this.move);
+   this.left.addEventListener('thumbstickup',this.end);
+   this.left.addEventListener('controllerdisconnected',this.end);
+  }
+  if(this.rightController){
+   this.rightController.addEventListener('thumbstickmoved',this.flyMove);
+   this.rightController.addEventListener('thumbstickup',()=>this.flyY=0);
+  }
+ },
+ tick(t,d){
+  let dt=Math.min(d/1000,.05);
+  if(!dt)return;
+  if(window.challengeSeated){
+   this.velocity.set(0,0,0);
+   return;
+  }
+  if(!this.el.sceneEl.is('vr-mode')){
+   this.velocity.multiplyScalar(.85);
+   return;
+  }
+  if(!this.camera)return;
+
+  let x=Math.abs(this.x)<this.data.deadzone?0:this.x;
+  let y=Math.abs(this.y)<this.data.deadzone?0:this.y;
+
+  this.forward.set(0,0,-1);
+  this.camera.object3D.getWorldDirection(this.forward);
+  this.forward.y=0;
+  if(this.forward.lengthSq()>0.001)this.forward.normalize();
+  else this.forward.set(0,0,-1);
+
+  this.right.set(-this.forward.z,0,this.forward.x);
+  this.target.set(0,0,0);
+  this.target.addScaledVector(this.right,x);
+  this.target.addScaledVector(this.forward,-y);
+  if(this.target.length()>1)this.target.normalize();
+
+  this.target.multiplyScalar(this.data.speed);
+  this.velocity.lerp(this.target,Math.min(1,this.data.acceleration*dt));
+
+  this.el.object3D.position.x+=this.velocity.x*dt;
+  this.el.object3D.position.z+=this.velocity.z*dt;
+
+  if(window.ownerFly){
+   this.el.object3D.position.y+=(-this.flyY)*this.data.speed*dt;
+   this.el.object3D.position.y=Math.max(0,Math.min(30,this.el.object3D.position.y));
+  }else if(!window.isClimbing){
+   this.el.object3D.position.y=0;
+  }
+ },
+ remove(){
+  if(this.left){
+   this.left.removeEventListener('thumbstickmoved',this.move);
+   this.left.removeEventListener('thumbstickup',this.end);
+   this.left.removeEventListener('controllerdisconnected',this.end);
+  }
+  if(this.rightController){
+   this.rightController.removeEventListener('thumbstickmoved',this.flyMove);
+  }
+ }
+});
+
+AFRAME.registerComponent('wall-climber',{
+ init(){
+  this.hands=['#leftController','#rightController'].map(s=>document.querySelector(s));
+  this.held=[false,false];
+  this.last=[new THREE.Vector3(),new THREE.Vector3()];
+  this.temp=new THREE.Vector3();
+
+  this.hands.forEach((h,i)=>{
+   if(!h)return;
+   h.addEventListener('gripdown',()=>{
+    this.held[i]=true;
+    h.object3D.getWorldPosition(this.last[i]);
+   });
+   h.addEventListener('gripup',()=>{this.held[i]=false;});
+  });
+ },
+ tick(){
+  window.isClimbing=false;
+  if(!this.el.sceneEl.is('vr-mode'))return;
+  const walls=[...document.querySelectorAll('.climbable')];
+  let climbing=false;
+
+  this.hands.forEach((h,i)=>{
+   if(!h||!this.held[i])return;
+   h.object3D.getWorldPosition(this.temp);
+   let near=walls.some(w=>{
+    let wp=new THREE.Vector3();
+    w.object3D.getWorldPosition(wp);
+    return this.temp.distanceTo(wp)<2.2;
+   });
+   if(near){
+    let delta=this.temp.clone().sub(this.last[i]);
+    this.el.object3D.position.sub(delta);
+    climbing=true;
+   }
+   this.last[i].copy(this.temp);
+  });
+  window.isClimbing=climbing;
+ }
+});
+
+function chainVisible(o){
+ while(o){if(!o.visible)return false;o=o.parent;}
+ return true;
+}
 
 AFRAME.registerComponent('game-button',{
- schema:{action:{type:'string'}},
- init:function(){
+ schema:{action:{default:''}},
+ init(){
   this.el.classList.add('clickable');
-  this.el.addEventListener('click',()=>gameAction(this.data.action));
-  this.el.addEventListener('mouseenter',()=>this.el.setAttribute('scale','1.08 1.08 1.08'));
-  this.el.addEventListener('mouseleave',()=>this.el.setAttribute('scale','1 1 1'));
+  this.el.addEventListener('click',()=>{
+   if(chainVisible(this.el.object3D)&&window.gameAction){
+    window.gameAction(this.data.action);
+   }
+  });
  }
 });
 
-/* Smooth joystick movement */
-AFRAME.registerComponent('smooth-joystick',{
- tick:function(time,delta){
-  const scene=this.el.sceneEl;
-  if(!scene||!scene.is('vr-mode'))return;
-  const gp=navigator.getGamepads&&navigator.getGamepads();
-  if(!gp)return;
-  let pad=gp[0]||gp[1];if(!pad)return;
-  const x=pad.axes[2]||0;
-  const z=pad.axes[3]||0;
-  const camera=$('head');
-  const rot=camera.object3D.rotation.y;
-  const speed=delta*.004;
-  const dx=(x*Math.cos(rot)-z*Math.sin(rot))*speed;
-  const dz=(-x*Math.sin(rot)-z*Math.cos(rot))*speed;
-  const p=$('player').object3D.position;
-  p.x+=dx;p.z+=dz;
-  if(state.fly&&pad.buttons[0]?.pressed)p.y+=speed*2;
-  if(state.fly&&pad.buttons[1]?.pressed)p.y-=speed*2;
-  p.y=Math.max(0,Math.min(8,p.y));
+AFRAME.registerComponent('monster-ai',{
+ schema:{speed:{default:1.5}},
+ tick(t,d){
+  if(!window.roundActive||window.playerRole==='monster')return;
+  let p=document.querySelector('#playerRig');
+  if(!p||!this.el.object3D.visible)return;
+  let m=this.el.object3D,q=p.object3D.position;
+  let dx=q.x-m.position.x,dz=q.z-m.position.z;
+  let dist=Math.hypot(dx,dz);
+  if(dist>1.5&&dist<30){
+   let dt=Math.min(d/1000,.05);
+   m.position.x+=dx/dist*this.data.speed*dt;
+   m.position.z+=dz/dist*this.data.speed*dt;
+   m.rotation.y=Math.atan2(dx,dz);
+  }
+  if(dist<1.5&&window.eliminatePlayer)window.eliminatePlayer(this.el);
  }
 });
-$('player').setAttribute('smooth-joystick','');
 
-/* Controller buttons: left X opens owner panel, left menu toggles mini menu */
+window.addEventListener('DOMContentLoaded',()=>{
+const $=s=>document.querySelector(s);
+
+const player=$('#playerRig');
+const lobby=$('#lobby');
+const mapMenu=$('#mapMenu');
+const challengeRoom=$('#challengeRoom');
+const monsterRoom=$('#monsterRoom');
+const mapWorld=$('#mapWorld');
+const cosmeticsRoom=$('#cosmeticsRoom');
+const worldRoot=$('#worldObjects');
+const mapVoteRoom=$('#mapVoteRoom');
+const typeVoteRoom=$('#typeVoteRoom');
+const waitingRoom=$('#waitingRoom');
+const mirrorRoom=$('#mirrorRoom');
+const secretRoom=$('#secretRoom');
+const settingsRoom=$('#settingsRoom');
+const hud=$('#hud');
+
+const modePanel=$('#modePanel');
+let modePanelOpen=false;
+let lastMenuPress=0;
+
+function toggleModePanel(){
+ const now=performance.now();
+ if(now-lastMenuPress<350)return;
+ lastMenuPress=now;
+ modePanelOpen=!modePanelOpen;
+ modePanel.setAttribute('visible',modePanelOpen);
+}
+
+const leftController=$('#leftController');
+const rightController=$('#rightController');
+
+/* GAME MODE PANEL: LEFT CONTROLLER MENU BUTTON */
+leftController.addEventListener('menudown',toggleModePanel);
+
+/* OWNER PANEL: LEFT CONTROLLER X BUTTON */
+const ownerPanel=$('#ownerPanel');
+let ownerPanelOpen=false;
+let lastOwnerPress=0;
+let selectedBanDuration='1 day';
+let connectedPlayers=[];
+let selectedPlayerId=null;
+
+window.ownerFly=false;
+
+function toggleOwnerPanel(){
+ const now=performance.now();
+ if(now-lastOwnerPress<350)return;
+ lastOwnerPress=now;
+ ownerPanelOpen=!ownerPanelOpen;
+ ownerPanel.setAttribute('visible',ownerPanelOpen);
+}
+
+leftController.addEventListener('xbuttondown',toggleOwnerPanel);
+
 window.addEventListener('keydown',e=>{
- if(e.key.toLowerCase()==='x')toggleOwner();
- if(e.key.toLowerCase()==='escape')showLobby();
+ if(e.key==='Escape'||e.key.toLowerCase()==='m')toggleModePanel();
+ if(e.key.toLowerCase()==='o')toggleOwnerPanel();
 });
-function toggleOwner(){
- state.owner=!state.owner;
- $('ownerPanel').style.display=state.owner?'block':'none';
-}
-window.addEventListener('gamepadconnected',()=>notify('Controller connected!'));
-function controllerButtons(){
- const pads=navigator.getGamepads?navigator.getGamepads():[];
- for(const p of pads){
-  if(!p)continue;
-  // Quest controller buttons are handled as a local owner-panel shortcut.
-  if(p.buttons[4]?.pressed&&!window.ownerPressed){window.ownerPressed=true;toggleOwner();}
-  if(!p.buttons[4]?.pressed)window.ownerPressed=false;
- }
- requestAnimationFrame(controllerButtons);
-}
-controllerButtons();
 
-$('player').addEventListener('loaded',updateMirror);
-updateMirror();
-showLobby();
+function ownerMessage(message){
+ NF.notify('OWNER: '+message,3500);
+}
+
+function updateBanText(){
+ const el=$('#banDurationText');
+ if(el)el.setAttribute('value','BAN LENGTH: '+selectedBanDuration.toUpperCase());
+}
+
+function updateSelectedPlayerText(){
+ const el=$('#selectedPlayerText');
+ if(!el)return;
+ const target=connectedPlayers.find(p=>p.id===selectedPlayerId);
+ el.setAttribute('value',target?'SELECTED: '+target.name:'SELECTED: NONE');
+}
+
+function ownerAction(action){
+ if(action==='owner-close'){
+  ownerPanelOpen=false;
+  ownerPanel.setAttribute('visible',false);
+  return;
+ }
+
+ if(action.startsWith('ban-time-')){
+  selectedBanDuration=action.replace('ban-time-','').replaceAll('-',' ');
+  updateBanText();
+  ownerMessage('BAN LENGTH SET TO '+selectedBanDuration.toUpperCase());
+  return;
+ }
+
+ if(action==='owner-select-player'){
+  if(!connectedPlayers.length){
+   selectedPlayerId=null;
+   updateSelectedPlayerText();
+   ownerMessage('NO PLAYERS CONNECTED. MULTIPLAYER SERVER REQUIRED.');
+   return;
+  }
+  let currentIndex=connectedPlayers.findIndex(p=>p.id===selectedPlayerId);
+  selectedPlayerId=connectedPlayers[(currentIndex+1)%connectedPlayers.length].id;
+  updateSelectedPlayerText();
+  ownerMessage('PLAYER SELECTED.');
+  return;
+ }
+
+ if(action==='owner-give-admin'){
+  if(!selectedPlayerId){
+   ownerMessage('SELECT A PLAYER FIRST.');
+   return;
+  }
+  const target=connectedPlayers.find(p=>p.id===selectedPlayerId);
+  if(!target){
+   ownerMessage('PLAYER NOT FOUND.');
+   return;
+  }
+  ownerMessage('ADMIN REQUEST FOR '+target.name+'. SERVER PERMISSION REQUIRED.');
+  return;
+ }
+
+ if(action==='owner-kick'){
+  if(!selectedPlayerId)return ownerMessage('SELECT A PLAYER FIRST.');
+  ownerMessage('KICK REQUEST. SERVER REQUIRED.');
+  return;
+ }
+
+ if(action==='owner-ban'){
+  if(!selectedPlayerId)return ownerMessage('SELECT A PLAYER FIRST.');
+  ownerMessage('BAN REQUEST: '+selectedBanDuration.toUpperCase()+'. SERVER REQUIRED.');
+  return;
+ }
+
+ if(action==='owner-fly'){
+  window.ownerFly=!window.ownerFly;
+  $('#flyStatus').setAttribute('value','FLY: '+(window.ownerFly?'ON':'OFF'));
+  ownerMessage('FLY '+(window.ownerFly?'ENABLED':'DISABLED'));
+  return;
+ }
+
+ if(action==='owner-teleport-player'){
+  if(!selectedPlayerId)return ownerMessage('SELECT A PLAYER FIRST.');
+  ownerMessage('TELEPORT REQUEST. MULTIPLAYER SERVER REQUIRED.');
+  return;
+ }
+
+ if(action==='owner-teleport-lobby'){
+  returnToLobby();
+  ownerPanelOpen=false;
+  ownerPanel.setAttribute('visible',false);
+  ownerMessage('TELEPORTED TO LOBBY');
+  return;
+ }
+}
+
+let selectedMap='Backrooms';
+let selectedType='Infection';
+let mapVotes={},typeVotes={};
+let voteSeconds=10,roundSeconds=90;
+let voteTimer=null,roundTimer=null,hudTimer=null,cheeseTimer=null,challengeSpinTimer=null;
+let current=lobby;
+let monsterChanceDisplay,mapVoteDisplay,typeVoteDisplay,waitingText;
+let challengePlayerSeated=false,challengeTurn=0;
+
+window.challengeSeated=false;
+window.challengeSpinning=false;
+window.roundActive=false;
+window.playerRole='survivor';
+window.isClimbing=false;
+
+let cosmeticItems=[
+ {id:'top-hat',name:'TOP HAT',type:'hat',price:0,color:'#202020'},
+ {id:'crown',name:'CROWN',type:'hat',price:100,color:'#ffd43b'},
+ {id:'beanie',name:'BEANIE',type:'hat',price:75,color:'#e34a4a'},
+ {id:'blue-glasses',name:'BLUE GLASSES',type:'face',price:50,color:'#258cff'},
+ {id:'shades',name:'DARK SHADES',type:'face',price:80,color:'#171717'},
+ {id:'headphones',name:'HEADPHONES',type:'head',price:125,color:'#9b4ac7'},
+ {id:'shoulder-pet',name:'SHOULDER PET',type:'pet',price:200,color:'#38b96b'},
+ {id:'gold-badge',name:'GOLD BADGE',type:'badge',price:150,color:'#ffd43b'}
+];
+
+let shopCoins=Number(localStorage.getItem('nfCoins'))||250;
+let ownedCosmetics;
+try{
+ ownedCosmetics=JSON.parse(localStorage.getItem('nfOwned')||'["top-hat"]');
+ if(!Array.isArray(ownedCosmetics))ownedCosmetics=['top-hat'];
+}catch(e){ownedCosmetics=['top-hat'];}
+
+let equippedCosmetic=localStorage.getItem('nfEquipped')||'top-hat';
+let playerColour=localStorage.getItem('nfColour')||'#258cff';
+let playerName=localStorage.getItem('nfName')||'MONKEY';
+let selectedCosmetic='top-hat';
+let shopDisplay=null,coinDisplay=null,previewMonkey=null,cosmeticObjects=[];
+let mirrorMonkey=null,mirrorNameTag=null,settingsNameText=null,settingsColourText=null;
+
+function saveShop(){
+ localStorage.setItem('nfCoins',shopCoins);
+ localStorage.setItem('nfOwned',JSON.stringify(ownedCosmetics));
+ localStorage.setItem('nfEquipped',equippedCosmetic);
+ localStorage.setItem('nfColour',playerColour);
+ localStorage.setItem('nfName',playerName);
+}
+
+function addCoins(n){
+ shopCoins+=n;saveShop();updateShopText();NF.notify('+'+n+' COINS!');
+}
+
+function updateShopText(){
+ if(coinDisplay)coinDisplay.setAttribute('value','COINS: '+shopCoins);
+ if(shopDisplay){
+  let item=cosmeticItems.find(x=>x.id===selectedCosmetic);
+  if(item)shopDisplay.setAttribute('value',
+   item.name+'\n'+(ownedCosmetics.includes(item.id)
+   ?(equippedCosmetic===item.id?'EQUIPPED':'OWNED')
+   :'PRICE: '+item.price+' COINS'));
+ }
+}
+
+function clearPreviewCosmetics(){
+ cosmeticObjects.forEach(o=>o.remove());cosmeticObjects=[];
+}
+
+function addPreviewPart(tag,pos,scale,color){
+ let e=document.createElement(tag);
+ e.setAttribute('position',pos);
+ e.setAttribute('scale',scale);
+ e.setAttribute('color',color);
+ e.setAttribute('material','roughness:0.35;metalness:0.2');
+ previewMonkey.appendChild(e);
+ cosmeticObjects.push(e);
+ return e;
+}
+
+function applyPreviewCosmetic(){
+ if(!previewMonkey)return;
+ clearPreviewCosmetics();
+ let item=cosmeticItems.find(x=>x.id===equippedCosmetic);
+ if(!item)return;
+
+ if(item.type==='hat'){
+  if(item.id==='crown'){
+   addPreviewPart('a-cylinder','0 2.15 0','0.48 0.12 0.48',item.color);
+   for(let i=0;i<5;i++){
+    let a=i*Math.PI*2/5;
+    addPreviewPart('a-cone',
+     `${Math.sin(a)*.34} 2.35 ${Math.cos(a)*.34}`,
+     '0.12 0.35 0.12',item.color);
+   }
+  }else if(item.id==='beanie'){
+   addPreviewPart('a-sphere','0 2.15 0','0.52 0.28 0.52',item.color);
+  }else{
+   addPreviewPart('a-cylinder','0 2.05 0','0.5 0.08 0.5',item.color);
+   addPreviewPart('a-cylinder','0 2.28 0','0.34 0.25 0.34',item.color);
+  }
+ }
+ if(item.type==='face'){
+  addPreviewPart('a-box','0 1.55 0.49','0.8 0.13 0.08',item.color);
+  addPreviewPart('a-box','-0.2 1.55 0.55','0.22 0.18 0.08',item.color);
+  addPreviewPart('a-box','0.2 1.55 0.55','0.22 0.18 0.08',item.color);
+ }
+ if(item.type==='head')addPreviewPart('a-torus','0 1.8 0','1 1 1',item.color);
+ if(item.type==='pet'){
+  addPreviewPart('a-sphere','0.65 1.2 0','0.3 0.3 0.3',item.color);
+  addPreviewPart('a-sphere','0.65 1.45 0','0.2 0.2 0.2',item.color);
+ }
+ if(item.type==='badge')addPreviewPart('a-box','0.35 1.1 0.42','0.25 0.25 0.08',item.color);
+}
+
+function chooseCosmetic(id){
+ selectedCosmetic=id;updateShopText();
+ NF.notify('SELECTED: '+id.toUpperCase());
+}
+
+function buyOrEquipCosmetic(){
+ let item=cosmeticItems.find(x=>x.id===selectedCosmetic);
+ if(!item)return;
+ if(ownedCosmetics.includes(item.id)){
+  equippedCosmetic=item.id;saveShop();applyPreviewCosmetic();updateShopText();
+  return NF.notify('EQUIPPED: '+item.name);
+ }
+ if(shopCoins<item.price)return NF.notify('NOT ENOUGH COINS!');
+ shopCoins-=item.price;
+ ownedCosmetics.push(item.id);
+ equippedCosmetic=item.id;
+ saveShop();applyPreviewCosmetic();updateShopText();
+ NF.notify('PURCHASED: '+item.name);
+}
+
+NF.notify=function(msg,ms=4500){
+ hud.setAttribute('value',msg);
+ hud.setAttribute('visible',true);
+ clearTimeout(hudTimer);
+ hudTimer=setTimeout(()=>hud.setAttribute('visible',false),ms);
+};
+
+function box(parent,x,y,z,w,h,d,color,extra){
+ let el=document.createElement('a-box');
+ el.setAttribute('position',`${x} ${y} ${z}`);
+ el.setAttribute('width',w);
+ el.setAttribute('height',h);
+ el.setAttribute('depth',d);
+ el.setAttribute('color',color);
+ el.setAttribute('material',extra||'roughness:0.82;metalness:0.04');
+ el.setAttribute('realistic-surface','');
+ parent.appendChild(el);
+ (parent.__solids=parent.__solids||[]).push({
+  x0:x-w/2,x1:x+w/2,y0:y-h/2,y1:y+h/2,z0:z-d/2,z1:z+d/2
+ });
+ return el;
+}
+
+function text(parent,x,y,z,value,size=.5,color='#ffffff'){
+ let el=document.createElement('a-text');
+ el.setAttribute('position',`${x} ${y} ${z}`);
+ el.setAttribute('value',value);
+ el.setAttribute('align','center');
+ el.setAttribute('color',color);
+ el.setAttribute('width',8);
+ el.setAttribute('wrap-count',28);
+ el.setAttribute('scale',`${size} ${size} ${size}`);
+ parent.appendChild(el);
+ return el;
+}
+
+function button(parent,x,y,z,label,action,color='#247bd0',w=3,h=.8){
+ let b=document.createElement('a-box');
+ b.setAttribute('position',`${x} ${y} ${z}`);
+ b.setAttribute('width',w);
+ b.setAttribute('height',h);
+ b.setAttribute('depth',.22);
+ b.setAttribute('color',color);
+ b.setAttribute('material','metalness:0.25;roughness:0.32');
+ b.setAttribute('game-button',`action:${action}`);
+ parent.appendChild(b);
+ let t=document.createElement('a-text');
+ t.setAttribute('value',label);
+ t.setAttribute('position',`${x} ${y} ${z+.13}`);
+ t.setAttribute('align','center');
+ t.setAttribute('color','#ffffff');
+ t.setAttribute('width',5);
+ t.setAttribute('scale','.65 .65 .65');
+ parent.appendChild(t);
+ return b;
+}
+
+function ceilingLight(g,x,y,z){
+ box(g,x,y,z,2.5,.12,1.3,'#ffffff',
+  'emissive:#ffffff;emissiveIntensity:0.65;roughness:0.25');
+}
+
+function room(g,cx,cz,w,d,hgt,ceilY){
+ box(g,cx,-.2,cz,w,.4,d,'#cbd5df');
+ box(g,cx,ceilY,cz,w,.3,d,'#f5f8fb');
+ box(g,cx,hgt/2,cz-d/2,w,hgt,.3,'#e8edf2');
+ box(g,cx-w/2,hgt/2,cz,.3,hgt,d,'#e8edf2');
+ box(g,cx+w/2,hgt/2,cz,.3,hgt,d,'#e8edf2');
+ box(g,cx,hgt/2,cz+d/2,w,hgt,.3,'#e8edf2');
+}
+
+const screens=[
+ lobby,mapMenu,challengeRoom,monsterRoom,mapWorld,cosmeticsRoom,
+ mapVoteRoom,typeVoteRoom,waitingRoom,mirrorRoom,secretRoom,settingsRoom
+];
+
+NF.solids=()=>current===mapWorld?(worldRoot.__solids||[]):(current.__solids||[]);
+
+function showScreen(s){
+ modePanelOpen=false;
+ modePanel.setAttribute('visible',false);
+ screens.forEach(x=>x.setAttribute('visible',false));
+ s.setAttribute('visible',true);
+ current=s;
+}
+
+function clearWorld(){
+ while(worldRoot.firstChild)worldRoot.removeChild(worldRoot.firstChild);
+ worldRoot.__solids=[];
+}
+
+function resetPlayer(x,y,z){
+ player.object3D.position.set(x,y,z);
+ let m=player.components['smooth-joystick'];
+ if(m)m.velocity.set(0,0,0);
+ window.isClimbing=false;
+}
+
+function stopTimers(){
+ clearInterval(voteTimer);clearInterval(roundTimer);
+ clearTimeout(cheeseTimer);
+ if(challengeSpinTimer)clearInterval(challengeSpinTimer);
+ voteTimer=roundTimer=cheeseTimer=challengeSpinTimer=null;
+ window.challengeSpinning=false;
+}
+
+function returnToLobby(){
+ stopTimers();
+ window.roundActive=false;
+ window.challengeSeated=false;
+ challengePlayerSeated=false;
+ $('#cam').setAttribute('position','0 1.6 0');
+ resetPlayer(0,0,9);
+ showScreen(lobby);
+}
+
+function claimDailyReward(){
+ let today=new Date().toLocaleDateString('en-CA');
+ if(localStorage.getItem('nfDailyDate')===today)
+  return NF.notify('DAILY REWARD ALREADY CLAIMED!\nCOME BACK TOMORROW.');
+ localStorage.setItem('nfDailyDate',today);
+ addCoins(100);
+ NF.notify('DAILY REWARD!\nYOU EARNED 100 COINS!',5000);
+}
+
+function makeMonkey(parent,pos,name='MONKEY',scale=1){
+ let rig=document.createElement('a-entity');
+ rig.setAttribute('position',pos);
+ rig.setAttribute('scale',`${scale} ${scale} ${scale}`);
+ parent.appendChild(rig);
+ let body=document.createElement('a-capsule');
+ body.setAttribute('position','0 .65 0');
+ body.setAttribute('radius','.38');
+ body.setAttribute('height','1.3');
+ body.setAttribute('color',playerColour);
+ rig.appendChild(body);
+ let head=document.createElement('a-sphere');
+ head.setAttribute('position','0 1.55 0');
+ head.setAttribute('radius','.48');
+ head.setAttribute('color',playerColour);
+ rig.appendChild(head);
+ [-.18,.18].forEach(x=>{
+  let e=document.createElement('a-sphere');
+  e.setAttribute('position',`${x} 1.62 .42`);
+  e.setAttribute('radius','.07');
+  e.setAttribute('color','#ffffff');
+  rig.appendChild(e);
+ });
+ let tag=text(rig,0,2.35,0,name,.22,'#173c5b');
+ tag.setAttribute('align','center');
+ return rig;
+}
+
+/* MAIN LOBBY */
+function buildLobby(){
+ let g=lobby;
+ box(g,0,-.2,0,34,.4,28,'#cbd5df');
+
+ for(let x=-15;x<=15;x+=3){
+  for(let z=-12;z<=12;z+=3){
+   box(g,x,.015,z,2.9,.025,2.9,
+    ((x+z)%2===0)?'#dce5ec':'#c8d5df');
+  }
+ }
+
+ box(g,0,4,-14,34,8,.4,'#e8edf2');
+ box(g,-10,4,14,14,8,.4,'#e8edf2');
+ box(g,10,4,14,8,8,.4,'#e8edf2');
+ box(g,-17,4,0,.4,8,28,'#e8edf2');
+ box(g,17,4,-5,.4,8,18,'#e8edf2');
+ box(g,17,4,12,.4,8,4,'#e8edf2');
+ box(g,0,8,0,34,.35,28,'#f5f8fb');
+
+ for(let x=-12;x<=12;x+=6){
+  for(let z=-9;z<=9;z+=6)ceilingLight(g,x,7.75,z);
+ }
+
+ box(g,0,6.3,-13.65,9,1.7,.25,'#276da8');
+ text(g,0,6.15,-13.45,'NIGHTFALL',.85);
+ text(g,0,5.55,-13.4,'VR GAME LOBBY',.3,'#dceeff');
+ text(g,0,5.7,-7.2,'CHOOSE YOUR GAME MODE',.48,'#245b86');
+
+ [
+  {x:-9,label:'CASUAL ESCAPE',action:'casual',color:'#248bce'},
+  {x:0,label:'BE THE MONSTER',action:'monster',color:'#9b4ac7'},
+  {x:9,label:'RANDOM CHALLENGES',action:'challenge',color:'#df9b35'}
+ ].forEach(m=>{
+  box(g,m.x,3.1,-7.1,6.5,4.5,.45,'#b8cbdc');
+  box(g,m.x,3.3,-6.83,5.9,3.8,.2,m.color);
+  text(g,m.x,4.7,-6.68,m.label,.43);
+  button(g,m.x,2,-6.6,'PLAY',m.action,'#174d83',3.8,.8);
+ });
+
+ box(g,-12,.65,-10.5,2.8,.18,1.5,'#465767');
+ box(g,-12,1.15,-10.5,2.5,.85,1.25,'#344454');
+ box(g,-12,1.85,-11.05,1.8,1.3,.16,'#172633');
+ box(g,-12,1.85,-10.94,1.6,1.1,.04,'#163e59',
+  'emissive:#0b4168;emissiveIntensity:.4');
+ text(g,-12,2.05,-10.9,'NIGHTFALL',.22,'#8ed7ff');
+ text(g,-12,1.72,-10.9,'BE THE MONSTER',.17);
+
+ function mapPicture(x,y,z,label,color,kind){
+  box(g,x,y,z,1.05,.78,.12,'#263b4d');
+  box(g,x,y,z-.075,.94,.67,.025,color);
+  if(kind==='backrooms'){
+   box(g,x-.25,y,z-.1,.08,.48,'#e7d99c');
+   box(g,x+.25,y,z-.1,.08,.48,'#e7d99c');
+   box(g,x,y+.2,z-.1,.55,.06,'#f4e7bd');
+  }else if(kind==='school'){
+   box(g,x,y-.04,z-.1,.5,.3,'#496b87');
+   box(g,x-.17,y+.13,z-.1,.12,.13,'#b8e4f5');
+   box(g,x+.17,y+.13,z-.1,.12,.13,'#b8e4f5');
+  }else if(kind==='mall'){
+   box(g,x-.22,y-.05,z-.1,.18,.38,'#e9f1d9');
+   box(g,x+.22,y-.05,z-.1,.18,.38,'#e9f1d9');
+   box(g,x,y+.16,z-.1,.55,.06,'#d6f2e0');
+  }else if(kind==='factory'){
+   box(g,x,y-.02,z-.1,.5,.34,'#596b7a');
+   box(g,x-.2,y+.2,z-.1,.1,.2,'#c2d0d8');
+   box(g,x+.2,y+.2,z-.1,.1,.2,'#c2d0d8');
+  }
+  text(g,x,y-.43,z-.09,label,.13,'#ffffff');
+ }
+
+ mapPicture(-13.8,3.55,-11.2,'BACKROOMS','#c7b66f','backrooms');
+ mapPicture(-12.6,3.55,-11.2,'SCHOOL','#5795c4','school');
+ mapPicture(-11.4,3.55,-11.2,'MALL','#55a879','mall');
+ mapPicture(-10.2,3.55,-11.2,'FACTORY','#788b9d','factory');
+ text(g,-12,4.25,-11.2,'BE THE MONSTER MAPS',.24,'#245b86');
+
+ function roundButton(x,y,z,label,action,color){
+  let b=document.createElement('a-cylinder');
+  b.setAttribute('position',`${x} ${y} ${z}`);
+  b.setAttribute('radius','.24');
+  b.setAttribute('height','.12');
+  b.setAttribute('color',color);
+  b.setAttribute('material','metalness:.25;roughness:.3');
+  b.setAttribute('rotation','90 0 0');
+  b.setAttribute('game-button',`action:${action}`);
+  g.appendChild(b);
+  text(g,x,y+.28,z,label,.13,'#245b86');
+ }
+ roundButton(-13.2,2.55,-10.8,'MAP','choose-map','#258cff');
+ roundButton(-12,2.55,-10.8,'VOTE','start-voting','#9b4ac7');
+ roundButton(-10.8,2.55,-10.8,'PLAY','monster','#38b96b');
+
+ box(g,12,1.2,5,2,2.2,2,'#8aa8c0');
+ box(g,12,2.4,5,2.2,.2,2.2,'#d7e5f0');
+ text(g,12,3,5,'COSMETICS',.3,'#245b86');
+ button(g,12,1.5,8,'COSMETICS SHOP','cosmetics','#287bb4',3.5,.8);
+ button(g,5,1.5,8,'DAILY REWARD','daily','#d18a2e',3.2,.8);
+ button(g,-4,1.5,8,'MIRROR ROOM','mirror','#287bb4',3.2,.8);
+ button(g,0,1.5,11,'PLAYER SETTINGS','settings','#287bb4',3.2,.8);
+ box(g,16.7,2.2,5,.12,3,2.2,'#9daebc');
+ text(g,16.2,3.9,5,'?',.6,'#245b86');
+ button(g,14.7,1.4,7,'SECRET','secret','#586b7d',1.7,.55);
+}
+
+function buildCosmetics(){
+ let g=cosmeticsRoom;
+ room(g,31,5,8,12,8,8);
+ for(let x=29;x<=33;x+=2)ceilingLight(g,x,7.7,4);
+ text(g,31,6.8,-.65,'NIGHTFALL COSMETICS',.5,'#245b86');
+ coinDisplay=text(g,31,6.1,-.65,'COINS: '+shopCoins,.35,'#d18a2e');
+ previewMonkey=makeMonkey(g,'31 1.1 .8',playerName);
+ text(g,31,4.2,.8,'CHARACTER PREVIEW',.25,'#245b86');
+ text(g,31,3.7,-2.1,'BODY COLOUR',.25,'#245b86');
+ [
+  {x:29.5,name:'BLUE',color:'#258cff'},
+  {x:30.5,name:'RED',color:'#e34a4a'},
+  {x:31.5,name:'GREEN',color:'#38b96b'},
+  {x:32.5,name:'PURPLE',color:'#9b4ac7'}
+ ].forEach(v=>button(g,v.x,3.1,-2.1,v.name,
+  'shop-colour-'+v.name.toLowerCase(),v.color,.9,.45));
+ shopDisplay=text(g,31,5.1,3.3,'SELECT A COSMETIC',.3,'#245b86');
+ let positions=[[-1.5,4.2],[0,4.2],[1.5,4.2],[-1.5,5.8],[0,5.8],[1.5,5.8],[0,7.2],[-2,7.2]];
+ cosmeticItems.forEach((it,i)=>{
+  let p=positions[i];
+  button(g,31+p[0],2.7,p[1],it.name,'shop-select-'+it.id,'#287bb4',1.35,.55);
+ });
+ button(g,31,1.5,3.3,'BUY / EQUIP','shop-buy','#d18a2e',3,.7);
+ button(g,31,.7,9,'BACK TO LOBBY','back-lobby','#287bb4',3,.7);
+ applyPreviewCosmetic();updateShopText();
+}
+
+function buildMapMenu(){
+ let g=mapMenu;
+ room(g,0,0,20,16,7,7.5);
+ text(g,0,5.7,-7.7,'CHOOSE A MAP',.8,'#245b86');
+ [
+  {x:-6,z:0,label:'BACKROOMS',action:'map-backrooms',color:'#d7c98a'},
+  {x:0,z:0,label:'SCHOOL',action:'map-school',color:'#73a7d5'},
+  {x:6,z:0,label:'GROCERY MALL',action:'map-mall',color:'#65b98a'},
+  {x:0,z:3,label:'FACTORY',action:'map-factory',color:'#8a9cac'}
+ ].forEach(m=>{
+  box(g,m.x,3.3,m.z-3,4.5,2.6,.3,m.color);
+  text(g,m.x,3.7,m.z-2.8,m.label,.35);
+  button(g,m.x,2.3,m.z-2.7,'PLAY',m.action,'#276fa8',2.5,.65);
+ });
+ button(g,0,.8,5,'BACK TO LOBBY','back-lobby','#287bb4',3,.8);
+}
+
+function buildMapVoteRoom(){
+ let g=mapVoteRoom;
+ room(g,0,0,20,18,8,8);
+ text(g,0,6,-8.6,'VOTE FOR THE MAP',.7,'#245b86');
+ mapVoteDisplay=text(g,0,5.3,-8.5,'TIME LEFT: 10',.35,'#247bd0');
+ [
+  {x:-6,z:-2,name:'BACKROOMS',id:'Backrooms',color:'#d7c98a'},
+  {x:0,z:-2,name:'SCHOOL',id:'School',color:'#73a7d5'},
+  {x:6,z:-2,name:'GROCERY MALL',id:'Grocery Mall',color:'#65b98a'},
+  {x:0,z:4,name:'FACTORY',id:'Factory',color:'#8a9cac'}
+ ].forEach(m=>{
+  text(g,m.x,4.7,m.z-.7,m.name,.32,'#245b86');
+  box(g,m.x,3.5,m.z,3.7,1.9,.15,m.color);
+  button(g,m.x,2.2,m.z+1.25,'VOTE',
+   'vote-map-'+m.id.replaceAll(' ','_'),'#287bb4',2.5,.65);
+ });
+}
+
+function buildTypeVoteRoom(){
+ let g=typeVoteRoom;
+ room(g,0,0,20,18,8,8);
+ text(g,0,6.8,-8.6,'VOTE FOR GAME TYPE',.65,'#245b86');
+ monsterChanceDisplay=text(g,0,6.1,-8.5,
+  'YOUR MONSTER CHANCE: 50% | SOLO DEMO',.3,'#9b4ac7');
+ typeVoteDisplay=text(g,0,5.5,-8.5,'TIME LEFT: 10',.35,'#247bd0');
+ [
+  {x:-6,z:-2,name:'INFECTION',id:'Infection',color:'#4a9b75',d:'Players become infected'},
+  {x:0,z:-2,name:'1 MONSTER',id:'1 Monster',color:'#9b4ac7',d:'Choose your side'},
+  {x:6,z:-2,name:'2 MONSTERS',id:'2 Monsters',color:'#bd6b55',d:'Choose your side'},
+  {x:0,z:4,name:'SHAPESHIFTER',id:'Shapeshifter',color:'#547cbd',d:'Monster can change form'}
+ ].forEach(m=>{
+  box(g,m.x,3.4,m.z,3.7,2,.2,m.color);
+  text(g,m.x,3.7,m.z+.15,m.name,.34);
+  text(g,m.x,3.1,m.z+.15,m.d,.2);
+  button(g,m.x,2.1,m.z+1.3,'VOTE',
+   'vote-type-'+m.id.replaceAll(' ','_'),'#287bb4',2.5,.65);
+ });
+}
+
+function buildWaitingRoom(){
+ let g=waitingRoom;
+ room(g,0,0,14,14,7,7);
+ text(g,0,5.5,-6.65,'WAITING LOBBY',.7,'#245b86');
+ text(g,0,4.6,-6.6,'YOU ARE WAITING FOR THE NEXT ROUND',.25,'#245b86');
+ waitingText=text(g,0,3.4,-6.5,'ROUND IN PROGRESS',.35,'#247bd0');
+ button(g,0,.8,5,'RETURN TO MAIN LOBBY','back-lobby','#287bb4',4,.8);
+}
+
+function buildChallengeRoom(){
+ let g=challengeRoom;
+ room(g,0,0,22,22,8,8);
+ text(g,0,6,-10.5,'NIGHTFALL: LAST SEAT',.65,'#245b86');
+ text(g,0,5.3,-10.4,'THE SPINNING TABLE GAME',.3,'#9b4ac7');
+ let table=document.createElement('a-cylinder');
+ table.setAttribute('position','0 1.25 0');
+ table.setAttribute('radius','3');
+ table.setAttribute('height','.45');
+ table.setAttribute('color','#303b49');
+ g.appendChild(table);
+ let top=document.createElement('a-cylinder');
+ top.setAttribute('position','0 1.51 0');
+ top.setAttribute('radius','2.85');
+ top.setAttribute('height','.12');
+ top.setAttribute('color','#53677b');
+ g.appendChild(top);
+ let pointer=document.createElement('a-entity');
+ pointer.id='challengePointer';
+ pointer.setAttribute('position','0 1.72 0');
+ let cone=document.createElement('a-cone');
+ cone.setAttribute('position','0 .05 -.9');
+ cone.setAttribute('radius-bottom','.22');
+ cone.setAttribute('radius-top','.02');
+ cone.setAttribute('height','.65');
+ cone.setAttribute('color','#f3bd45');
+ cone.setAttribute('rotation','-90 0 0');
+ pointer.appendChild(cone);
+ g.appendChild(pointer);
+ for(let i=0;i<8;i++){
+  let a=i*Math.PI/4;
+  let x=Math.sin(a)*4.3,z=Math.cos(a)*4.3;
+  let seat=document.createElement('a-box');
+  seat.setAttribute('position',`${x} .65 ${z}`);
+  seat.setAttribute('width','1.1');
+  seat.setAttribute('height','1.1');
+  seat.setAttribute('depth','1.1');
+  seat.setAttribute('color','#40566d');
+  g.appendChild(seat);
+  text(g,x,1.85,z,'SEAT '+(i+1),.2,'#245b86');
+ }
+ text(g,0,3.5,-7.5,'SIT DOWN AND SPIN THE POINTER',.3,'#245b86');
+ button(g,0,2.1,-7.5,'SIT DOWN','challenge-sit','#287bb4',3,.7);
+ button(g,0,1.1,-7.5,'SPIN','challenge-spin','#d18a2e',3,.7);
+ button(g,0,.8,8,'LEAVE GAME','back-lobby','#287bb4',3,.8);
+}
+
+function buildMonsterRoom(){
+ let g=monsterRoom;
+ room(g,0,0,18,18,8,8);
+ text(g,0,6,-8.6,'BE THE MONSTER',.65,'#245b86');
+ let b=document.createElement('a-capsule');
+ b.setAttribute('position','0 2.1 -3');
+ b.setAttribute('radius','.65');
+ b.setAttribute('height','2.4');
+ b.setAttribute('color','#6c4b91');
+ g.appendChild(b);
+ let h=document.createElement('a-sphere');
+ h.setAttribute('position','0 3.7 -3');
+ h.setAttribute('radius','.7');
+ h.setAttribute('color','#7958a1');
+ g.appendChild(h);
+ text(g,0,4.8,-2.7,'PLAY AS MONSTER OR SURVIVOR',.3,'#245b86');
+ button(g,0,1,2,'START VOTING','start-voting','#287bb4',3.5,.8);
+ button(g,0,.8,7,'BACK TO MAIN LOBBY','back-lobby','#287bb4',3.5,.8);
+}
+
+function buildMirrorRoom(){
+ let g=mirrorRoom;
+ room(g,50,5,12,14,8,8);
+ text(g,50,6.7,-1.2,'MIRROR ROOM',.65,'#245b86');
+ box(g,50,3.2,-.75,5.2,4.8,.18,'#526d83',
+  'metalness:.85;roughness:.08');
+ box(g,50,3.2,-.62,4.8,4.4,.08,'#a9d9ec',
+  'metalness:.7;roughness:.12;opacity:.8');
+ mirrorMonkey=makeMonkey(g,'50 1.1 -2',playerName,1.2);
+ mirrorNameTag=text(g,50,5.5,-2,playerName,.3,'#245b86');
+ text(g,50,1.1,3,'YOUR MONKEY PREVIEW',.3,'#245b86');
+ button(g,50,.8,9,'BACK TO LOBBY','back-lobby','#287bb4',3,.8);
+}
+
+function buildSecretRoom(){
+ let g=secretRoom;
+ room(g,50,0,12,12,7,7);
+ text(g,50,5.8,-5.6,'SECRET HIDEOUT',.65,'#245b86');
+ text(g,50,4.8,-5.5,'YOU FOUND THE HIDDEN ROOM!',.35,'#9b4ac7');
+ let egg=document.createElement('a-sphere');
+ egg.setAttribute('position','50 2 0');
+ egg.setAttribute('radius','.8');
+ egg.setAttribute('color','#ffd43b');
+ egg.setAttribute('material','metalness:.5;roughness:.2');
+ g.appendChild(egg);
+ text(g,50,3.2,0,'GOLDEN EASTER EGG',.3,'#245b86');
+ button(g,50,.8,4,'CLAIM 50 COINS','secret-claim','#d18a2e',3,.8);
+ button(g,50,.8,9,'BACK TO LOBBY','back-lobby','#287bb4',3,.8);
+}
+
+function buildSettingsRoom(){
+ let g=settingsRoom;
+ room(g,65,0,12,12,7,7);
+ text(g,65,5.8,-5.6,'PLAYER SETTINGS',.65,'#245b86');
+ box(g,65,1.7,-1,4,2.8,.5,'#40566d');
+ box(g,65,2.8,-1.2,3.5,1.8,.12,'#102b40',
+  'emissive:#174e70;emissiveIntensity:.35');
+ settingsNameText=text(g,65,3,-1.05,'NAME: '+playerName,.25);
+ settingsColourText=text(g,65,2.5,-1.05,'COLOUR: BLUE',.2);
+ button(g,62.5,1.2,2,'CHANGE NAME','settings-name','#287bb4',2.5,.6);
+ button(g,65,1.2,2,'CHANGE COLOUR','settings-colour','#287bb4',2.5,.6);
+ button(g,67.5,1.2,2,'RESET NAME','settings-reset','#8c6b83',2.5,.6);
+ button(g,65,.8,9,'BACK TO LOBBY','back-lobby','#287bb4',3,.8);
+}
+
+/* MAPS */
+function makeMap(name){
+ clearWorld();
+ let g=worldRoot;
+ let cols={
+  Backrooms:'#d8c98c',School:'#b8d2e6',
+  'Grocery Mall':'#b5d9c0',Factory:'#aebbc6'
+ };
+ box(g,0,-.2,0,60,.4,60,cols[name]||'#cbd5df');
+ box(g,0,5,-20,60,10,.4,'#e5e8e7');
+ box(g,0,5,20,60,10,.4,'#e5e8e7');
+ box(g,-30,5,0,.4,10,40,'#e5e8e7');
+ box(g,30,5,0,.4,10,40,'#e5e8e7');
+ box(g,0,10,0,60,.3,60,'#f4f4ef');
+ for(let x=-24;x<=24;x+=12){
+  for(let z=-12;z<=12;z+=12)ceilingLight(g,x,9.7,z);
+ }
+ for(let x=-27;x<=27;x+=18){
+  for(let z=-15;z<=15;z+=15){
+   box(g,x,4.8,z,.65,9.6,.65,'#aab5bd');
+   box(g,x,9.4,z,1.1,.2,1.1,'#8798a5');
+  }
+ }
+ text(g,0,7,-18,name.toUpperCase(),.7,'#315b7c');
+
+ if(name==='Backrooms'){
+  for(let x=-24;x<=24;x+=8)box(g,x,2,0,.3,4,32,'#d0c18b');
+  for(let z=-12;z<=12;z+=8)box(g,0,2,z,48,4,.3,'#d0c18b');
+ }
+ if(name==='School'){
+  for(let x=-20;x<=20;x+=10){
+   box(g,x,2,-19.7,3,4,.2,'#6689aa');
+   box(g,x,2,19.7,3,4,.2,'#6689aa');
+  }
+  for(let x=-20;x<=20;x+=8){
+   for(let z=-10;z<=10;z+=8){
+    box(g,x,1,z,2.5,.3,1.5,'#a17d57');
+    box(g,x,.5,z,.2,1,.2,'#65798a');
+   }
+  }
+ }
+ if(name==='Grocery Mall'){
+  for(let x=-20;x<=20;x+=8){
+   box(g,x,1.7,0,2,3.4,15,'#6b9d80');
+   box(g,x,3.5,0,2.2,.15,15,'#e4e9df');
+  }
+  for(let x=-12;x<=12;x+=8){
+   box(g,x,1,15,4,2,2,'#6e9eae');
+   box(g,x,2.1,15,4.2,.15,2.2,'#dce5e9');
+  }
+ }
+ if(name==='Factory'){
+  for(let x=-24;x<=24;x+=12){
+   for(let z=-12;z<=12;z+=12)box(g,x,4,z,1,8,1,'#748696');
+  }
+  for(let x=-18;x<=18;x+=12){
+   box(g,x,1.5,0,4,3,4,'#788d9d');
+   box(g,x,3.2,0,4.5,.3,4.5,'#9eacb5');
+  }
+ }
+ for(let x of [-24,24]){
+  let wall=box(g,x,3,0,.35,6,12,'#75a5c4');
+  wall.classList.add('climbable');
+ }
+ let count=selectedType==='2 Monsters'?2:1;
+ for(let i=0;i<count;i++){
+  let mo=document.createElement('a-entity');
+  mo.setAttribute('position',`${i===0?0:12} 0 -10`);
+  mo.setAttribute('monster-ai','speed:1.5');
+  g.appendChild(mo);
+  let add=(tag,attrs)=>{
+   let e=document.createElement(tag);
+   for(let k in attrs)e.setAttribute(k,attrs[k]);
+   mo.appendChild(e);
+  };
+  add('a-capsule',{position:'0 1.4 0',radius:.55,height:2,color:i===0?'#55436f':'#8b4969'});
+  add('a-sphere',{position:'0 2.8 0',radius:.55,color:'#71568c'});
+  [-.2,.2].forEach(x=>{
+   add('a-sphere',{position:`${x} 2.9 .48`,radius:.09,color:'#ffffff'});
+  });
+ }
+ button(g,0,2,17,'BACK TO LOBBY','back-lobby','#287bb4',4,1);
+ resetPlayer(0,0,12);
+ showScreen(mapWorld);
+}
+
+/* VOTING */
+function runVote(display,onDone,screen){
+ voteSeconds=10;
+ showScreen(screen);
+ resetPlayer(0,0,7);
+ display.setAttribute('value','TIME LEFT: 10 SECONDS');
+ voteTimer=setInterval(()=>{
+  voteSeconds--;
+  if(voteSeconds<=0){
+   clearInterval(voteTimer);voteTimer=null;onDone();
+  }else display.setAttribute('value','TIME LEFT: '+voteSeconds+' SECONDS');
+ },1000);
+}
+
+function pickWinner(v,fallback){
+ let e=Object.entries(v);
+ if(!e.length)return fallback[Math.floor(Math.random()*fallback.length)];
+ let top=Math.max(...e.map(x=>x[1]));
+ let w=e.filter(x=>x[1]===top);
+ return w[Math.floor(Math.random()*w.length)][0];
+}
+
+function updateMonsterChance(){
+ if(monsterChanceDisplay)
+  monsterChanceDisplay.setAttribute('value','YOUR MONSTER CHANCE: 50% | SOLO DEMO');
+}
+
+function beginVoting(){
+ stopTimers();
+ window.roundActive=false;
+ mapVotes={};typeVotes={};
+ runVote(mapVoteDisplay,()=>{
+  selectedMap=pickWinner(mapVotes,['Backrooms','School','Grocery Mall','Factory']);
+  typeVotes={};
+  updateMonsterChance();
+  runVote(typeVoteDisplay,()=>{
+   selectedType=pickWinner(typeVotes,['Infection','1 Monster','2 Monsters','Shapeshifter']);
+   startRound();
+  },typeVoteRoom);
+ },mapVoteRoom);
+}
+
+function startRound(){
+ stopTimers();
+ window.roundActive=true;
+ window.playerRole=Math.random()<.5?'monster':'survivor';
+ makeMap(selectedMap);
+ NF.notify(
+  (window.playerRole==='monster'?'YOU ARE THE MONSTER!':'YOU ARE A SURVIVOR!')+
+  '\n'+selectedType+' - '+selectedMap+
+  (window.playerRole==='monster'?'\nCatch the survivors!':'\nAvoid the monster!'),
+  6000
+ );
+ roundSeconds=90;
+ roundTimer=setInterval(()=>{
+  roundSeconds--;
+  if(roundSeconds<=0)finishRound();
+ },1000);
+}
+
+window.eliminatePlayer=function(monster){
+ if(!window.roundActive||window.playerRole==='monster')return;
+ window.roundActive=false;
+ const start=player.object3D.position.clone();
+ start.y+=1.3;
+ let end=start.clone();
+ if(monster&&monster.object3D){
+  end.copy(monster.object3D.position);
+  end.y+=1.8;
+ }else{end.x+=.8;end.y+=.3;}
+ let strands=[];
+ for(let i=0;i<7;i++){
+  let a=start.clone(),b=end.clone();
+  let offset=(i-3)*.09;
+  a.x+=offset;b.x+=offset;
+  let mid=a.clone().add(b).multiplyScalar(.5);
+  let len=a.distanceTo(b);
+  let s=document.createElement('a-cylinder');
+  s.setAttribute('position',`${mid.x} ${mid.y} ${mid.z}`);
+  s.setAttribute('radius','.035');
+  s.setAttribute('height',Math.max(.05,len));
+  s.setAttribute('color','#fff3d2');
+  s.setAttribute('material','roughness:.12;opacity:.95');
+  s.object3D.quaternion.setFromUnitVectors(
+   new THREE.Vector3(0,1,0),b.clone().sub(a).normalize()
+  );
+  mapWorld.appendChild(s);strands.push(s);
+ }
+ NF.notify('CAUGHT!',1800);
+ cheeseTimer=setTimeout(()=>{
+  strands.forEach(s=>s.remove());
+  resetPlayer(0,0,4);
+  showScreen(waitingRoom);
+  waitingText.setAttribute('value','WAITING FOR THE ROUND TO FINISH');
+ },1100);
+};
+
+function finishRound(){
+ stopTimers();
+ window.roundActive=false;
+ if(current===waitingRoom)waitingText.setAttribute('value','NEXT ROUND STARTING...');
+ else NF.notify('ROUND FINISHED!\nNext map voting begins soon.');
+ setTimeout(beginVoting,2500);
+}
+
+/* MIRROR */
+function updateMirror(){
+ if(!mirrorMonkey)return;
+ let p=player.object3D.position;
+ mirrorMonkey.object3D.position.set(50+p.x*.12,1.1,-2+p.z*.12);
+ mirrorMonkey.object3D.rotation.y=player.object3D.rotation.y;
+ if(mirrorNameTag)mirrorNameTag.setAttribute('value',playerName);
+}
+
+/* SETTINGS */
+const names=['MONKEY','CHILLY','NIGHTFALL','PLAYER ONE','GHOST','SHADOW'];
+let nameIndex=Math.max(0,names.indexOf(playerName));
+const colours=['#258cff','#e34a4a','#38b96b','#9b4ac7','#ffd43b','#ffffff'];
+let colourIndex=Math.max(0,colours.indexOf(playerColour));
+
+function changeName(){
+ nameIndex=(nameIndex+1)%names.length;
+ playerName=names[nameIndex];saveShop();
+ if(settingsNameText)settingsNameText.setAttribute('value','NAME: '+playerName);
+ if(previewMonkey){
+  let tag=previewMonkey.querySelector('a-text');
+  if(tag)tag.setAttribute('value',playerName);
+ }
+ if(mirrorMonkey){
+  let tag=mirrorMonkey.querySelector('a-text');
+  if(tag)tag.setAttribute('value',playerName);
+ }
+ NF.notify('PLAYER NAME: '+playerName);
+}
+
+function changeColour(){
+ colourIndex=(colourIndex+1)%colours.length;
+ playerColour=colours[colourIndex];saveShop();
+ [previewMonkey,mirrorMonkey].forEach(r=>{
+  if(r)r.querySelectorAll('a-capsule,a-sphere').forEach(e=>e.setAttribute('color',playerColour));
+ });
+ document.querySelectorAll('.hand-ball').forEach(h=>h.setAttribute('color',playerColour));
+ if(settingsColourText)settingsColourText.setAttribute('value','COLOUR: '+playerColour.toUpperCase());
+ NF.notify('PLAYER COLOUR UPDATED');
+}
+
+/* BUTTON ACTIONS */
+window.gameAction=function(a){
+ if(a.startsWith('owner-')||a.startsWith('ban-time-'))return ownerAction(a);
+
+ if(a==='casual'||a==='monster'||a==='challenge'){
+  modePanelOpen=false;
+  modePanel.setAttribute('visible',false);
+ }
+ if(a==='casual')return showScreen(mapMenu);
+ if(a==='monster'||a==='start-voting'||a==='choose-map')return beginVoting();
+
+ if(a==='challenge'){
+  window.challengeSeated=false;challengePlayerSeated=false;
+  $('#cam').setAttribute('position','0 1.6 0');
+  showScreen(challengeRoom);resetPlayer(0,0,7);return;
+ }
+ if(a==='challenge-sit'){
+  if(challengePlayerSeated)return NF.notify('YOU ARE ALREADY SITTING!');
+  challengePlayerSeated=true;window.challengeSeated=true;
+  resetPlayer(0,0,4.3);
+  $('#cam').setAttribute('position','0 1.05 0');
+  return NF.notify('YOU ARE SEATED!\nWAIT FOR THE SPIN.');
+ }
+ if(a==='challenge-spin'){
+  if(!challengePlayerSeated)return NF.notify('SIT DOWN FIRST!');
+  if(window.challengeSpinning)return;
+  window.challengeSpinning=true;
+  let pointer=$('#challengePointer');
+  let start=pointer.object3D.rotation.y;
+  let seat=Math.floor(Math.random()*8)+1;
+  let target=(seat-1)*Math.PI/4;
+  let final=start+Math.PI*2*(5+Math.floor(Math.random()*4))+target;
+  let duration=4000,t0=performance.now();
+  challengeSpinTimer=setInterval(()=>{
+   let p=Math.min(1,(performance.now()-t0)/duration);
+   let e=1-Math.pow(1-p,4);
+   pointer.object3D.rotation.y=start+(final-start)*e;
+   if(p>=1){
+    clearInterval(challengeSpinTimer);
+    challengeSpinTimer=null;
+    window.challengeSpinning=false;
+    challengeTurn++;
+    if(seat===1){
+     if(Math.random()<.5)NF.notify('YOUR SEAT WAS SELECTED!\nSAFE RESULT! SPIN AGAIN!');
+     else{
+      NF.notify('YOUR SEAT WAS SELECTED!\nYOU ARE OUT OF THIS ROUND.');
+      window.challengeSeated=false;challengePlayerSeated=false;
+     }
+    }else NF.notify('SEAT '+seat+' WAS SELECTED!\nYOUR SEAT IS SAFE.');
+   }
+  },30);
+  return;
+ }
+ if(a==='cosmetics'){
+  resetPlayer(31,0,8);
+  $('#cam').setAttribute('position','0 1.6 0');
+  showScreen(cosmeticsRoom);updateShopText();return;
+ }
+ if(a==='back-lobby')return returnToLobby();
+ if(a==='daily')return claimDailyReward();
+ if(a==='mirror'){resetPlayer(50,0,7);showScreen(mirrorRoom);return;}
+ if(a==='secret'){resetPlayer(50,0,7);showScreen(secretRoom);return;}
+ if(a==='secret-claim'){
+  if(localStorage.getItem('nfSecretClaimed'))return NF.notify('YOU ALREADY FOUND THIS REWARD!');
+  localStorage.setItem('nfSecretClaimed','yes');return addCoins(50);
+ }
+ if(a==='settings'){resetPlayer(65,0,7);showScreen(settingsRoom);return;}
+ if(a==='settings-name')return changeName();
+ if(a==='settings-colour')return changeColour();
+ if(a==='settings-reset'){
+  playerName='MONKEY';nameIndex=0;saveShop();
+  if(settingsNameText)settingsNameText.setAttribute('value','NAME: '+playerName);
+  return NF.notify('NAME RESET');
+ }
+ if(a.startsWith('shop-select-')){
+  chooseCosmetic(a.replace('shop-select-',''));return;
+ }
+ if(a==='shop-buy')return buyOrEquipCosmetic();
+ if(a.startsWith('shop-colour-')){
+  let n=a.replace('shop-colour-','');
+  let c={blue:'#258cff',red:'#e34a4a',green:'#38b96b',purple:'#9b4ac7'}[n]||'#258cff';
+  playerColour=c;saveShop();
+  [previewMonkey,mirrorMonkey].forEach(r=>{
+   if(r)r.querySelectorAll('a-capsule,a-sphere').forEach(e=>e.setAttribute('color',c));
+  });
+  applyPreviewCosmetic();
+  return NF.notify('BODY COLOUR: '+n.toUpperCase());
+ }
+ if(a.startsWith('colour-')){
+  let c={blue:'#258cff',red:'#e34a4a',green:'#38b96b'}[a.split('-')[1]]||'#258cff';
+  document.querySelectorAll('.hand-ball').forEach(h=>h.setAttribute('color',c));
+  return;
+ }
+ if(a.startsWith('vote-map-')){
+  let n=a.replace('vote-map-','').replaceAll('_',' ');
+  mapVotes[n]=(mapVotes[n]||0)+1;
+  return mapVoteDisplay.setAttribute('value','YOUR VOTE: '+n.toUpperCase()+' | '+voteSeconds+'s LEFT');
+ }
+ if(a.startsWith('vote-type-')){
+  let n=a.replace('vote-type-','').replaceAll('_',' ');
+  typeVotes[n]=(typeVotes[n]||0)+1;
+  return typeVoteDisplay.setAttribute('value','YOUR VOTE: '+n.toUpperCase()+' | '+voteSeconds+'s LEFT');
+ }
+ if(a.startsWith('map-')){
+  selectedMap={
+   'map-backrooms':'Backrooms',
+   'map-school':'School',
+   'map-mall':'Grocery Mall',
+   'map-factory':'Factory'
+  }[a]||'Backrooms';
+  makeMap(selectedMap);
+ }
+};
+
+/* BUILD EVERYTHING */
+buildLobby();
+buildCosmetics();
+buildMapMenu();
+buildChallengeRoom();
+buildMonsterRoom();
+buildMapVoteRoom();
+buildTypeVoteRoom();
+buildWaitingRoom();
+buildMirrorRoom();
+buildSecretRoom();
+buildSettingsRoom();
+
+showScreen(lobby);
+updateShopText();
+updateSelectedPlayerText();
+
+setTimeout(()=>{
+ if(!localStorage.getItem('nfWelcomeReward')){
+  localStorage.setItem('nfWelcomeReward','yes');
+  addCoins(50);
+  NF.notify('WELCOME TO NIGHTFALL!\n50 STARTER COINS!');
+ }
+},1200);
+
+setInterval(updateMirror,100);
+
+/* OWNER TAG FOLLOWS YOUR HEAD */
+const ownerTag=document.createElement('a-entity');
+ownerTag.setAttribute('position','0 3.15 0');
+ownerTag.setAttribute('look-at','#cam');
+ownerTag.innerHTML=`
+ <a-text value="👑 OWNER" align="center" color="#ffd43b"
+  width="3" scale=".8 .8 .8"
+  geometry="primitive:plane;width:1.25;height:.28"
+  material="color:#18283b;opacity:.8"></a-text>`;
+player.appendChild(ownerTag);
+
+});
 </script>
+</head>
+
+<body>
+<a-scene
+ renderer="antialias:true;toneMapping:ACESFilmic;exposure:1.15"
+ background="color:#b9d9ee"
+ vr-mode-ui="enabled:true"
+ cursor="rayOrigin:mouse"
+ raycaster="objects:.clickable;far:40">
+
+ <a-entity id="playerRig"
+  position="0 0 9"
+  smooth-joystick="speed:4.5;acceleration:15;deadzone:0.16"
+  wall-climber>
+
+  <a-camera id="cam" position="0 1.6 0">
+   <a-text id="hud" value="" visible="false"
+    align="center" color="#ffffff"
+    position="0 -.25 -1.2" width="2.2" wrap-count="30"
+    geometry="primitive:plane;width:2.3;height:.55"
+    material="color:#10202e;opacity:.8">
+   </a-text>
+  </a-camera>
+
+  <a-entity id="leftController"
+   laser-controls="hand:left"
+   oculus-touch-controls="hand:left"
+   raycaster="objects:.clickable;far:20;showLine:true"
+   line="color:#ffffff;opacity:.6">
+   <a-sphere class="hand-ball" radius=".05" color="#258cff"></a-sphere>
+
+   <!-- TINY GAME MODE PANEL ATTACHED TO LEFT HAND -->
+   <a-entity id="modePanel" visible="false"
+    position="0 .34 -.25"
+    rotation="0 0 0"
+    scale=".16 .16 .16">
+
+    <a-plane width="2.7" height="2.5" color="#10283b"
+     material="opacity:.96;transparent:true" position="0 0 0"></a-plane>
+
+    <a-text value="NIGHTFALL" position="0 1.02 .02" align="center"
+     color="#8ed7ff" width="3.5" scale=".7 .7 .7"></a-text>
+    <a-text value="GAME MODES" position="0 .72 .02" align="center"
+     color="#ffffff" width="3.5" scale=".48 .48 .48"></a-text>
+
+    <a-entity position="-.85 .18 .02">
+     <a-capsule position="0 .12 0" radius=".18" height=".48" color="#258cff"></a-capsule>
+     <a-sphere position="0 .48 0" radius=".2" color="#367fbd"></a-sphere>
+     <a-text value="CASUAL" position="0 -.02 .02" align="center" color="#ffffff" width="2.1" scale=".35 .35 .35"></a-text>
+     <a-box position="0 -.34 .05" width=".8" height=".27" depth=".08" color="#247bd0" game-button="action:casual"></a-box>
+     <a-text value="PLAY" position="0 -.34 .1" align="center" color="#ffffff" width="1.5" scale=".35 .35 .35"></a-text>
+    </a-entity>
+
+    <a-entity position="0 .18 .02">
+     <a-capsule position="0 .12 0" radius=".18" height=".48" color="#9b4ac7"></a-capsule>
+     <a-sphere position="0 .48 0" radius=".2" color="#7950a0"></a-sphere>
+     <a-text value="MONSTER" position="0 -.02 .02" align="center" color="#ffffff" width="2.1" scale=".35 .35 .35"></a-text>
+     <a-box position="0 -.34 .05" width=".8" height=".27" depth=".08" color="#8142aa" game-button="action:monster"></a-box>
+     <a-text value="PLAY" position="0 -.34 .1" align="center" color="#ffffff" width="1.5" scale=".35 .35 .35"></a-text>
+    </a-entity>
+
+    <a-entity position=".85 .18 .02">
+     <a-sphere position="0 .3 0" radius=".28" color="#df9b35"></a-sphere>
+     <a-cone position="0 .3 .02" radius-bottom=".18" radius-top=".02" height=".35" color="#f6ca68"></a-cone>
+     <a-text value="CHALLENGE" position="0 -.02 .02" align="center" color="#ffffff" width="2.1" scale=".35 .35 .35"></a-text>
+     <a-box position="0 -.34 .05" width=".8" height=".27" depth=".08" color="#b87924" game-button="action:challenge"></a-box>
+     <a-text value="PLAY" position="0 -.34 .1" align="center" color="#ffffff" width="1.5" scale=".35 .35 .35"></a-text>
+    </a-entity>
+
+    <a-text value="MENU TO CLOSE" position="0 -.98 .02" align="center"
+     color="#b9d9ee" width="3" scale=".35 .35 .35"></a-text>
+   </a-entity>
+
+   <!-- OWNER PANEL -->
+   <a-entity id="ownerPanel" visible="false"
+    position="0 .10 -.22"
+    rotation="0 0 0"
+    scale=".22 .22 .22">
+
+    <a-plane width="2.4" height="4.2" color="#101e30"
+     material="opacity:.97;transparent:true"></a-plane>
+
+    <a-text value="👑 OWNER PANEL" position="0 1.88 .03"
+     align="center" color="#ffd43b" width="3.5" scale=".65 .65 .65"></a-text>
+    <a-text value="PLAYER MODERATION" position="0 1.55 .03"
+     align="center" color="#8ed7ff" width="3" scale=".38 .38 .38"></a-text>
+
+    <a-box position="0 1.25 .06" width="1.9" height=".3" depth=".08"
+     color="#b54c58" game-button="action:owner-kick"></a-box>
+    <a-text value="KICK PLAYER" position="0 1.25 .12" align="center"
+     color="#ffffff" width="2.5" scale=".38 .38 .38"></a-text>
+
+    <a-box position="0 .9 .06" width="1.9" height=".3" depth=".08"
+     color="#a53c48" game-button="action:owner-ban"></a-box>
+    <a-text value="BAN PLAYER" position="0 .9 .12" align="center"
+     color="#ffffff" width="2.5" scale=".38 .38 .38"></a-text>
+
+    <a-text id="banDurationText" value="BAN LENGTH: 1 DAY"
+     position="0 .63 .05" align="center" color="#ffffff"
+     width="3" scale=".32 .32 .32"></a-text>
+
+    <a-box position="-.65 .35 .06" width=".65" height=".25" depth=".08"
+     color="#526b86" game-button="action:ban-time-1-hour"></a-box>
+    <a-text value="1 HR" position="-.65 .35 .12" align="center"
+     color="#ffffff" width="1.5" scale=".32 .32 .32"></a-text>
+
+    <a-box position="0 .35 .06" width=".65" height=".25" depth=".08"
+     color="#526b86" game-button="action:ban-time-1-day"></a-box>
+    <a-text value="1 DAY" position="0 .35 .12" align="center"
+     color="#ffffff" width="1.5" scale=".32 .32 .32"></a-text>
+
+    <a-box position=".65 .35 .06" width=".65" height=".25" depth=".08"
+     color="#526b86" game-button="action:ban-time-7-days"></a-box>
+    <a-text value="7 DAYS" position=".65 .35 .12" align="center"
+     color="#ffffff" width="1.5" scale=".32 .32 .32"></a-text>
+
+    <a-box position="-.65 .04 .06" width=".65" height=".25" depth=".08"
+     color="#526b86" game-button="action:ban-time-30-days"></a-box>
+    <a-text value="30 DAYS" position="-.65 .04 .12" align="center"
+     color="#ffffff" width="1.5" scale=".3 .3 .3"></a-text>
+
+    <a-box position=".65 .04 .06" width=".65" height=".25" depth=".08"
+     color="#526b86" game-button="action:ban-time-permanent"></a-box>
+    <a-text value="PERMANENT" position=".65 .04 .12" align="center"
+     color="#ffffff" width="1.5" scale=".27 .27 .27"></a-text>
+
+    <a-text value="OWNER POWERS" position="0 -.25 .05" align="center"
+     color="#8ed7ff" width="3" scale=".38 .38 .38"></a-text>
+
+    <a-box position="-.53 -.5 .06" width=".9" height=".28" depth=".08"
+     color="#258b60" game-button="action:owner-fly"></a-box>
+    <a-text id="flyStatus" value="FLY: OFF" position="-.53 -.5 .12"
+     align="center" color="#ffffff" width="1.6" scale=".35 .35 .35"></a-text>
+
+    <a-box position=".53 -.5 .06" width=".9" height=".28" depth=".08"
+     color="#287bb4" game-button="action:owner-teleport-player"></a-box>
+    <a-text value="TP PLAYER" position=".53 -.5 .12" align="center"
+     color="#ffffff" width="1.6" scale=".32 .32 .32"></a-text>
+
+    <a-box position="-.53 -.88 .06" width=".9" height=".28" depth=".08"
+     color="#526b86" game-button="action:owner-select-player"></a-box>
+    <a-text value="SELECT PLAYER" position="-.53 -.88 .12"
+     align="center" color="#ffffff" width="1.6" scale=".28 .28 .28"></a-text>
+
+    <a-box position=".53 -.88 .06" width=".9" height=".28" depth=".08"
+     color="#258b60" game-button="action:owner-give-admin"></a-box>
+    <a-text value="GIVE ADMIN" position=".53 -.88 .12" align="center"
+     color="#ffffff" width="1.6" scale=".3 .3 .3"></a-text>
+
+    <a-text id="selectedPlayerText" value="SELECTED: NONE"
+     position="0 -1.12 .05" align="center" color="#8ed7ff"
+     width="3" scale=".29 .29 .29"></a-text>
+
+    <a-box position="0 -1.48 .06" width="1.9" height=".28" depth=".08"
+     color="#287bb4" game-button="action:owner-teleport-lobby"></a-box>
+    <a-text value="TELEPORT TO LOBBY" position="0 -1.48 .12"
+     align="center" color="#ffffff" width="2.5" scale=".35 .35 .35"></a-text>
+
+    <a-text value="PRESS X TO CLOSE" position="0 -1.83 .05"
+     align="center" color="#ffd43b" width="2.5" scale=".32 .32 .32"></a-text>
+   </a-entity>
+  </a-entity>
+
+  <a-entity id="rightController"
+   laser-controls="hand:right"
+   oculus-touch-controls="hand:right"
+   raycaster="objects:.clickable;far:20;showLine:true"
+   line="color:#ffffff;opacity:.6">
+   <a-sphere class="hand-ball" radius=".05" color="#258cff"></a-sphere>
+  </a-entity>
+ </a-entity>
+
+ <a-entity id="lobby" visible="true"></a-entity>
+ <a-entity id="mapMenu" visible="false"></a-entity>
+ <a-entity id="challengeRoom" visible="false"></a-entity>
+ <a-entity id="monsterRoom" visible="false"></a-entity>
+ <a-entity id="cosmeticsRoom" visible="false"></a-entity>
+ <a-entity id="mapVoteRoom" visible="false"></a-entity>
+ <a-entity id="typeVoteRoom" visible="false"></a-entity>
+ <a-entity id="waitingRoom" visible="false"></a-entity>
+ <a-entity id="mirrorRoom" visible="false"></a-entity>
+ <a-entity id="secretRoom" visible="false"></a-entity>
+ <a-entity id="settingsRoom" visible="false"></a-entity>
+
+ <a-entity id="mapWorld" visible="false">
+  <a-entity id="worldObjects"></a-entity>
+ </a-entity>
+
+ <a-entity light="type:ambient;color:#ffffff;intensity:.9"></a-entity>
+ <a-entity light="type:directional;color:#ffffff;intensity:1.1" position="-5 12 8"></a-entity>
+ <a-entity light="type:hemisphere;color:#ffffff;groundColor:#9baab7;intensity:.5"></a-entity>
+</a-scene>
 </body>
 </html>
