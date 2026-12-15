@@ -9,15 +9,13 @@
 <style>body{margin:0}</style>
 
 <script>
-// FLOOR SETTINGS
 const FLOOR_HEIGHT = 1.2;
 
-// SAFE ZONE
 function inSafeZone(x,z) {
   return Math.abs(x)<10 && z>5 && z<22;
 }
 
-// GORILLA TAG STYLE MOVEMENT
+// GORILLA TAG STYLE MOVEMENT WITH STRONG BRAKING
 AFRAME.registerComponent('gtag-movement', {
   schema:{
     handRadius:{default:0.24},
@@ -32,6 +30,7 @@ AFRAME.registerComponent('gtag-movement', {
     this.rightHand=document.querySelector('#rightHand');
     this.previousHands=[null,null];
     this.velocity=new THREE.Vector3();
+    this.wasPushing=false;
   },
 
   tick:function(time,delta) {
@@ -42,6 +41,7 @@ AFRAME.registerComponent('gtag-movement', {
     const hands=[this.leftHand,this.rightHand];
     const solids=document.querySelectorAll('.solid');
     const totalPush=new THREE.Vector3();
+    let pushing=false;
 
     hands.forEach((hand,index)=>{
       if(!hand || !hand.object3D)return;
@@ -64,12 +64,15 @@ AFRAME.registerComponent('gtag-movement', {
 
       handMovement.applyQuaternion(player.quaternion);
 
-      // VIRTUAL FLOOR CONTACT
+      // FLOOR CONTACT
       const contactY=worldPosition.y-this.data.armExtension;
 
       if(contactY<=FLOOR_HEIGHT+0.28) {
-        totalPush.x-=handMovement.x*this.data.pushStrength/dt;
-        totalPush.z-=handMovement.z*this.data.pushStrength/dt;
+        if(Math.abs(handMovement.x)+Math.abs(handMovement.z)>0.003) {
+          pushing=true;
+          totalPush.x-=handMovement.x*this.data.pushStrength/dt;
+          totalPush.z-=handMovement.z*this.data.pushStrength/dt;
+        }
 
         if(handMovement.y<0) {
           totalPush.y+=-handMovement.y*this.data.pushStrength/dt;
@@ -128,6 +131,7 @@ AFRAME.registerComponent('gtag-movement', {
       });
 
       if(strongestPush) {
+        pushing=true;
         totalPush.addScaledVector(
           strongestPush,this.data.pushStrength/dt
         );
@@ -138,9 +142,10 @@ AFRAME.registerComponent('gtag-movement', {
     this.velocity.y-=this.data.gravity*dt;
     this.velocity.clampLength(0,this.data.maxSpeed);
 
+    // APPLY MOVEMENT
     player.position.addScaledVector(this.velocity,dt);
 
-    // PLAYER STAYS AT ORIGINAL HEIGHT
+    // KEEP PLAYER AT ORIGINAL HEIGHT
     if(player.position.y<0.2) {
       player.position.y=0.2;
       if(this.velocity.y<0)this.velocity.y=0;
@@ -154,10 +159,20 @@ AFRAME.registerComponent('gtag-movement', {
       player.position.z,-58,58
     );
 
-    // FLOOR FRICTION — REDUCES SLIDING
-    this.velocity.x *= Math.pow(0.94,dt*60);
-    this.velocity.z *= Math.pow(0.94,dt*60);
+    // STRONG HORIZONTAL BRAKING
+    if(!pushing) {
+      this.velocity.x *= Math.pow(0.35,dt);
+      this.velocity.z *= Math.pow(0.35,dt);
+    } else {
+      this.velocity.x *= Math.pow(0.88,dt*60);
+      this.velocity.z *= Math.pow(0.88,dt*60);
+    }
+
     this.velocity.y *= Math.pow(0.985,dt*60);
+
+    // REMOVE TINY LEFTOVER DRIFT
+    if(Math.abs(this.velocity.x)<0.035)this.velocity.x=0;
+    if(Math.abs(this.velocity.z)<0.035)this.velocity.z=0;
   }
 });
 
@@ -408,7 +423,6 @@ function makeMonster(parent,x,z,scale=1) {
 function buildFactory() {
   const f=document.getElementById('factory');
 
-  // RAISED FACTORY FLOOR
   box(f,0,0.95,0,120,0.5,120,'#292d30');
 
   box(f,0,4,-60,120,8,0.6,'#44494b');
@@ -574,7 +588,6 @@ function buildMystery() {
 function buildOtherMap(id,name,floorColor,wallColor,objectColor) {
   const m=document.getElementById(id);
 
-  // RAISED MAP FLOOR
   box(m,0,1,0,100,0.4,100,floorColor);
 
   box(m,0,4,-50,100,8,0.5,wallColor);
@@ -644,7 +657,6 @@ window.addEventListener('DOMContentLoaded',()=>{
   <a-entity id="mall" visible="false"></a-entity>
   <a-entity id="otherFactory" visible="false"></a-entity>
 
-  <!-- PLAYER HEIGHT UNCHANGED -->
   <a-entity id="player" position="0 0.2 12" gtag-movement>
     <a-camera id="camera" position="0 1.6 0">
       <a-cursor color="white"
