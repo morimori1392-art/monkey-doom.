@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -189,8 +190,7 @@ AFRAME.registerComponent('game-button',{
  }
 });
 
-/* GAME MODES PANEL: big panel that appears in front of the player,
-   facing them, every time #modePanel is made visible */
+/* GAME MODES PANEL */
 AFRAME.registerComponent('mode-panel',{
  schema:{distance:{default:1.1},drop:{default:.15}},
  init(){
@@ -328,11 +328,9 @@ function toggleModePanel(){
 const leftController=$('#leftController');
 const rightController=$('#rightController');
 
-/* GAME MODE PANEL: LEFT CONTROLLER MENU BUTTON (or Y BUTTON) */
 leftController.addEventListener('menudown',toggleModePanel);
 leftController.addEventListener('ybuttondown',toggleModePanel);
 
-/* OWNER PANEL: LEFT CONTROLLER X BUTTON */
 const ownerPanel=$('#ownerPanel');
 let ownerPanelOpen=false;
 let lastOwnerPress=0;
@@ -379,14 +377,12 @@ function ownerAction(action){
   ownerPanel.setAttribute('visible',false);
   return;
  }
-
  if(action.startsWith('ban-time-')){
   selectedBanDuration=action.replace('ban-time-','').replaceAll('-',' ');
   updateBanText();
   ownerMessage('BAN LENGTH SET TO '+selectedBanDuration.toUpperCase());
   return;
  }
-
  if(action==='owner-select-player'){
   if(!connectedPlayers.length){
    selectedPlayerId=null;
@@ -400,46 +396,34 @@ function ownerAction(action){
   ownerMessage('PLAYER SELECTED.');
   return;
  }
-
  if(action==='owner-give-admin'){
-  if(!selectedPlayerId){
-   ownerMessage('SELECT A PLAYER FIRST.');
-   return;
-  }
+  if(!selectedPlayerId)return ownerMessage('SELECT A PLAYER FIRST.');
   const target=connectedPlayers.find(p=>p.id===selectedPlayerId);
-  if(!target){
-   ownerMessage('PLAYER NOT FOUND.');
-   return;
-  }
+  if(!target)return ownerMessage('PLAYER NOT FOUND.');
   ownerMessage('ADMIN REQUEST FOR '+target.name+'. SERVER PERMISSION REQUIRED.');
   return;
  }
-
  if(action==='owner-kick'){
   if(!selectedPlayerId)return ownerMessage('SELECT A PLAYER FIRST.');
   ownerMessage('KICK REQUEST. SERVER REQUIRED.');
   return;
  }
-
  if(action==='owner-ban'){
   if(!selectedPlayerId)return ownerMessage('SELECT A PLAYER FIRST.');
   ownerMessage('BAN REQUEST: '+selectedBanDuration.toUpperCase()+'. SERVER REQUIRED.');
   return;
  }
-
  if(action==='owner-fly'){
   window.ownerFly=!window.ownerFly;
   $('#flyStatus').setAttribute('value','FLY: '+(window.ownerFly?'ON':'OFF'));
   ownerMessage('FLY '+(window.ownerFly?'ENABLED':'DISABLED'));
   return;
  }
-
  if(action==='owner-teleport-player'){
   if(!selectedPlayerId)return ownerMessage('SELECT A PLAYER FIRST.');
   ownerMessage('TELEPORT REQUEST. MULTIPLAYER SERVER REQUIRED.');
   return;
  }
-
  if(action==='owner-teleport-lobby'){
   returnToLobby();
   ownerPanelOpen=false;
@@ -654,8 +638,8 @@ function room(g,cx,cz,w,d,hgt,ceilY){
 }
 
 const screens=[
- lobby,mapMenu,challengeRoom,monsterRoom,mapWorld,cosmeticsRoom,
- mapVoteRoom,typeVoteRoom,waitingRoom,mirrorRoom,secretRoom,settingsRoom
+ lobby,mapMenu,challengeRoom,monsterRoom,mapWorld,
+ mapVoteRoom,typeVoteRoom,waitingRoom,secretRoom,settingsRoom
 ];
 
 NF.solids=()=>current===mapWorld?(worldRoot.__solids||[]):(current.__solids||[]);
@@ -664,7 +648,14 @@ function showScreen(s){
  modePanelOpen=false;
  modePanel.setAttribute('visible',false);
  screens.forEach(x=>x.setAttribute('visible',false));
- s.setAttribute('visible',true);
+
+ if(s===cosmeticsRoom){
+  lobby.setAttribute('visible',true);
+  cosmeticsRoom.setAttribute('visible',true);
+ }else{
+  cosmeticsRoom.setAttribute('visible',false);
+  s.setAttribute('visible',true);
+ }
  current=s;
 }
 
@@ -775,13 +766,20 @@ function buildLobby(){
   button(g,m.x,2,-6.6,'PLAY',m.action,'#174d83',3.8,.8);
  });
 
+ /* MAIN LOBBY COMPUTER */
  box(g,-12,.65,-10.5,2.8,.18,1.5,'#465767');
  box(g,-12,1.15,-10.5,2.5,.85,1.25,'#344454');
  box(g,-12,1.85,-11.05,1.8,1.3,.16,'#172633');
  box(g,-12,1.85,-10.94,1.6,1.1,.04,'#163e59',
   'emissive:#0b4168;emissiveIntensity:.4');
- text(g,-12,2.05,-10.9,'NIGHTFALL',.22,'#8ed7ff');
- text(g,-12,1.72,-10.9,'BE THE MONSTER',.17);
+ text(g,-12,2.16,-10.9,'NIGHTFALL',.19,'#8ed7ff');
+ text(g,-12,1.91,-10.9,'PLAYER COMPUTER',.12,'#ffffff');
+
+ /* Daily reward and player settings are on the computer screen */
+ button(g,-12.5,1.55,-10.78,'DAILY','daily','#d18a2e',.62,.25);
+ button(g,-11.83,1.55,-10.78,'NAME','settings-name','#287bb4',.62,.25);
+ button(g,-12.5,1.22,-10.78,'COLOUR','settings-colour','#287bb4',.62,.25);
+ button(g,-11.83,1.22,-10.78,'RESET','settings-reset','#8c6b83',.62,.25);
 
  function mapPicture(x,y,z,label,color,kind){
   box(g,x,y,z,1.05,.78,.12,'#263b4d');
@@ -828,26 +826,42 @@ function buildLobby(){
  roundButton(-12,2.55,-10.8,'VOTE','start-voting','#9b4ac7');
  roundButton(-10.8,2.55,-10.8,'PLAY','monster','#38b96b');
 
- box(g,12,1.2,5,2,2.2,2,'#8aa8c0');
- box(g,12,2.4,5,2.2,.2,2.2,'#d7e5f0');
- text(g,12,3,5,'COSMETICS',.3,'#245b86');
- button(g,12,1.5,8,'COSMETICS SHOP','cosmetics','#287bb4',3.5,.8);
- button(g,5,1.5,8,'DAILY REWARD','daily','#d18a2e',3.2,.8);
- button(g,-4,1.5,8,'MIRROR ROOM','mirror','#287bb4',3.2,.8);
- button(g,0,1.5,11,'PLAYER SETTINGS','settings','#287bb4',3.2,.8);
+ /* PHYSICAL HALLWAY TO COSMETICS */
+ box(g,22,-.2,5,10,.4,4,'#cbd5df');
+ box(g,22,4,3,10,8,.3,'#e8edf2');
+ box(g,22,4,7,10,8,.3,'#e8edf2');
+ box(g,22,8,5,10,.3,4,'#f5f8fb');
+ for(let x=19;x<=25;x+=3)ceilingLight(g,x,7.75,5);
+ text(g,22,3.4,4.7,'COSMETICS ROOM',.28,'#245b86');
+ text(g,22,2.9,4.7,'WALK THIS WAY',.2,'#287bb4');
+
+ /* Secret room entrance remains in the lobby */
  box(g,16.7,2.2,5,.12,3,2.2,'#9daebc');
  text(g,16.2,3.9,5,'?',.6,'#245b86');
  button(g,14.7,1.4,7,'SECRET','secret','#586b7d',1.7,.55);
 }
 
+/* COSMETICS ROOM WITH MIRROR */
 function buildCosmetics(){
  let g=cosmeticsRoom;
- room(g,31,5,8,12,8,8);
+
+ /* Custom room walls leave an open doorway at x=27 */
+ box(g,31,-.2,5,8,.4,12,'#cbd5df');
+ box(g,31,8,5,8,.3,12,'#f5f8fb');
+ box(g,31,4,-1,8,8,.3,'#e8edf2');
+ box(g,31,4,11,8,8,.3,'#e8edf2');
+ box(g,35,4,5,.3,8,12,'#e8edf2');
+ box(g,27,4,-.5,.3,8,1);
+ box(g,27,4,8.5,.3,8,5);
+
  for(let x=29;x<=33;x+=2)ceilingLight(g,x,7.7,4);
+
  text(g,31,6.8,-.65,'NIGHTFALL COSMETICS',.5,'#245b86');
  coinDisplay=text(g,31,6.1,-.65,'COINS: '+shopCoins,.35,'#d18a2e');
- previewMonkey=makeMonkey(g,'31 1.1 .8',playerName);
- text(g,31,4.2,.8,'CHARACTER PREVIEW',.25,'#245b86');
+
+ previewMonkey=makeMonkey(g,'29.5 1.1 2.5',playerName);
+ text(g,29.5,4.2,2.5,'CHARACTER PREVIEW',.25,'#245b86');
+
  text(g,31,3.7,-2.1,'BODY COLOUR',.25,'#245b86');
  [
   {x:29.5,name:'BLUE',color:'#258cff'},
@@ -856,6 +870,7 @@ function buildCosmetics(){
   {x:32.5,name:'PURPLE',color:'#9b4ac7'}
  ].forEach(v=>button(g,v.x,3.1,-2.1,v.name,
   'shop-colour-'+v.name.toLowerCase(),v.color,.9,.45));
+
  shopDisplay=text(g,31,5.1,3.3,'SELECT A COSMETIC',.3,'#245b86');
  let positions=[[-1.5,4.2],[0,4.2],[1.5,4.2],[-1.5,5.8],[0,5.8],[1.5,5.8],[0,7.2],[-2,7.2]];
  cosmeticItems.forEach((it,i)=>{
@@ -863,7 +878,17 @@ function buildCosmetics(){
   button(g,31+p[0],2.7,p[1],it.name,'shop-select-'+it.id,'#287bb4',1.35,.55);
  });
  button(g,31,1.5,3.3,'BUY / EQUIP','shop-buy','#d18a2e',3,.7);
- button(g,31,.7,9,'BACK TO LOBBY','back-lobby','#287bb4',3,.7);
+
+ /* MIRROR IS NOW INSIDE THE COSMETICS ROOM */
+ box(g,32.8,3.2,9.8,3.5,4.8,.18,'#526d83',
+  'metalness:.85;roughness:.08');
+ box(g,32.8,3.2,9.67,3.15,4.4,.08,'#a9d9ec',
+  'metalness:.7;roughness:.12;opacity:.8');
+ mirrorMonkey=makeMonkey(g,'32.8 1.1 8.5',playerName,1.1);
+ mirrorNameTag=text(g,32.8,5.5,8.5,playerName,.3,'#245b86');
+ text(g,32.8,1.1,7.5,'MIRROR PREVIEW',.25,'#245b86');
+
+ text(g,27.9,3.5,5,'← LOBBY',.22,'#245b86');
  applyPreviewCosmetic();updateShopText();
 }
 
@@ -999,19 +1024,8 @@ function buildMonsterRoom(){
  button(g,0,.8,7,'BACK TO MAIN LOBBY','back-lobby','#287bb4',3.5,.8);
 }
 
-function buildMirrorRoom(){
- let g=mirrorRoom;
- room(g,50,5,12,14,8,8);
- text(g,50,6.7,-1.2,'MIRROR ROOM',.65,'#245b86');
- box(g,50,3.2,-.75,5.2,4.8,.18,'#526d83',
-  'metalness:.85;roughness:.08');
- box(g,50,3.2,-.62,4.8,4.4,.08,'#a9d9ec',
-  'metalness:.7;roughness:.12;opacity:.8');
- mirrorMonkey=makeMonkey(g,'50 1.1 -2',playerName,1.2);
- mirrorNameTag=text(g,50,5.5,-2,playerName,.3,'#245b86');
- text(g,50,1.1,3,'YOUR MONKEY PREVIEW',.3,'#245b86');
- button(g,50,.8,9,'BACK TO LOBBY','back-lobby','#287bb4',3,.8);
-}
+/* Old separate mirror room builder is no longer used */
+function buildMirrorRoom(){}
 
 function buildSecretRoom(){
  let g=secretRoom;
@@ -1029,20 +1043,7 @@ function buildSecretRoom(){
  button(g,50,.8,9,'BACK TO LOBBY','back-lobby','#287bb4',3,.8);
 }
 
-function buildSettingsRoom(){
- let g=settingsRoom;
- room(g,65,0,12,12,7,7);
- text(g,65,5.8,-5.6,'PLAYER SETTINGS',.65,'#245b86');
- box(g,65,1.7,-1,4,2.8,.5,'#40566d');
- box(g,65,2.8,-1.2,3.5,1.8,.12,'#102b40',
-  'emissive:#174e70;emissiveIntensity:.35');
- settingsNameText=text(g,65,3,-1.05,'NAME: '+playerName,.25);
- settingsColourText=text(g,65,2.5,-1.05,'COLOUR: BLUE',.2);
- button(g,62.5,1.2,2,'CHANGE NAME','settings-name','#287bb4',2.5,.6);
- button(g,65,1.2,2,'CHANGE COLOUR','settings-colour','#287bb4',2.5,.6);
- button(g,67.5,1.2,2,'RESET NAME','settings-reset','#8c6b83',2.5,.6);
- button(g,65,.8,9,'BACK TO LOBBY','back-lobby','#287bb4',3,.8);
-}
+function buildSettingsRoom(){}
 
 /* MAPS */
 function makeMap(name){
@@ -1239,7 +1240,7 @@ function finishRound(){
 function updateMirror(){
  if(!mirrorMonkey)return;
  let p=player.object3D.position;
- mirrorMonkey.object3D.position.set(50+p.x*.12,1.1,-2+p.z*.12);
+ mirrorMonkey.object3D.position.set(32.8+(p.x-31)*.12,1.1,8.5+(p.z-5)*.12);
  mirrorMonkey.object3D.rotation.y=player.object3D.rotation.y;
  if(mirrorNameTag)mirrorNameTag.setAttribute('value',playerName);
 }
@@ -1334,27 +1335,35 @@ window.gameAction=function(a){
   },30);
   return;
  }
+
+ /* No teleport: show the connected cosmetics room and leave the player in the lobby */
  if(a==='cosmetics'){
-  resetPlayer(31,0,8);
-  $('#cam').setAttribute('position','0 1.6 0');
-  showScreen(cosmeticsRoom);updateShopText();return;
+  showScreen(cosmeticsRoom);
+  updateShopText();
+  return;
  }
+
  if(a==='back-lobby')return returnToLobby();
  if(a==='daily')return claimDailyReward();
- if(a==='mirror'){resetPlayer(50,0,7);showScreen(mirrorRoom);return;}
+ if(a==='mirror')return NF.notify('THE MIRROR IS INSIDE THE COSMETICS ROOM.');
  if(a==='secret'){resetPlayer(50,0,7);showScreen(secretRoom);return;}
  if(a==='secret-claim'){
   if(localStorage.getItem('nfSecretClaimed'))return NF.notify('YOU ALREADY FOUND THIS REWARD!');
   localStorage.setItem('nfSecretClaimed','yes');return addCoins(50);
  }
- if(a==='settings'){resetPlayer(65,0,7);showScreen(settingsRoom);return;}
+
  if(a==='settings-name')return changeName();
  if(a==='settings-colour')return changeColour();
  if(a==='settings-reset'){
   playerName='MONKEY';nameIndex=0;saveShop();
   if(settingsNameText)settingsNameText.setAttribute('value','NAME: '+playerName);
+  if(previewMonkey){
+   let tag=previewMonkey.querySelector('a-text');
+   if(tag)tag.setAttribute('value',playerName);
+  }
   return NF.notify('NAME RESET');
  }
+
  if(a.startsWith('shop-select-')){
   chooseCosmetic(a.replace('shop-select-',''));return;
  }
@@ -1565,7 +1574,6 @@ player.appendChild(ownerTag);
   </a-entity>
  </a-entity>
 
- <!-- GAME MODES PANEL: appears in front of you when opened -->
  <a-entity id="modePanel" mode-panel visible="false"></a-entity>
 
  <a-entity id="lobby" visible="true"></a-entity>
