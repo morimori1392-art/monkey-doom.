@@ -5,7 +5,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NIGHTFALL VR</title>
-
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
 
 <style>
@@ -21,38 +20,34 @@ html,body {
 
 <script>
 /* =====================================
-   NIGHTFALL - JOYSTICK ONLY MOVEMENT
+   JOYSTICK ONLY MOVEMENT
 ===================================== */
-
-AFRAME.registerComponent('joystick-only', {
+AFRAME.registerComponent('joystick-only',{
   schema:{speed:{default:3.5}},
-
-  tick:function(time,delta) {
+  tick:function(time,delta){
     const scene=this.el.sceneEl;
     if(!scene.renderer || !scene.renderer.xr) return;
 
     const session=scene.renderer.xr.getSession();
     if(!session || !scene.camera) return;
 
-    let x=0;
-    let y=0;
+    let x=0,y=0;
 
-    for(const source of session.inputSources) {
+    for(const source of session.inputSources){
       if(!source.gamepad || source.handedness!=='left') continue;
-
       const axes=source.gamepad.axes;
 
-      if(axes.length>=4) {
-        x=axes[2] || 0;
-        y=axes[3] || 0;
-      } else if(axes.length>=2) {
-        x=axes[0] || 0;
-        y=axes[1] || 0;
+      if(axes.length>=4){
+        x=axes[2]||0;
+        y=axes[3]||0;
+      }else if(axes.length>=2){
+        x=axes[0]||0;
+        y=axes[1]||0;
       }
     }
 
-    if(Math.abs(x)<0.15) x=0;
-    if(Math.abs(y)<0.15) y=0;
+    if(Math.abs(x)<0.15)x=0;
+    if(Math.abs(y)<0.15)y=0;
 
     const forward=new THREE.Vector3();
     scene.camera.getWorldDirection(forward);
@@ -67,14 +62,11 @@ AFRAME.registerComponent('joystick-only', {
       .addScaledVector(right,x)
       .addScaledVector(forward,-y);
 
-    if(movement.length()>1) movement.normalize();
+    if(movement.length()>1)movement.normalize();
 
     const dt=Math.min(delta/1000,0.05);
-
-    this.el.object3D.position.x += movement.x*this.data.speed*dt;
-    this.el.object3D.position.z += movement.z*this.data.speed*dt;
-
-    /* Keep player above the floor */
+    this.el.object3D.position.x+=movement.x*this.data.speed*dt;
+    this.el.object3D.position.z+=movement.z*this.data.speed*dt;
     this.el.object3D.position.y=0;
   }
 });
@@ -83,15 +75,12 @@ AFRAME.registerComponent('joystick-only', {
 /* =====================================
    BUTTON SYSTEM
 ===================================== */
-
-AFRAME.registerComponent('game-button', {
+AFRAME.registerComponent('game-button',{
   schema:{action:{default:''}},
-
-  init:function() {
+  init:function(){
     this.el.classList.add('clickable');
-
     this.el.addEventListener('click',()=>{
-      if(window.gameAction) {
+      if(window.gameAction){
         window.gameAction(this.data.action);
       }
     });
@@ -102,15 +91,11 @@ AFRAME.registerComponent('game-button', {
 /* =====================================
    MONSTER AI
 ===================================== */
-
-AFRAME.registerComponent('monster-ai', {
-  schema:{
-    speed:{default:1.5}
-  },
-
-  tick:function(time,delta) {
+AFRAME.registerComponent('monster-ai',{
+  schema:{speed:{default:1.5}},
+  tick:function(time,delta){
     const player=document.querySelector('#playerRig');
-    if(!player || !this.el.object3D.visible) return;
+    if(!player || !this.el.object3D.visible)return;
 
     const monster=this.el.object3D;
     const target=player.object3D.position;
@@ -119,61 +104,50 @@ AFRAME.registerComponent('monster-ai', {
     const dz=target.z-monster.position.z;
     const distance=Math.sqrt(dx*dx+dz*dz);
 
-    if(distance>2 && distance<25) {
+    if(distance>2 && distance<25){
       const direction=new THREE.Vector3(dx,0,dz).normalize();
       const dt=Math.min(delta/1000,0.05);
 
-      monster.position.x += direction.x*this.data.speed*dt;
-      monster.position.z += direction.z*this.data.speed*dt;
-
+      monster.position.x+=direction.x*this.data.speed*dt;
+      monster.position.z+=direction.z*this.data.speed*dt;
       monster.rotation.y=Math.atan2(direction.x,direction.z);
     }
   }
 });
 
 
-/* =====================================
-   MAIN GAME
-===================================== */
-
 window.addEventListener('DOMContentLoaded',()=>{
 
-const scene=document.querySelector('a-scene');
 const player=document.querySelector('#playerRig');
-
 const lobby=document.querySelector('#lobby');
 const mapMenu=document.querySelector('#mapMenu');
 const challengeRoom=document.querySelector('#challengeRoom');
 const monsterRoom=document.querySelector('#monsterRoom');
 const mapWorld=document.querySelector('#mapWorld');
 const cosmeticsRoom=document.querySelector('#cosmeticsRoom');
+const worldRoot=document.querySelector('#worldObjects');
 
 let selectedMode='casual';
 let selectedMap='Backrooms';
 let handColour='#258cff';
-let roomCode='';
-
-const worldRoot=document.querySelector('#worldObjects');
 
 
 /* =====================================
    HELPER FUNCTIONS
 ===================================== */
-
-function box(parent,x,y,z,w,h,d,color,extra='') {
+function box(parent,x,y,z,w,h,d,color,extra=''){
   const el=document.createElement('a-box');
   el.setAttribute('position',`${x} ${y} ${z}`);
   el.setAttribute('width',w);
   el.setAttribute('height',h);
   el.setAttribute('depth',d);
   el.setAttribute('color',color);
-  el.setAttribute('material','roughness:0.8');
-  if(extra) el.setAttribute('material',extra);
+  el.setAttribute('material',extra||'roughness:0.8');
   parent.appendChild(el);
   return el;
 }
 
-function text(parent,x,y,z,value,size=0.5,color='#ffffff') {
+function text(parent,x,y,z,value,size=0.5,color='#ffffff'){
   const el=document.createElement('a-text');
   el.setAttribute('position',`${x} ${y} ${z}`);
   el.setAttribute('value',value);
@@ -186,7 +160,7 @@ function text(parent,x,y,z,value,size=0.5,color='#ffffff') {
   return el;
 }
 
-function button(parent,x,y,z,label,action,color='#247bd0',w=3,h=0.8) {
+function button(parent,x,y,z,label,action,color='#247bd0',w=3,h=0.8){
   const b=document.createElement('a-box');
   b.setAttribute('position',`${x} ${y} ${z}`);
   b.setAttribute('width',w);
@@ -204,13 +178,12 @@ function button(parent,x,y,z,label,action,color='#247bd0',w=3,h=0.8) {
   t.setAttribute('color','#ffffff');
   t.setAttribute('width',5);
   t.setAttribute('scale','0.65 0.65 0.65');
-  t.setAttribute('raycastable','');
   parent.appendChild(t);
 
   return b;
 }
 
-function light(parent,x,y,z,intensity=1.1,distance=18) {
+function light(parent,x,y,z,intensity=1.1,distance=18){
   const l=document.createElement('a-entity');
   l.setAttribute('position',`${x} ${y} ${z}`);
   l.setAttribute('light',{
@@ -222,7 +195,7 @@ function light(parent,x,y,z,intensity=1.1,distance=18) {
   parent.appendChild(l);
 }
 
-function hideAll() {
+function hideAll(){
   lobby.setAttribute('visible',false);
   mapMenu.setAttribute('visible',false);
   challengeRoom.setAttribute('visible',false);
@@ -231,79 +204,66 @@ function hideAll() {
   cosmeticsRoom.setAttribute('visible',false);
 }
 
-function showScreen(screen) {
+function showScreen(screen){
   hideAll();
   screen.setAttribute('visible',true);
 }
 
-function clearWorld() {
-  while(worldRoot.firstChild) {
+function clearWorld(){
+  while(worldRoot.firstChild){
     worldRoot.removeChild(worldRoot.firstChild);
   }
 }
 
+function returnToLobby(){
+  player.object3D.position.set(0,0,9);
+  showScreen(lobby);
+}
+
 
 /* =====================================
-   LOBBY BUILDING
+   MAIN LOBBY
 ===================================== */
-
-function buildLobby() {
-
+function buildLobby(){
   const g=lobby;
 
-  /* Floor */
   box(g,0,-0.2,0,34,0.4,28,'#cbd5df');
 
-  /* Floor tiles */
-  for(let x=-15;x<=15;x+=3) {
-    for(let z=-12;z<=12;z+=3) {
+  for(let x=-15;x<=15;x+=3){
+    for(let z=-12;z<=12;z+=3){
       box(g,x,0.015,z,2.9,0.025,2.9,
         ((x+z)%2===0)?'#dce5ec':'#c8d5df');
     }
   }
 
-  /* Back wall */
   box(g,0,4,-14,34,8,0.4,'#e8edf2');
-
-  /* Front wall sections */
   box(g,-10,4,14,14,8,0.4,'#e8edf2');
   box(g,10,4,14,14,8,0.4,'#e8edf2');
-
-  /* Left wall */
   box(g,-17,4,0,0.4,8,28,'#e8edf2');
 
-  /* Right wall with hallway opening */
+  /* Right wall leaves the hallway entrance open */
   box(g,17,4,-5,0.4,8,18,'#e8edf2');
   box(g,17,4,12,0.4,8,4,'#e8edf2');
 
-  /* Ceiling */
   box(g,0,8,0,34,0.35,28,'#f5f8fb');
 
-  /* Blue wall panels */
-  for(let x=-14;x<=14;x+=7) {
+  for(let x=-14;x<=14;x+=7){
     box(g,x,4,-13.72,4,3,0.08,'#a9c9e4');
-  }
-
-  /* Lobby decorations */
-  for(let x=-14;x<=14;x+=7) {
     box(g,x,0.15,-9,3.5,0.15,0.3,'#4b91c9');
   }
 
-  /* Ceiling lights */
-  for(let x=-12;x<=12;x+=6) {
-    for(let z=-9;z<=9;z+=6) {
+  for(let x=-12;x<=12;x+=6){
+    for(let z=-9;z<=9;z+=6){
       box(g,x,7.75,z,2.2,0.12,1.2,'#ffffff',
         'emissive:#ffffff;emissiveIntensity:0.7');
       light(g,x,7,z,1.5,17);
     }
   }
 
-  /* Main sign */
   box(g,0,6.3,-13.65,9,1.7,0.25,'#276da8');
-  text(g,0,6.15,-13.45,'NIGHTFALL',0.85,'#ffffff');
+  text(g,0,6.15,-13.45,'NIGHTFALL',0.85);
   text(g,0,5.55,-13.4,'VR GAME LOBBY',0.3,'#dceeff');
 
-  /* Game mode display wall */
   text(g,0,5.7,-7.2,'CHOOSE YOUR GAME MODE',0.48,'#245b86');
 
   const modes=[
@@ -315,8 +275,8 @@ function buildLobby() {
   modes.forEach(m=>{
     box(g,m.x,3.1,-7.1,6.5,4.5,0.45,'#b8cbdc');
     box(g,m.x,3.3,-6.83,5.9,3.8,0.2,m.color);
-    text(g,m.x,4.7,-6.68,m.label,0.43,'#ffffff');
-    text(g,m.x,3.9,-6.67,'ENTER',0.35,'#ffffff');
+    text(g,m.x,4.7,-6.68,m.label,0.43);
+    text(g,m.x,3.9,-6.67,'ENTER',0.35);
     button(g,m.x,2,-6.6,'PLAY',m.action,'#174d83',3.8,0.8);
   });
 
@@ -324,44 +284,35 @@ function buildLobby() {
   box(g,-12,1.5,5,4.2,2.8,2.5,'#5d6875');
   box(g,-12,3.2,3.85,3.3,2,0.25,'#222e3a');
   box(g,-12,3.2,3.68,3,1.7,0.08,'#5ba8d8');
-  text(g,-12,3.55,3.57,'ROOM COMPUTER',0.28,'#ffffff');
-  text(g,-12,3.1,3.57,'JOIN A ROOM',0.28,'#ffffff');
+  text(g,-12,3.55,3.57,'ROOM COMPUTER',0.28);
+  text(g,-12,3.1,3.57,'JOIN A ROOM',0.28);
   button(g,-12,2,3.55,'ROOM CODES','computer','#287bb4',3.2,0.7);
 
-  /* Lobby decorations */
   box(g,12,1.2,5,2,2.2,2,'#8aa8c0');
   box(g,12,2.4,5,2.2,0.2,2.2,'#d7e5f0');
   text(g,12,3,5,'NIGHTFALL',0.3,'#245b86');
 
-  /* Hallway floor */
-  box(g,22, -0.2,5,10,0.4,7,'#cbd5df');
-
-  /* Hallway ceiling */
+  /* Cosmetics hallway */
+  box(g,22,-0.2,5,10,0.4,7,'#cbd5df');
   box(g,22,8,5,10,0.3,7,'#f5f8fb');
-
-  /* Hallway side walls */
   box(g,22,4,1.5,10,8,0.3,'#e8edf2');
   box(g,22,4,8.5,10,8,0.3,'#e8edf2');
 
-  /* Hallway lights */
-  for(let x=18;x<=26;x+=4) {
+  for(let x=18;x<=26;x+=4){
     box(g,x,7.7,5,1.5,0.12,1.3,'#ffffff',
       'emissive:#ffffff;emissiveIntensity:0.7');
     light(g,x,7,5,1.2,12);
   }
 
   text(g,22,5.7,1.8,'COSMETICS',0.45,'#245b86');
-
-  /* Cosmetics entrance sign */
-  box(g,27,5,5,0.25,2.5,3,'#4c91c7');
+  button(g,12,1.5,8,'COSMETICS SHOP','cosmetics','#287bb4',3.5,0.8);
 }
 
 
 /* =====================================
    COSMETICS ROOM
 ===================================== */
-
-function buildCosmetics() {
+function buildCosmetics(){
   const g=cosmeticsRoom;
 
   box(g,31,-0.2,5,8,0.4,12,'#cbd5df');
@@ -371,15 +322,14 @@ function buildCosmetics() {
   box(g,35,4,5,0.3,8,12,'#e8edf2');
   box(g,31,4,-1,8,8,0.3,'#e8edf2');
 
-  for(let x=29;x<=33;x+=2) {
+  for(let x=29;x<=33;x+=2){
     light(g,x,7,4,1.4,14);
     box(g,x,7.7,4,1.2,0.1,1.2,'#ffffff',
       'emissive:#ffffff;emissiveIntensity:0.7');
   }
 
-  text(g,31,6, -0.65,'COSMETICS SHOP',0.55,'#245b86');
+  text(g,31,6,-0.65,'COSMETICS SHOP',0.55,'#245b86');
 
-  /* Cosmetic stands */
   const colours=[
     {x:29,color:'#258cff',label:'BLUE'},
     {x:31,color:'#e34a4a',label:'RED'},
@@ -397,8 +347,8 @@ function buildCosmetics() {
     g.appendChild(ball);
 
     text(g,c.x,4.1,3,c.label,0.3,'#245b86');
-    button(g,c.x,1.9,4.2,'SELECT',`colour-${c.label.toLowerCase()}`,
-      '#287bb4',1.5,0.6);
+    button(g,c.x,1.9,4.2,'SELECT',
+      `colour-${c.label.toLowerCase()}`,'#287bb4',1.5,0.6);
   });
 
   button(g,31,0.8,9,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
@@ -408,27 +358,23 @@ function buildCosmetics() {
 /* =====================================
    MAP MENU
 ===================================== */
-
-function buildMapMenu() {
+function buildMapMenu(){
   const g=mapMenu;
 
   box(g,0,3,-4,18,7,0.4,'#dce7ef');
   text(g,0,5.7,-3.7,'CHOOSE A MAP',0.8,'#245b86');
 
   const maps=[
-    {x:-6,label:'BACKROOMS',action:'map-backrooms',color:'#d7c98a'},
-    {x:0,label:'SCHOOL',action:'map-school',color:'#73a7d5'},
-    {x:6,label:'GROCERY MALL',action:'map-mall',color:'#65b98a'},
-    {x:-6,label:'FACTORY',action:'map-factory',color:'#8a9cac'}
+    {x:-6,z:0,label:'BACKROOMS',action:'map-backrooms',color:'#d7c98a'},
+    {x:0,z:0,label:'SCHOOL',action:'map-school',color:'#73a7d5'},
+    {x:6,z:0,label:'GROCERY MALL',action:'map-mall',color:'#65b98a'},
+    {x:0,z:3,label:'FACTORY',action:'map-factory',color:'#8a9cac'}
   ];
 
-  maps.forEach((m,i)=>{
-    const z=i===3?3:0;
-    const x=i===3?0:m.x;
-
-    box(g,x,3.3,z-3,4.5,2.6,0.3,m.color);
-    text(g,x,3.7,z-2.8,m.label,0.35,'#ffffff');
-    button(g,x,2.3,z-2.7,'PLAY',m.action,'#276fa8',2.5,0.65);
+  maps.forEach(m=>{
+    box(g,m.x,3.3,m.z-3,4.5,2.6,0.3,m.color);
+    text(g,m.x,3.7,m.z-2.8,m.label,0.35);
+    button(g,m.x,2.3,m.z-2.7,'PLAY',m.action,'#276fa8',2.5,0.65);
   });
 
   button(g,0,0.8,5,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
@@ -438,40 +384,33 @@ function buildMapMenu() {
 /* =====================================
    RANDOM CHALLENGES
 ===================================== */
-
-function buildChallengeRoom() {
+function buildChallengeRoom(){
   const g=challengeRoom;
 
   box(g,0,-0.2,0,18,0.4,18,'#cbd5df');
   box(g,0,8,0,18,0.3,18,'#f5f8fb');
-
   box(g,0,4,-9,18,8,0.3,'#e8edf2');
   box(g,-9,4,0,0.3,8,18,'#e8edf2');
   box(g,9,4,0,0.3,8,18,'#e8edf2');
 
   text(g,0,6,-8.6,'RANDOM CHALLENGES',0.65,'#245b86');
 
-  /* Central table */
   box(g,0,1.5,0,4,0.5,4,'#697d8e');
   box(g,0,1.1,0,0.5,2,0.5,'#697d8e');
 
-  /* Eight seats */
-  for(let i=0;i<8;i++) {
+  for(let i=0;i<8;i++){
     const a=i*Math.PI/4;
     const x=Math.sin(a)*4.2;
     const z=Math.cos(a)*4.2;
-
     const seat=box(g,x,0.7,z,1,1.2,1,'#4d8dbd');
     seat.setAttribute('rotation',`0 ${i*45} 0`);
   }
 
-  text(g,0,2.1,0,'CHALLENGE TABLE',0.3,'#ffffff');
-
+  text(g,0,2.1,0,'CHALLENGE TABLE',0.3);
   button(g,0,3,-2.5,'PICK A CHALLENGE','random-challenge',
     '#d18a2e',4,0.8);
-
-  text(g,0,4,-2.5,'Press to get a harmless random challenge',0.25,'#245b86');
-
+  text(g,0,4,-2.5,'Press to get a harmless random challenge',
+    0.25,'#245b86');
   button(g,0,0.8,7,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
 }
 
@@ -479,24 +418,19 @@ function buildChallengeRoom() {
 /* =====================================
    MONSTER ROOM
 ===================================== */
-
-function buildMonsterRoom() {
+function buildMonsterRoom(){
   const g=monsterRoom;
 
   box(g,0,-0.2,0,18,0.4,18,'#cbd5df');
   box(g,0,8,0,18,0.3,18,'#f5f8fb');
-
   box(g,0,4,-9,18,8,0.3,'#e8edf2');
   box(g,-9,4,0,0.3,8,18,'#e8edf2');
   box(g,9,4,0,0.3,8,18,'#e8edf2');
 
-  for(let x=-6;x<=6;x+=6) {
-    light(g,x,7,0,1.3,15);
-  }
+  for(let x=-6;x<=6;x+=6)light(g,x,7,0,1.3,15);
 
   text(g,0,6,-8.6,'MONSTER SELECTION',0.65,'#245b86');
 
-  /* Monster display */
   const body=document.createElement('a-capsule');
   body.setAttribute('position','0 2.1 -3');
   body.setAttribute('radius','0.65');
@@ -510,20 +444,15 @@ function buildMonsterRoom() {
   head.setAttribute('color','#7958a1');
   g.appendChild(head);
 
-  const eye1=document.createElement('a-sphere');
-  eye1.setAttribute('position','-0.25 3.8 -2.4');
-  eye1.setAttribute('radius','0.1');
-  eye1.setAttribute('color','#ffffff');
-  g.appendChild(eye1);
-
-  const eye2=document.createElement('a-sphere');
-  eye2.setAttribute('position','0.25 3.8 -2.4');
-  eye2.setAttribute('radius','0.1');
-  eye2.setAttribute('color','#ffffff');
-  g.appendChild(eye2);
+  for(const x of [-0.25,0.25]){
+    const eye=document.createElement('a-sphere');
+    eye.setAttribute('position',`${x} 3.8 -2.4`);
+    eye.setAttribute('radius','0.1');
+    eye.setAttribute('color','#ffffff');
+    g.appendChild(eye);
+  }
 
   text(g,0,4.8,-2.7,'THE NIGHT MONSTER',0.35,'#245b86');
-
   button(g,0,1,2,'CHOOSE MAP','choose-map','#287bb4',3.5,0.8);
   button(g,0,0.8,7,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
 }
@@ -532,10 +461,8 @@ function buildMonsterRoom() {
 /* =====================================
    MAP BUILDING
 ===================================== */
-
-function makeMap(name) {
+function makeMap(name){
   clearWorld();
-
   const g=worldRoot;
 
   const mapColors={
@@ -545,86 +472,68 @@ function makeMap(name) {
     Factory:'#aebbc6'
   };
 
-  const floorColor=mapColors[name] || '#cbd5df';
+  box(g,0,-0.2,0,60,0.4,60,mapColors[name]||'#cbd5df');
 
-  /* Large bright floor */
-  box(g,0,-0.2,0,60,0.4,60,floorColor);
-
-  /* Main room walls */
   box(g,0,5,-20,60,10,0.4,'#e5e8e7');
   box(g,0,5,20,60,10,0.4,'#e5e8e7');
   box(g,-30,5,0,0.4,10,40,'#e5e8e7');
   box(g,30,5,0,0.4,10,40,'#e5e8e7');
-
-  /* Ceiling */
   box(g,0,10,0,60,0.3,60,'#f4f4ef');
 
-  /* Lights */
-  for(let x=-24;x<=24;x+=12) {
-    for(let z=-12;z<=12;z+=12) {
+  for(let x=-24;x<=24;x+=12){
+    for(let z=-12;z<=12;z+=12){
       box(g,x,9.7,z,3,0.1,2,'#ffffff',
         'emissive:#ffffff;emissiveIntensity:0.7');
       light(g,x,8.8,z,1.5,22);
     }
   }
 
-  text(g,0,7,-18, name.toUpperCase(),0.7,'#315b7c');
+  text(g,0,7,-18,name.toUpperCase(),0.7,'#315b7c');
 
-  if(name==='Backrooms') {
-    for(let x=-24;x<=24;x+=8) {
+  if(name==='Backrooms'){
+    for(let x=-24;x<=24;x+=8){
       box(g,x,2,0,0.3,4,32,'#d0c18b');
     }
-
-    for(let z=-12;z<=12;z+=8) {
+    for(let z=-12;z<=12;z+=8){
       box(g,0,2,z,48,4,0.3,'#d0c18b');
     }
   }
 
-  if(name==='School') {
-    /* Classroom doors */
-    for(let x=-20;x<=20;x+=10) {
+  if(name==='School'){
+    for(let x=-20;x<=20;x+=10){
       box(g,x,2,-19.7,3,4,0.2,'#6689aa');
       box(g,x,2,19.7,3,4,0.2,'#6689aa');
     }
-
-    /* Desks */
-    for(let x=-20;x<=20;x+=8) {
-      for(let z=-10;z<=10;z+=8) {
+    for(let x=-20;x<=20;x+=8){
+      for(let z=-10;z<=10;z+=8){
         box(g,x,1,z,2.5,0.3,1.5,'#a17d57');
         box(g,x,0.5,z,0.2,1,0.2,'#65798a');
       }
     }
   }
 
-  if(name==='Grocery Mall') {
-    /* Shelves */
-    for(let x=-20;x<=20;x+=8) {
+  if(name==='Grocery Mall'){
+    for(let x=-20;x<=20;x+=8){
       box(g,x,1.7,0,2,3.4,15,'#6b9d80');
       box(g,x,3.5,0,2.2,0.15,15,'#e4e9df');
     }
-
-    /* Checkout counters */
-    for(let x=-12;x<=12;x+=8) {
+    for(let x=-12;x<=12;x+=8){
       box(g,x,1,15,4,2,2,'#6e9eae');
     }
   }
 
-  if(name==='Factory') {
-    /* Factory pillars */
-    for(let x=-24;x<=24;x+=12) {
-      for(let z=-12;z<=12;z+=12) {
+  if(name==='Factory'){
+    for(let x=-24;x<=24;x+=12){
+      for(let z=-12;z<=12;z+=12){
         box(g,x,4,z,1,8,1,'#748696');
       }
     }
-
-    /* Machinery */
-    for(let x=-18;x<=18;x+=12) {
+    for(let x=-18;x<=18;x+=12){
       box(g,x,1.5,0,4,3,4,'#788d9d');
       box(g,x,3.2,0,4.5,0.3,4.5,'#9eacb5');
     }
   }
 
-  /* Monster */
   const monster=document.createElement('a-entity');
   monster.setAttribute('position','0 0 -10');
   monster.setAttribute('monster-ai','speed:1.5');
@@ -643,7 +552,6 @@ function makeMap(name) {
   monsterHead.setAttribute('color','#71568c');
   monster.appendChild(monsterHead);
 
-  /* Return button */
   button(g,0,2,17,'BACK TO LOBBY','back-lobby','#287bb4',4,1);
 
   player.object3D.position.set(0,0,12);
@@ -652,9 +560,8 @@ function makeMap(name) {
 
 
 /* =====================================
-   RANDOM CHALLENGE PICKER
+   CHALLENGES
 ===================================== */
-
 const challenges=[
   'Visit the blue room',
   'Find three objects',
@@ -666,7 +573,7 @@ const challenges=[
   'Find the monster display'
 ];
 
-function pickChallenge() {
+function pickChallenge(){
   const choice=challenges[Math.floor(Math.random()*challenges.length)];
   alert('YOUR CHALLENGE:\n\n'+choice);
 }
@@ -675,76 +582,77 @@ function pickChallenge() {
 /* =====================================
    GAME ACTIONS
 ===================================== */
+window.gameAction=function(action){
 
-window.gameAction=function(action) {
-
-  if(action==='casual') {
+  if(action==='casual'){
     selectedMode='casual';
     showScreen(mapMenu);
     return;
   }
 
-  if(action==='monster') {
+  if(action==='monster'){
     selectedMode='monster';
     showScreen(monsterRoom);
     return;
   }
 
-  if(action==='challenge') {
+  if(action==='challenge'){
     selectedMode='challenge';
     showScreen(challengeRoom);
     return;
   }
 
-  if(action==='choose-map') {
+  if(action==='cosmetics'){
+    player.object3D.position.set(31,0,8);
+    showScreen(cosmeticsRoom);
+    return;
+  }
+
+  if(action==='choose-map'){
     showScreen(mapMenu);
     return;
   }
 
-  if(action==='computer') {
-    roomCode=prompt('Enter a room code:') || '';
-    if(roomCode) {
-      alert('Room code entered: '+roomCode+
-      '\n\nOnline multiplayer is not connected yet.');
+  if(action==='computer'){
+    const code=prompt('Enter a room code:')||'';
+    if(code){
+      alert('Room code entered: '+code+
+        '\n\nOnline multiplayer is not connected yet.');
     }
     return;
   }
 
-  if(action==='random-challenge') {
+  if(action==='random-challenge'){
     pickChallenge();
     return;
   }
 
-  if(action==='back-lobby') {
-    player.object3D.position.set(0,0,9);
-    showScreen(lobby);
+  if(action==='back-lobby'){
+    returnToLobby();
     return;
   }
 
-  if(action.startsWith('colour-')) {
+  if(action.startsWith('colour-')){
     const colour=action.split('-')[1];
-
     const colours={
       blue:'#258cff',
       red:'#e34a4a',
       green:'#38b96b'
     };
-
-    handColour=colours[colour] || '#258cff';
+    handColour=colours[colour]||'#258cff';
     alert('Selected '+colour.toUpperCase()+
       '. Cosmetic selection saved for this session.');
     return;
   }
 
-  if(action.startsWith('map-')) {
+  if(action.startsWith('map-')){
     const mapNames={
       'map-backrooms':'Backrooms',
       'map-school':'School',
       'map-mall':'Grocery Mall',
       'map-factory':'Factory'
     };
-
-    selectedMap=mapNames[action] || 'Backrooms';
+    selectedMap=mapNames[action]||'Backrooms';
     makeMap(selectedMap);
   }
 };
@@ -753,7 +661,6 @@ window.gameAction=function(action) {
 /* =====================================
    BUILD EVERYTHING
 ===================================== */
-
 buildLobby();
 buildCosmetics();
 buildMapMenu();
@@ -772,8 +679,7 @@ showScreen(lobby);
   renderer="antialias:true; colorManagement:true"
   background="color:#b9d9ee"
   vr-mode-ui="enabled:true"
-  shadow="type:pcfsoft"
-  raycaster="objects:.clickable">
+  shadow="type:pcfsoft">
 
   <a-assets></a-assets>
 
@@ -785,28 +691,22 @@ showScreen(lobby);
     <a-camera
       position="0 1.6 0"
       look-controls="enabled:true">
-
-      <a-entity
-        cursor="rayOrigin:mouse"
-        raycaster="objects:.clickable; far:20"
-        position="0 0 -1"
-        geometry="primitive:ring; radiusInner:0.008; radiusOuter:0.014"
-        material="color:#ffffff; shader:flat">
-      </a-entity>
-
     </a-camera>
 
-    <!-- VR CONTROLLERS -->
+    <!-- LEFT CONTROLLER POINTER -->
     <a-entity
-      laser-controls="hand:left"
-      raycaster="objects:.clickable; far:20"
-      line="color:#ffffff; opacity:0.8">
+      laser-controls="hand: left"
+      cursor="rayOrigin: entity; fuse: false"
+      raycaster="objects: .clickable; far: 20; interval: 0"
+      line="color: #ffffff; opacity: 1">
     </a-entity>
 
+    <!-- RIGHT CONTROLLER POINTER -->
     <a-entity
-      laser-controls="hand:right"
-      raycaster="objects:.clickable; far:20"
-      line="color:#ffffff; opacity:0.8">
+      laser-controls="hand: right"
+      cursor="rayOrigin: entity; fuse: false"
+      raycaster="objects: .clickable; far: 20; interval: 0"
+      line="color: #ffffff; opacity: 1">
     </a-entity>
 
   </a-entity>
@@ -823,13 +723,12 @@ showScreen(lobby);
     <a-entity id="worldObjects"></a-entity>
   </a-entity>
 
-  <!-- AMBIENT LIGHT -->
+  <!-- LIGHTING -->
   <a-entity light="type:ambient; color:#ffffff; intensity:1.2"></a-entity>
   <a-entity light="type:directional; color:#ffffff; intensity:0.6"
     position="-2 8 4">
   </a-entity>
 
 </a-scene>
-
 </body>
 </html>
