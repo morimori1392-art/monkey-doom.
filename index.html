@@ -20,11 +20,11 @@ html,body{
    NIGHTFALL REALISTIC GRAPHICS SYSTEM
 ===================================== */
 
-/* Reusable procedural surface texture */
 window.NIGHTFALL_TEXTURES={};
 
 function createNoiseTexture(){
-  if(window.NIGHTFALL_TEXTURES.noise)return window.NIGHTFALL_TEXTURES.noise;
+  if(window.NIGHTFALL_TEXTURES.noise)
+    return window.NIGHTFALL_TEXTURES.noise;
 
   const canvas=document.createElement('canvas');
   canvas.width=256;
@@ -55,11 +55,11 @@ function createNoiseTexture(){
   texture.wrapT=THREE.RepeatWrapping;
   texture.repeat.set(2,2);
   texture.colorSpace=THREE.SRGBColorSpace;
+
   window.NIGHTFALL_TEXTURES.noise=texture;
   return texture;
 }
 
-/* Apply detailed materials to environment objects */
 AFRAME.registerComponent('realistic-surface',{
   init:function(){
     const apply=()=>{
@@ -70,6 +70,7 @@ AFRAME.registerComponent('realistic-surface',{
 
       mesh.traverse(node=>{
         if(!node.isMesh)return;
+
         node.castShadow=true;
         node.receiveShadow=true;
 
@@ -91,68 +92,187 @@ AFRAME.registerComponent('realistic-surface',{
   }
 });
 
-/* JOYSTICK ONLY MOVEMENT */
-AFRAME.registerComponent('joystick-only',{
-  schema:{speed:{default:3.5}},
-  tick:function(time,delta){
-    const scene=this.el.sceneEl;
-    if(!scene.renderer || !scene.renderer.xr)return;
-    const session=scene.renderer.xr.getSession();
-    if(!session || !scene.camera)return;
+/* =====================================
+   GORILLA TAG STYLE ARM MOVEMENT
+   No joystick locomotion.
+===================================== */
 
-    let x=0,y=0;
+AFRAME.registerComponent('gorilla-movement',{
+  schema:{
+    pushStrength:{default:9},
+    maxSpeed:{default:7.5},
+    gravity:{default:9.8},
+    handReach:{default:1.2}
+  },
 
-    for(const source of session.inputSources){
-      if(!source.gamepad || source.handedness!=='left')continue;
-      const axes=source.gamepad.axes;
+  init:function(){
+    this.velocity=new THREE.Vector3();
+    this.previousLeft=null;
+    this.previousRight=null;
+    this.handWorld=new THREE.Vector3();
+    this.previousWorld=new THREE.Vector3();
+    this.delta=new THREE.Vector3();
+    this.direction=new THREE.Vector3();
+    this.raycaster=new THREE.Raycaster();
+    this.scene=this.el.sceneEl;
+    this.left=document.querySelector('#leftController');
+    this.right=document.querySelector('#rightController');
+    this.ready=false;
+  },
 
-      if(axes.length>=4){
-        x=axes[2]||0;
-        y=axes[3]||0;
-      }else if(axes.length>=2){
-        x=axes[0]||0;
-        y=axes[1]||0;
-      }
+  getHandPosition:function(hand){
+    if(!hand || !hand.object3D)return null;
+
+    hand.object3D.updateMatrixWorld(true);
+    const p=new THREE.Vector3();
+    hand.object3D.getWorldPosition(p);
+    return p;
+  },
+
+  isPlayerObject:function(object){
+    let current=object;
+
+    while(current){
+      if(current.el && current.el.id==='playerRig')return true;
+      current=current.parent;
     }
 
-    if(Math.abs(x)<0.15)x=0;
-    if(Math.abs(y)<0.15)y=0;
+    return false;
+  },
 
-    const forward=new THREE.Vector3();
-    scene.camera.getWorldDirection(forward);
-    forward.y=0;
-    forward.normalize();
+  pushFromWall:function(handPosition,handDelta){
+    const length=handDelta.length();
 
-    const right=new THREE.Vector3()
-      .crossVectors(forward,new THREE.Vector3(0,1,0))
-      .normalize();
+    if(length<0.002)return;
 
-    const movement=new THREE.Vector3()
-      .addScaledVector(right,x)
-      .addScaledVector(forward,-y);
+    this.direction.copy(handDelta).normalize();
+    this.raycaster.set(handPosition,this.direction);
+    this.raycaster.far=0.24;
 
-    if(movement.length()>1)movement.normalize();
+    const hits=this.raycaster.intersectObjects(
+      this.scene.object3D.children,true
+    );
 
-    const dt=Math.min(delta/1000,0.05);
-    this.el.object3D.position.x+=movement.x*this.data.speed*dt;
-    this.el.object3D.position.z+=movement.z*this.data.speed*dt;
-    this.el.object3D.position.y=0;
+    for(const hit of hits){
+      if(!hit.object || this.isPlayerObject(hit.object))continue;
+      if(!hit.object.visible)continue;
+
+      const normal=hit.face
+        ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld)
+        : null;
+
+      if(!normal || Math.abs(normal.y)>0.55)continue;
+
+      this.velocity.x-=handDelta.x*this.data.pushStrength;
+      this.velocity.z-=handDelta.z*this.data.pushStrength;
+      break;
+    }
+  },
+
+  pushWithHand:function(hand,previous){
+    const current=this.getHandPosition(hand);
+    if(!current)return previous;
+
+    if(!previous)return current.clone();
+
+    this.delta.subVectors(current,previous);
+
+    /* Push against the floor */
+    if(current.y<this.data.handReach && this.delta.y<-0.002){
+      this.velocity.x-=this.delta.x*this.data.pushStrength;
+      this.velocity.z-=this.delta.z*this.data.pushStrength;
+
+      this.velocity.y+=Math.min(
+        5.5,
+        Math.abs(this.delta.y)*this.data.pushStrength
+      );
+    }
+
+    /* Push against nearby vertical walls */
+    if(current.y>=this.data.handReach){
+      this.pushFromWall(current,this.delta);
+    }
+
+    return current.clone();
+  },
+
+  tick:function(time,delta){
+    if(!this.scene || !this.scene.renderer)return;
+
+    const dt=Math.min(delta/1000,0.04);
+    if(dt<=0)return;
+
+    const session=this.scene.renderer.xr
+      ?this.scene.renderer.xr.getSession()
+      :null;
+
+    if(!session || !session.inputSources.length)return;
+
+    if(!this.left)this.left=document.querySelector('#leftController');
+    if(!this.right)this.right=document.querySelector('#rightController');
+
+    this.previousLeft=this.pushWithHand(
+      this.left,this.previousLeft
+    );
+
+    this.previousRight=this.pushWithHand(
+      this.right,this.previousRight
+    );
+
+    /* Gravity */
+    this.velocity.y-=this.data.gravity*dt;
+
+    /* Speed limit */
+    const horizontalSpeed=Math.sqrt(
+      this.velocity.x*this.velocity.x+
+      this.velocity.z*this.velocity.z
+    );
+
+    if(horizontalSpeed>this.data.maxSpeed){
+      const scale=this.data.maxSpeed/horizontalSpeed;
+      this.velocity.x*=scale;
+      this.velocity.z*=scale;
+    }
+
+    /* Natural ground friction */
+    const friction=Math.pow(0.985,dt*60);
+    this.velocity.x*=friction;
+    this.velocity.z*=friction;
+
+    const position=this.el.object3D.position;
+
+    position.x+=this.velocity.x*dt;
+    position.y+=this.velocity.y*dt;
+    position.z+=this.velocity.z*dt;
+
+    /* Keep player above the floor */
+    if(position.y<0){
+      position.y=0;
+      if(this.velocity.y<0)this.velocity.y=0;
+    }
   }
 });
 
-/* GAME BUTTONS */
+/* =====================================
+   GAME BUTTONS
+===================================== */
+
 AFRAME.registerComponent('game-button',{
   schema:{action:{default:''}},
   init:function(){
     this.el.classList.add('clickable');
 
     this.el.addEventListener('click',()=>{
-      if(window.gameAction)window.gameAction(this.data.action);
+      if(window.gameAction)
+        window.gameAction(this.data.action);
     });
   }
 });
 
-/* MONSTER AI */
+/* =====================================
+   MONSTER AI
+===================================== */
+
 AFRAME.registerComponent('monster-ai',{
   schema:{speed:{default:1.5}},
   tick:function(time,delta){
@@ -163,6 +283,7 @@ AFRAME.registerComponent('monster-ai',{
 
     const monster=this.el.object3D;
     const target=player.object3D.position;
+
     const dx=target.x-monster.position.x;
     const dz=target.z-monster.position.z;
     const distance=Math.sqrt(dx*dx+dz*dz);
@@ -312,10 +433,20 @@ function clearWorld(){
   }
 }
 
+function resetPlayerMovement(){
+  const movement=player.components['gorilla-movement'];
+  if(movement){
+    movement.velocity.set(0,0,0);
+    movement.previousLeft=null;
+    movement.previousRight=null;
+  }
+}
+
 function returnToLobby(){
   stopTimers();
   window.roundActive=false;
   player.object3D.position.set(0,0,9);
+  resetPlayerMovement();
   showScreen(lobby);
 }
 
@@ -333,7 +464,6 @@ function stopTimers(){
 function buildLobby(){
   const g=lobby;
 
-  /* Floor */
   box(g,0,-0.2,0,34,0.4,28,'#cbd5df');
 
   for(let x=-15;x<=15;x+=3){
@@ -343,7 +473,6 @@ function buildLobby(){
     }
   }
 
-  /* Walls and ceiling */
   box(g,0,4,-14,34,8,0.4,'#e8edf2');
   box(g,-10,4,14,14,8,0.4,'#e8edf2');
   box(g,10,4,14,14,8,0.4,'#e8edf2');
@@ -352,13 +481,11 @@ function buildLobby(){
   box(g,17,4,12,0.4,8,4,'#e8edf2');
   box(g,0,8,0,34,0.35,28,'#f5f8fb');
 
-  /* Wall panels */
   for(let x=-15;x<=15;x+=3){
     wallTrim(g,x,3.8,-13.76,2.7,6.8,0.06,'#d3dfe9');
     wallTrim(g,x,0.5,-13.68,2.8,0.15,0.12,'#8ea6ba');
   }
 
-  /* Windows */
   for(let x=-14;x<=14;x+=7){
     box(g,x,4,-13.72,4,3,0.08,'#a9c9e4',
       'metalness:0.2;roughness:0.18');
@@ -367,26 +494,22 @@ function buildLobby(){
     box(g,x,2.45,-13.65,4.1,0.1,0.12,'#718da5');
   }
 
-  /* Ceiling lights */
   for(let x=-12;x<=12;x+=6){
     for(let z=-9;z<=9;z+=6){
       ceilingLight(g,x,7.75,z);
     }
   }
 
-  /* Ceiling beams */
   for(let x=-15;x<=15;x+=5){
     box(g,x,7.65,0,0.12,0.2,27,'#d0dce6');
   }
 
-  /* Main sign */
   box(g,0,6.3,-13.65,9,1.7,0.25,'#276da8',
     'metalness:0.25;roughness:0.35');
   text(g,0,6.15,-13.45,'NIGHTFALL',0.85);
   text(g,0,5.55,-13.4,'VR GAME LOBBY',0.3,'#dceeff');
   text(g,0,5.7,-7.2,'CHOOSE YOUR GAME MODE',0.48,'#245b86');
 
-  /* Game mode displays */
   const modes=[
     {x:-9,label:'CASUAL ESCAPE',action:'casual',color:'#248bce'},
     {x:0,label:'BE THE MONSTER',action:'monster',color:'#9b4ac7'},
@@ -411,7 +534,6 @@ function buildLobby(){
   box(g,-14.2,0.55,6,0.25,1.1,0.25,'#283746');
   box(g,-9.8,0.55,6,0.25,1.1,0.25,'#283746');
 
-  /* Monitor */
   box(g,-12,1.55,4,0.35,0.5,0.35,'#263746');
   box(g,-12,1.8,4,1.5,0.12,0.8,'#263746');
   box(g,-12,2.65,3.95,3.8,2.1,0.3,'#172633');
@@ -433,7 +555,6 @@ function buildLobby(){
     'emissive:#48e6a0;emissiveIntensity:1');
   g.appendChild(monitorLight);
 
-  /* Security camera */
   const cameraBody=document.createElement('a-box');
   cameraBody.setAttribute('position','-9.5 2.05 4.1');
   cameraBody.setAttribute('width','0.65');
@@ -462,12 +583,10 @@ function buildLobby(){
   box(g,-9.5,1.75,4.1,0.25,0.15,0.25,'#172633');
   text(g,-9.5,2.45,3.75,'CAM',0.16,'#245b86');
 
-  /* Cosmetics area */
   box(g,12,1.2,5,2,2.2,2,'#8aa8c0');
   box(g,12,2.4,5,2.2,0.2,2.2,'#d7e5f0');
   text(g,12,3,5,'NIGHTFALL',0.3,'#245b86');
 
-  /* Cosmetics room entrance */
   box(g,22,-0.2,5,10,0.4,7,'#cbd5df');
   box(g,22,8,5,10,0.3,7,'#f5f8fb');
   box(g,22,4,1.5,10,8,0.3,'#e8edf2');
@@ -773,7 +892,6 @@ function makeMap(name){
     Factory:'#aebbc6'
   };
 
-  /* Main building */
   box(g,0,-0.2,0,60,0.4,60,mapColors[name]||'#cbd5df');
   box(g,0,5,-20,60,10,0.4,'#e5e8e7');
   box(g,0,5,20,60,10,0.4,'#e5e8e7');
@@ -781,20 +899,17 @@ function makeMap(name){
   box(g,30,5,0,0.4,10,40,'#e5e8e7');
   box(g,0,10,0,60,0.3,60,'#f4f4ef');
 
-  /* Wall details */
   for(let x=-27;x<=27;x+=6){
     wallTrim(g,x,0.5,-19.72,5.5,0.18,0.12,'#9daab2');
     wallTrim(g,x,0.5,19.72,5.5,0.18,0.12,'#9daab2');
   }
 
-  /* Ceiling lights */
   for(let x=-24;x<=24;x+=12){
     for(let z=-12;z<=12;z+=12){
       ceilingLight(g,x,9.7,z);
     }
   }
 
-  /* Structural columns */
   for(let x=-27;x<=27;x+=18){
     for(let z=-15;z<=15;z+=15){
       box(g,x,4.8,z,0.65,9.6,0.65,'#aab5bd');
@@ -805,7 +920,6 @@ function makeMap(name){
 
   text(g,0,7,-18,name.toUpperCase(),0.7,'#315b7c');
 
-  /* Backrooms */
   if(name==='Backrooms'){
     for(let x=-24;x<=24;x+=8){
       box(g,x,2,0,0.3,4,32,'#d0c18b');
@@ -814,14 +928,12 @@ function makeMap(name){
       box(g,0,2,z,48,4,0.3,'#d0c18b');
     }
 
-    /* Wall trim and extra ceiling panels */
     for(let x=-24;x<=24;x+=8){
       box(g,x,0.4,-15,7.5,0.15,0.15,'#a99a60');
       box(g,x,0.4,15,7.5,0.15,0.15,'#a99a60');
     }
   }
 
-  /* School */
   if(name==='School'){
     for(let x=-20;x<=20;x+=10){
       box(g,x,2,-19.7,3,4,0.2,'#6689aa');
@@ -836,14 +948,12 @@ function makeMap(name){
       }
     }
 
-    /* Classroom boards */
     for(let x=-20;x<=20;x+=20){
       box(g,x,3,-19.4,5,2,0.12,'#315b55');
       box(g,x,4.1,-19.3,5.2,0.12,0.2,'#9aa9b1');
     }
   }
 
-  /* Grocery Mall */
   if(name==='Grocery Mall'){
     for(let x=-20;x<=20;x+=8){
       box(g,x,1.7,0,2,3.4,15,'#6b9d80');
@@ -859,13 +969,11 @@ function makeMap(name){
       box(g,x,2.1,15,4.2,0.15,2.2,'#dce5e9');
     }
 
-    /* Shop signs */
     text(g,-16,4,-8,'FOOD',0.4,'#ffffff');
     text(g,0,4,-8,'SUPPLIES',0.4,'#ffffff');
     text(g,16,4,-8,'MARKET',0.4,'#ffffff');
   }
 
-  /* Factory */
   if(name==='Factory'){
     for(let x=-24;x<=24;x+=12){
       for(let z=-12;z<=12;z+=12){
@@ -879,7 +987,6 @@ function makeMap(name){
       box(g,x,4,0,0.3,1,0.3,'#526a7d');
     }
 
-    /* Factory pipes */
     for(let x=-20;x<=20;x+=10){
       const pipe=document.createElement('a-cylinder');
       pipe.setAttribute('position',`${x} 7 -12`);
@@ -916,7 +1023,6 @@ function makeMap(name){
     monsterHead.setAttribute('material','roughness:0.8');
     monster.appendChild(monsterHead);
 
-    /* Eyes */
     for(const x of [-0.2,0.2]){
       const eye=document.createElement('a-sphere');
       eye.setAttribute('position',`${x} 2.9 0.48`);
@@ -927,7 +1033,6 @@ function makeMap(name){
       monster.appendChild(eye);
     }
 
-    /* Long arms */
     for(const x of [-0.65,0.65]){
       const arm=document.createElement('a-capsule');
       arm.setAttribute('position',`${x} 1.45 0`);
@@ -938,7 +1043,6 @@ function makeMap(name){
       monster.appendChild(arm);
     }
 
-    /* Legs */
     for(const x of [-0.25,0.25]){
       const leg=document.createElement('a-capsule');
       leg.setAttribute('position',`${x} 0.35 0`);
@@ -952,6 +1056,7 @@ function makeMap(name){
   button(g,0,2,17,'BACK TO LOBBY','back-lobby','#287bb4',4,1);
 
   player.object3D.position.set(0,0,12);
+  resetPlayerMovement();
   showScreen(mapWorld);
 }
 
@@ -968,6 +1073,7 @@ function beginVoting(){
   voteSeconds=10;
   showScreen(mapVoteRoom);
   player.object3D.position.set(0,0,7);
+  resetPlayerMovement();
   updateMapVoteText();
 
   voteTimer=setInterval(()=>{
@@ -1013,6 +1119,7 @@ function beginTypeVote(){
   typeVotes={};
   showScreen(typeVoteRoom);
   player.object3D.position.set(0,0,7);
+  resetPlayerMovement();
   updateTypeVoteText();
 
   voteTimer=setInterval(()=>{
@@ -1091,6 +1198,7 @@ window.eliminatePlayer=function(){
 
   window.roundActive=false;
   player.object3D.position.set(0,0,4);
+  resetPlayerMovement();
   showScreen(waitingRoom);
   waitingText.setAttribute('value','WAITING FOR THE ROUND TO FINISH');
 };
@@ -1161,6 +1269,7 @@ window.gameAction=function(action){
 
   if(action==='cosmetics'){
     player.object3D.position.set(31,0,8);
+    resetPlayerMovement();
     showScreen(cosmeticsRoom);
     return;
   }
@@ -1276,25 +1385,28 @@ showScreen(lobby);
 
   <a-assets></a-assets>
 
+  <!-- PLAYER RIG: ARM MOVEMENT -->
   <a-entity id="playerRig"
     position="0 0 9"
-    joystick-only="speed:3.5">
+    gorilla-movement="pushStrength:9;maxSpeed:7.5;gravity:9.8;handReach:1.2">
 
     <a-camera
       position="0 1.6 0"
       look-controls="enabled:true">
     </a-camera>
 
-    <!-- Left controller -->
+    <!-- LEFT CONTROLLER -->
     <a-entity
+      id="leftController"
       laser-controls="hand: left"
       cursor="rayOrigin: entity; fuse: false"
       raycaster="objects: .clickable; far: 20; interval: 0"
       line="color: #ffffff; opacity: 1">
     </a-entity>
 
-    <!-- Right controller -->
+    <!-- RIGHT CONTROLLER -->
     <a-entity
+      id="rightController"
       laser-controls="hand: right"
       cursor="rayOrigin: entity; fuse: false"
       raycaster="objects: .clickable; far: 20; interval: 0"
@@ -1316,7 +1428,7 @@ showScreen(lobby);
     <a-entity id="worldObjects"></a-entity>
   </a-entity>
 
-  <!-- Bright environmental lighting -->
+  <!-- BRIGHT ENVIRONMENTAL LIGHTING -->
   <a-entity light="
     type:ambient;
     color:#ffffff;
