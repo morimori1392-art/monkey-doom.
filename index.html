@@ -249,16 +249,13 @@ const rightController=$('#rightController');
  controller.addEventListener('systemdown',toggleModePanel);
 });
 
-/* OWNER PANEL */
+/* OWNER PANEL - ATTACHED TO LEFT HAND */
 const ownerPanel=$('#ownerPanel');
 let ownerPanelOpen=false;
 let lastOwnerPress=0;
 let selectedBanDuration='1 day';
-
-/* Multiplayer server must populate this list. */
 let connectedPlayers=[];
 let selectedPlayerId=null;
-let playerAdminIds=new Set();
 
 window.ownerFly=false;
 
@@ -314,7 +311,6 @@ function ownerAction(action){
    ownerMessage('NO PLAYERS CONNECTED. MULTIPLAYER SERVER REQUIRED.');
    return;
   }
-
   let currentIndex=connectedPlayers.findIndex(p=>p.id===selectedPlayerId);
   selectedPlayerId=connectedPlayers[(currentIndex+1)%connectedPlayers.length].id;
   updateSelectedPlayerText();
@@ -1407,9 +1403,21 @@ player.appendChild(ownerTag);
     </a-entity>
     <a-text value="PRESS MENU TO CLOSE" position="0 -.98 .02" align="center" color="#b9d9ee" width="3" scale=".35 .35 .35"></a-text>
    </a-entity>
+  </a-camera>
 
-   <!-- UPDATED OWNER PANEL -->
-   <a-entity id="ownerPanel" visible="false" position="0 0 -2.1">
+  <a-entity id="leftController"
+   laser-controls="hand:left"
+   oculus-touch-controls="hand:left"
+   raycaster="objects:.clickable;far:20;showLine:true"
+   line="color:#ffffff;opacity:.6">
+   <a-sphere class="hand-ball" radius=".05" color="#258cff"></a-sphere>
+
+   <!-- OWNER PANEL IS NOW ON THE LEFT HAND -->
+   <a-entity id="ownerPanel" visible="false"
+    position="0 .10 -.22"
+    rotation="0 0 0"
+    scale=".22 .22 .22">
+
     <a-plane width="2.4" height="4.2" color="#101e30"
      material="opacity:.97;transparent:true"></a-plane>
 
@@ -1470,17 +1478,15 @@ player.appendChild(ownerTag);
     <a-text value="TP PLAYER" position=".53 -.5 .12" align="center"
      color="#ffffff" width="1.6" scale=".32 .32 .32"></a-text>
 
-    <!-- NEW SELECT PLAYER BUTTON -->
     <a-box position="-.53 -.88 .06" width=".9" height=".28" depth=".08"
      color="#526b86" game-button="action:owner-select-player"></a-box>
     <a-text value="SELECT PLAYER" position="-.53 -.88 .12"
      align="center" color="#ffffff" width="1.6" scale=".28 .28 .28"></a-text>
 
-    <!-- NEW GIVE ADMIN BUTTON -->
     <a-box position=".53 -.88 .06" width=".9" height=".28" depth=".08"
      color="#258b60" game-button="action:owner-give-admin"></a-box>
-    <a-text value="GIVE ADMIN" position=".53 -.88 .12"
-     align="center" color="#ffffff" width="1.6" scale=".3 .3 .3"></a-text>
+    <a-text value="GIVE ADMIN" position=".53 -.88 .12" align="center"
+     color="#ffffff" width="1.6" scale=".3 .3 .3"></a-text>
 
     <a-text id="selectedPlayerText" value="SELECTED: NONE"
      position="0 -1.12 .05" align="center" color="#8ed7ff"
@@ -1494,14 +1500,6 @@ player.appendChild(ownerTag);
     <a-text value="PRESS X TO CLOSE" position="0 -1.83 .05"
      align="center" color="#ffd43b" width="2.5" scale=".32 .32 .32"></a-text>
    </a-entity>
-  </a-camera>
-
-  <a-entity id="leftController"
-   laser-controls="hand:left"
-   oculus-touch-controls="hand:left"
-   raycaster="objects:.clickable;far:20;showLine:true"
-   line="color:#ffffff;opacity:.6">
-   <a-sphere class="hand-ball" radius=".05" color="#258cff"></a-sphere>
   </a-entity>
 
   <a-entity id="rightController"
