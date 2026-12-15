@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -5,20 +6,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NIGHTFALL VR</title>
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
-<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#b9d9ee;font-family:Arial,sans-serif}</style>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#b9d9ee;font-family:Arial,sans-serif}
+</style>
 <script>
 /* ===== SHARED STATE ===== */
 window.NF={solids:()=>[],notify:()=>{}};
 const THREE=AFRAME.THREE;
 
-/* ===== LIGHT SURFACE TEXTURE (shared, no per-mesh clones) ===== */
+/* ===== LIGHT SURFACE TEXTURE ===== */
 let noiseTex=null;
 function getNoise(){
   if(noiseTex)return noiseTex;
   const c=document.createElement('canvas');c.width=c.height=128;
-  const x=c.getContext('2d');x.fillStyle='#e6e6e6';x.fillRect(0,0,128,128);
-  for(let i=0;i<4000;i++){const s=170+Math.random()*80|0;
-    x.fillStyle=`rgba(${s},${s},${s},0.15)`;x.fillRect(Math.random()*128,Math.random()*128,1.5,1.5);}
+  const x=c.getContext('2d');
+  x.fillStyle='#e6e6e6';x.fillRect(0,0,128,128);
+  for(let i=0;i<4000;i++){
+    const s=170+Math.random()*80|0;
+    x.fillStyle=`rgba(${s},${s},${s},0.15)`;
+    x.fillRect(Math.random()*128,Math.random()*128,1.5,1.5);
+  }
   noiseTex=new THREE.CanvasTexture(c);
   noiseTex.wrapS=noiseTex.wrapT=THREE.RepeatWrapping;
   noiseTex.colorSpace=THREE.SRGBColorSpace;
@@ -26,109 +33,230 @@ function getNoise(){
 }
 AFRAME.registerComponent('realistic-surface',{
   init(){
-    const apply=()=>{const m=this.el.getObject3D('mesh');
-      if(m&&m.material&&!m.material.map){m.material.map=getNoise();m.material.needsUpdate=true;}};
+    const apply=()=>{
+      const m=this.el.getObject3D('mesh');
+      if(m&&m.material&&!m.material.map){
+        m.material.map=getNoise();
+        m.material.needsUpdate=true;
+      }
+    };
     this.el.addEventListener('object3dset',apply);
   }
 });
 
-/* ===== GORILLA TAG MOVEMENT =====
-   Hands touch a surface (floor, wall, furniture) -> you push yourself
-   the opposite way. Let go while moving = you launch with that speed.
-   Also has an optional "virtual ground" so you don't have to crouch. */
+/* ===== GORILLA TAG MOVEMENT ===== */
 AFRAME.registerComponent('gorilla-movement',{
   schema:{
     maxSpeed:{default:9},
     gravity:{default:9.8},
     handRadius:{default:0.12},
     jumpMultiplier:{default:1.1},
-    virtualGround:{default:true},   // hands below this height count as touching the floor
+    virtualGround:{default:true},
     virtualGroundHeight:{default:0.7},
     bodyRadius:{default:0.15}
   },
+
   init(){
     this.vel=new THREE.Vector3();
     this.move=new THREE.Vector3();
     this.tmp=new THREE.Vector3();
-    this.hands=[{prev:new THREE.Vector3(),has:false},{prev:new THREE.Vector3(),has:false}];
+    this.hands=[
+      {prev:new THREE.Vector3(),has:false},
+      {prev:new THREE.Vector3(),has:false}
+    ];
     this.history=[];
     this.wasTouching=false;
     this.left=document.querySelector('#leftController');
     this.right=document.querySelector('#rightController');
     this.cam=document.querySelector('#cam');
   },
+
   reset(){
-    this.vel.set(0,0,0);this.history.length=0;this.wasTouching=false;
+    this.vel.set(0,0,0);
+    this.history.length=0;
+    this.wasTouching=false;
     this.hands.forEach(h=>h.has=false);
   },
+
   touching(w,local){
     const r=this.data.handRadius;
+
     if(w.y<r)return 1;
+
     const s=NF.solids();
-    for(let i=0;i<s.length;i++){const b=s[i];
-      if(w.x>b.x0-r&&w.x<b.x1+r&&w.y>b.y0-r&&w.y<b.y1+r&&w.z>b.z0-r&&w.z<b.z1+r)return 1;}
-    if(this.data.virtualGround&&local.y<this.data.virtualGroundHeight)return 2;
+    for(let i=0;i<s.length;i++){
+      const b=s[i];
+      if(w.x>b.x0-r&&w.x<b.x1+r&&
+         w.y>b.y0-r&&w.y<b.y1+r&&
+         w.z>b.z0-r&&w.z<b.z1+r)return 1;
+    }
+
+    if(this.data.virtualGround&&
+       local.y<this.data.virtualGroundHeight)return 2;
+
     return 0;
   },
+
   tick(t,delta){
     const scene=this.el.sceneEl;
     if(!scene.renderer)return;
-    const dt=Math.min(delta/1000,0.04);if(dt<=0)return;
+
+    const dt=Math.min(delta/1000,0.04);
+    if(dt<=0)return;
+
     const pos=this.el.object3D.position;
     const inVR=scene.is('vr-mode');
-    if(!inVR){ // desktop/mobile preview: WASD handles walking
-      pos.y=0;this.reset();return;
+
+    if(!inVR){
+      pos.y=0;
+      this.reset();
+      return;
     }
-    const d=this.data,m=this.move.set(0,0,0);
+
+    const d=this.data;
+    const m=this.move.set(0,0,0);
     let count=0;
+
     [this.left,this.right].forEach((hand,i)=>{
-      if(!hand)return;
-      const h=this.hands[i],local=hand.object3D.position;
-      if(!h.has){h.prev.copy(local);h.has=true;return;}
-      const dx=local.x-h.prev.x,dy=local.y-h.prev.y,dz=local.z-h.prev.z;
+      if(!hand||!hand.object3D)return;
+
+      const h=this.hands[i];
+      const local=hand.object3D.position;
+
+      if(!h.has){
+        h.prev.copy(local);
+        h.has=true;
+        return;
+      }
+
+      const dx=local.x-h.prev.x;
+      const dy=local.y-h.prev.y;
+      const dz=local.z-h.prev.z;
+
       h.prev.copy(local);
-      const hit=this.touching(this.tmp.copy(local).add(pos),local);
-      if(hit){m.x-=dx;m.z-=dz;if(hit===1)m.y-=dy;count++;}
+
+      const movementAmount=Math.sqrt(dx*dx+dy*dy+dz*dz);
+
+      /* Ignore stationary hands so they cannot lock movement */
+      if(movementAmount<0.0015)return;
+
+      const hit=this.touching(
+        this.tmp.copy(local).add(pos),
+        local
+      );
+
+      if(hit){
+        m.x-=dx;
+        m.z-=dz;
+
+        if(hit===1)m.y-=dy;
+
+        count++;
+      }
     });
+
     if(count){
       m.divideScalar(count);
+
+      /* Apply hand movement */
       pos.add(m);
-      this.vel.set(0,0,0);
+
+      /* Store push movement for releasing the hands */
       const v=m.clone().divideScalar(dt);
-      if(v.length()>d.maxSpeed*2)v.setLength(d.maxSpeed*2);
-      this.history.push(v);if(this.history.length>6)this.history.shift();
+
+      if(v.length()>d.maxSpeed*2){
+        v.setLength(d.maxSpeed*2);
+      }
+
+      this.history.push(v);
+
+      if(this.history.length>6){
+        this.history.shift();
+      }
+
+      /* Do not repeatedly erase movement when hands are touching */
+      this.vel.multiplyScalar(0.85);
+
     }else{
+      /* Launch from the last hand movements */
       if(this.wasTouching&&this.history.length){
         const a=new THREE.Vector3();
+
         this.history.forEach(v=>a.add(v));
-        a.divideScalar(this.history.length).multiplyScalar(d.jumpMultiplier);
-        if(a.length()>d.maxSpeed)a.setLength(d.maxSpeed);
+
+        a.divideScalar(this.history.length)
+         .multiplyScalar(d.jumpMultiplier);
+
+        if(a.length()>d.maxSpeed){
+          a.setLength(d.maxSpeed);
+        }
+
         this.vel.copy(a);
       }
+
       this.history.length=0;
+
+      /* Gravity */
       this.vel.y-=d.gravity*dt;
-      const drag=Math.pow(0.995,dt*60);
-      this.vel.x*=drag;this.vel.z*=drag;
+
+      /* Gentle air friction */
+      const drag=Math.pow(0.85,dt);
+
+      this.vel.x*=drag;
+      this.vel.z*=drag;
+
       pos.addScaledVector(this.vel,dt);
     }
+
     this.wasTouching=count>0;
 
+    /* Smooth floor collision without heavy friction */
     if(pos.y<=0){
       pos.y=0;
-      if(this.vel.y<0)this.vel.y=0;
-      if(!count){const f=Math.pow(0.05,dt);this.vel.x*=f;this.vel.z*=f;}
+
+      if(this.vel.y<0){
+        this.vel.y=0;
+      }
+
+      if(!count){
+        const floorDrag=Math.pow(0.75,dt);
+        this.vel.x*=floorDrag;
+        this.vel.z*=floorDrag;
+      }
     }
 
-    /* Head collision so you can't walk through walls */
+    /* Head collision */
     if(this.cam){
-      const hp=this.tmp.copy(this.cam.object3D.position).add(pos),r=d.bodyRadius,s=NF.solids();
-      for(let i=0;i<s.length;i++){const b=s[i];
-        if(hp.x>b.x0-r&&hp.x<b.x1+r&&hp.y>b.y0-r&&hp.y<b.y1+r&&hp.z>b.z0-r&&hp.z<b.z1+r){
-          const o=[hp.x-(b.x0-r),(b.x1+r)-hp.x,hp.z-(b.z0-r),(b.z1+r)-hp.z,(b.y1+r)-hp.y];
-          let k=0;for(let j=1;j<5;j++)if(o[j]<o[k])k=j;
-          if(k===0){pos.x-=o[0];hp.x-=o[0];}else if(k===1){pos.x+=o[1];hp.x+=o[1];}
-          else if(k===2){pos.z-=o[2];hp.z-=o[2];}else if(k===3){pos.z+=o[3];hp.z+=o[3];}
+      const hp=this.tmp.copy(this.cam.object3D.position).add(pos);
+      const r=d.bodyRadius;
+      const s=NF.solids();
+
+      for(let i=0;i<s.length;i++){
+        const b=s[i];
+
+        if(hp.x>b.x0-r&&hp.x<b.x1+r&&
+           hp.y>b.y0-r&&hp.y<b.y1+r&&
+           hp.z>b.z0-r&&hp.z<b.z1+r){
+
+          const o=[
+            hp.x-(b.x0-r),
+            (b.x1+r)-hp.x,
+            hp.z-(b.z0-r),
+            (b.z1+r)-hp.z,
+            (b.y1+r)-hp.y
+          ];
+
+          let k=0;
+          for(let j=1;j<5;j++){
+            if(o[j]<o[k])k=j;
+          }
+
+          if(k===0){pos.x-=o[0];hp.x-=o[0];}
+          else if(k===1){pos.x+=o[1];hp.x+=o[1];}
+          else if(k===2){pos.z-=o[2];hp.z-=o[2];}
+          else if(k===3){pos.z+=o[3];hp.z+=o[3];}
           else{pos.y+=o[4];hp.y+=o[4];}
+
           this.vel.set(0,Math.max(0,this.vel.y),0);
         }
       }
@@ -137,13 +265,22 @@ AFRAME.registerComponent('gorilla-movement',{
 });
 
 /* ===== BUTTONS ===== */
-function chainVisible(o){while(o){if(!o.visible)return false;o=o.parent;}return true;}
+function chainVisible(o){
+  while(o){
+    if(!o.visible)return false;
+    o=o.parent;
+  }
+  return true;
+}
+
 AFRAME.registerComponent('game-button',{
   schema:{action:{default:''}},
   init(){
     this.el.classList.add('clickable');
     this.el.addEventListener('click',()=>{
-      if(chainVisible(this.el.object3D)&&window.gameAction)window.gameAction(this.data.action);
+      if(chainVisible(this.el.object3D)&&window.gameAction){
+        window.gameAction(this.data.action);
+      }
     });
   }
 });
@@ -153,106 +290,209 @@ AFRAME.registerComponent('monster-ai',{
   schema:{speed:{default:1.5}},
   tick(time,delta){
     if(!window.roundActive||window.playerRole==='monster')return;
+
     const player=document.querySelector('#playerRig');
     if(!player||!this.el.object3D.visible)return;
-    const mo=this.el.object3D,t=player.object3D.position;
-    const dx=t.x-mo.position.x,dz=t.z-mo.position.z,dist=Math.sqrt(dx*dx+dz*dz);
+
+    const mo=this.el.object3D;
+    const t=player.object3D.position;
+
+    const dx=t.x-mo.position.x;
+    const dz=t.z-mo.position.z;
+    const dist=Math.sqrt(dx*dx+dz*dz);
+
     if(dist>1.5&&dist<30){
-      const dt=Math.min(delta/1000,0.05),dirX=dx/dist,dirZ=dz/dist;
+      const dt=Math.min(delta/1000,0.05);
+      const dirX=dx/dist;
+      const dirZ=dz/dist;
+
       mo.position.x+=dirX*this.data.speed*dt;
       mo.position.z+=dirZ*this.data.speed*dt;
       mo.rotation.y=Math.atan2(dirX,dirZ);
     }
-    if(dist<1.5&&window.eliminatePlayer)window.eliminatePlayer();
+
+    if(dist<1.5&&window.eliminatePlayer){
+      window.eliminatePlayer();
+    }
   }
 });
 
 /* ===== MAIN GAME ===== */
 window.addEventListener('DOMContentLoaded',()=>{
 const $=s=>document.querySelector(s);
-const player=$('#playerRig'),lobby=$('#lobby'),mapMenu=$('#mapMenu'),challengeRoom=$('#challengeRoom'),
-  monsterRoom=$('#monsterRoom'),mapWorld=$('#mapWorld'),cosmeticsRoom=$('#cosmeticsRoom'),
-  worldRoot=$('#worldObjects'),mapVoteRoom=$('#mapVoteRoom'),typeVoteRoom=$('#typeVoteRoom'),
-  waitingRoom=$('#waitingRoom'),hud=$('#hud');
 
-let selectedMap='Backrooms',selectedType='Infection';
-let mapVotes={},typeVotes={},voteSeconds=10,roundSeconds=90,voteTimer=null,roundTimer=null,hudTimer=null;
-window.roundActive=false;window.playerRole='survivor';
+const player=$('#playerRig'),
+lobby=$('#lobby'),
+mapMenu=$('#mapMenu'),
+challengeRoom=$('#challengeRoom'),
+monsterRoom=$('#monsterRoom'),
+mapWorld=$('#mapWorld'),
+cosmeticsRoom=$('#cosmeticsRoom'),
+worldRoot=$('#worldObjects'),
+mapVoteRoom=$('#mapVoteRoom'),
+typeVoteRoom=$('#typeVoteRoom'),
+waitingRoom=$('#waitingRoom'),
+hud=$('#hud');
 
-/* In-VR message (alert() does not work inside a headset) */
+let selectedMap='Backrooms';
+let selectedType='Infection';
+
+let mapVotes={};
+let typeVotes={};
+let voteSeconds=10;
+let roundSeconds=90;
+let voteTimer=null;
+let roundTimer=null;
+let hudTimer=null;
+
+window.roundActive=false;
+window.playerRole='survivor';
+
 NF.notify=function(msg,ms=4500){
-  hud.setAttribute('value',msg);hud.setAttribute('visible',true);
-  clearTimeout(hudTimer);hudTimer=setTimeout(()=>hud.setAttribute('visible',false),ms);
+  hud.setAttribute('value',msg);
+  hud.setAttribute('visible',true);
+  clearTimeout(hudTimer);
+  hudTimer=setTimeout(()=>{
+    hud.setAttribute('visible',false);
+  },ms);
 };
 
-/* HELPERS */
+/* ===== HELPERS ===== */
 function box(parent,x,y,z,w,h,d,color,extra){
   const el=document.createElement('a-box');
+
   el.setAttribute('position',`${x} ${y} ${z}`);
-  el.setAttribute('width',w);el.setAttribute('height',h);el.setAttribute('depth',d);
+  el.setAttribute('width',w);
+  el.setAttribute('height',h);
+  el.setAttribute('depth',d);
   el.setAttribute('color',color);
   el.setAttribute('material',extra||'roughness:0.82;metalness:0.04');
   el.setAttribute('realistic-surface','');
+
   parent.appendChild(el);
-  (parent.__solids=parent.__solids||[]).push(
-    {x0:x-w/2,x1:x+w/2,y0:y-h/2,y1:y+h/2,z0:z-d/2,z1:z+d/2});
+
+  (parent.__solids=parent.__solids||[]).push({
+    x0:x-w/2,x1:x+w/2,
+    y0:y-h/2,y1:y+h/2,
+    z0:z-d/2,z1:z+d/2
+  });
+
   return el;
 }
+
 function text(parent,x,y,z,value,size=0.5,color='#ffffff'){
   const el=document.createElement('a-text');
-  el.setAttribute('position',`${x} ${y} ${z}`);el.setAttribute('value',value);
-  el.setAttribute('align','center');el.setAttribute('color',color);
-  el.setAttribute('width',8);el.setAttribute('wrap-count',28);
+
+  el.setAttribute('position',`${x} ${y} ${z}`);
+  el.setAttribute('value',value);
+  el.setAttribute('align','center');
+  el.setAttribute('color',color);
+  el.setAttribute('width',8);
+  el.setAttribute('wrap-count',28);
   el.setAttribute('scale',`${size} ${size} ${size}`);
-  parent.appendChild(el);return el;
+
+  parent.appendChild(el);
+  return el;
 }
+
 function button(parent,x,y,z,label,action,color='#247bd0',w=3,h=0.8){
   const b=document.createElement('a-box');
+
   b.setAttribute('position',`${x} ${y} ${z}`);
-  b.setAttribute('width',w);b.setAttribute('height',h);b.setAttribute('depth',0.22);
-  b.setAttribute('color',color);b.setAttribute('material','metalness:0.25;roughness:0.32');
+  b.setAttribute('width',w);
+  b.setAttribute('height',h);
+  b.setAttribute('depth',0.22);
+  b.setAttribute('color',color);
+  b.setAttribute('material','metalness:0.25;roughness:0.32');
   b.setAttribute('game-button',`action:${action}`);
+
   parent.appendChild(b);
+
   const t=document.createElement('a-text');
-  t.setAttribute('value',label);t.setAttribute('position',`${x} ${y} ${z+0.13}`);
-  t.setAttribute('align','center');t.setAttribute('color','#ffffff');
-  t.setAttribute('width',5);t.setAttribute('scale','0.65 0.65 0.65');
-  parent.appendChild(t);return b;
+  t.setAttribute('value',label);
+  t.setAttribute('position',`${x} ${y} ${z+0.13}`);
+  t.setAttribute('align','center');
+  t.setAttribute('color','#ffffff');
+  t.setAttribute('width',5);
+  t.setAttribute('scale','0.65 0.65 0.65');
+
+  parent.appendChild(t);
+  return b;
 }
-/* Emissive ceiling panels only: no per-lamp point lights (they kill VR framerate) */
+
 function ceilingLight(parent,x,y,z){
-  box(parent,x,y,z,2.5,0.12,1.3,'#ffffff','emissive:#ffffff;emissiveIntensity:0.65;roughness:0.25');
+  box(parent,x,y,z,2.5,0.12,1.3,'#ffffff',
+    'emissive:#ffffff;emissiveIntensity:0.65;roughness:0.25');
 }
+
 function wallTrim(parent,x,y,z,w,h,d,color='#9aaebe'){
-  return box(parent,x,y,z,w,h,d,color,'metalness:0.25;roughness:0.45');
+  return box(parent,x,y,z,w,h,d,color,
+    'metalness:0.25;roughness:0.45');
 }
+
 function room(g,cx,cz,w,d,hgt,ceilY){
   box(g,cx,-0.2,cz,w,0.4,d,'#cbd5df');
   box(g,cx,ceilY,cz,w,0.3,d,'#f5f8fb');
   box(g,cx,hgt/2,cz-d/2,w,hgt,0.3,'#e8edf2');
   box(g,cx-w/2,hgt/2,cz,0.3,hgt,d,'#e8edf2');
   box(g,cx+w/2,hgt/2,cz,0.3,hgt,d,'#e8edf2');
-  box(g,cx,hgt/2,cz+d/2,w,hgt,0.3,'#e8edf2');   // back wall so you can't leave the room
+  box(g,cx,hgt/2,cz+d/2,w,hgt,0.3,'#e8edf2');
 }
 
-const screens=[lobby,mapMenu,challengeRoom,monsterRoom,mapWorld,cosmeticsRoom,mapVoteRoom,typeVoteRoom,waitingRoom];
+const screens=[
+  lobby,mapMenu,challengeRoom,monsterRoom,mapWorld,
+  cosmeticsRoom,mapVoteRoom,typeVoteRoom,waitingRoom
+];
+
 let current=lobby;
-NF.solids=()=>current===mapWorld?(worldRoot.__solids||[]):(current.__solids||[]);
-function showScreen(s){screens.forEach(x=>x.setAttribute('visible',false));s.setAttribute('visible',true);current=s;}
-function clearWorld(){while(worldRoot.firstChild)worldRoot.removeChild(worldRoot.firstChild);worldRoot.__solids=[];}
+
+NF.solids=()=>current===mapWorld
+  ?(worldRoot.__solids||[])
+  :(current.__solids||[]);
+
+function showScreen(s){
+  screens.forEach(x=>x.setAttribute('visible',false));
+  s.setAttribute('visible',true);
+  current=s;
+}
+
+function clearWorld(){
+  while(worldRoot.firstChild){
+    worldRoot.removeChild(worldRoot.firstChild);
+  }
+  worldRoot.__solids=[];
+}
+
 function resetPlayer(x,y,z){
   player.object3D.position.set(x,y,z);
-  const mv=player.components['gorilla-movement'];if(mv)mv.reset();
+  const mv=player.components['gorilla-movement'];
+  if(mv)mv.reset();
 }
-function stopTimers(){clearInterval(voteTimer);clearInterval(roundTimer);voteTimer=roundTimer=null;}
-function returnToLobby(){stopTimers();window.roundActive=false;resetPlayer(0,0,9);showScreen(lobby);}
+
+function stopTimers(){
+  clearInterval(voteTimer);
+  clearInterval(roundTimer);
+  voteTimer=roundTimer=null;
+}
+
+function returnToLobby(){
+  stopTimers();
+  window.roundActive=false;
+  resetPlayer(0,0,9);
+  showScreen(lobby);
+}
 
 /* ===== LOBBY ===== */
 function buildLobby(){
   const g=lobby;
+
   box(g,0,-0.2,0,34,0.4,28,'#cbd5df');
-  for(let x=-15;x<=15;x+=3)for(let z=-12;z<=12;z+=3)
-    box(g,x,0.015,z,2.9,0.025,2.9,((x+z)%2===0)?'#dce5ec':'#c8d5df');
+
+  for(let x=-15;x<=15;x+=3)
+    for(let z=-12;z<=12;z+=3)
+      box(g,x,0.015,z,2.9,0.025,2.9,
+        ((x+z)%2===0)?'#dce5ec':'#c8d5df');
+
   box(g,0,4,-14,34,8,0.4,'#e8edf2');
   box(g,-10,4,14,14,8,0.4,'#e8edf2');
   box(g,10,4,14,14,8,0.4,'#e8edf2');
@@ -260,43 +500,62 @@ function buildLobby(){
   box(g,17,4,-5,0.4,8,18,'#e8edf2');
   box(g,17,4,12,0.4,8,4,'#e8edf2');
   box(g,0,8,0,34,0.35,28,'#f5f8fb');
+
   for(let x=-15;x<=15;x+=3){
     wallTrim(g,x,3.8,-13.76,2.7,6.8,0.06,'#d3dfe9');
     wallTrim(g,x,0.5,-13.68,2.8,0.15,0.12,'#8ea6ba');
   }
+
   for(let x=-14;x<=14;x+=7){
-    box(g,x,4,-13.72,4,3,0.08,'#a9c9e4','metalness:0.2;roughness:0.18');
+    box(g,x,4,-13.72,4,3,0.08,'#a9c9e4',
+      'metalness:0.2;roughness:0.18');
     box(g,x,4,-13.65,0.1,3.2,0.12,'#718da5');
     box(g,x,4,-13.65,4.1,0.1,0.12,'#718da5');
     box(g,x,2.45,-13.65,4.1,0.1,0.12,'#718da5');
   }
-  for(let x=-12;x<=12;x+=6)for(let z=-9;z<=9;z+=6)ceilingLight(g,x,7.75,z);
-  box(g,0,6.3,-13.65,9,1.7,0.25,'#276da8','metalness:0.25;roughness:0.35');
+
+  for(let x=-12;x<=12;x+=6)
+    for(let z=-9;z<=9;z+=6)
+      ceilingLight(g,x,7.75,z);
+
+  box(g,0,6.3,-13.65,9,1.7,0.25,'#276da8',
+    'metalness:0.25;roughness:0.35');
+
   text(g,0,6.15,-13.45,'NIGHTFALL',0.85);
   text(g,0,5.55,-13.4,'VR GAME LOBBY',0.3,'#dceeff');
   text(g,0,5.7,-7.2,'CHOOSE YOUR GAME MODE',0.48,'#245b86');
 
-  [{x:-9,label:'CASUAL ESCAPE',action:'casual',color:'#248bce'},
-   {x:0,label:'BE THE MONSTER',action:'monster',color:'#9b4ac7'},
-   {x:9,label:'RANDOM CHALLENGES',action:'challenge',color:'#df9b35'}].forEach(m=>{
+  [
+    {x:-9,label:'CASUAL ESCAPE',action:'casual',color:'#248bce'},
+    {x:0,label:'BE THE MONSTER',action:'monster',color:'#9b4ac7'},
+    {x:9,label:'RANDOM CHALLENGES',action:'challenge',color:'#df9b35'}
+  ].forEach(m=>{
     box(g,m.x,3.1,-7.1,6.5,4.5,0.45,'#b8cbdc');
-    box(g,m.x,3.3,-6.83,5.9,3.8,0.2,m.color,'metalness:0.15;roughness:0.35');
+    box(g,m.x,3.3,-6.83,5.9,3.8,0.2,m.color,
+      'metalness:0.15;roughness:0.35');
     text(g,m.x,4.7,-6.68,m.label,0.43);
     text(g,m.x,3.9,-6.67,'ENTER',0.35);
     button(g,m.x,2,-6.6,'PLAY',m.action,'#174d83',3.8,0.8);
   });
 
-  /* Monster desk + computer */
+  /* Monster desk and computer */
   box(g,-12,1.25,5,5.5,0.35,3.2,'#465767');
   box(g,-12,0.75,6.35,5.2,0.8,0.2,'#344454');
-  [[-14.2,4],[-9.8,4],[-14.2,6],[-9.8,6]].forEach(p=>box(g,p[0],0.55,p[1],0.25,1.1,0.25,'#283746'));
+
+  [[-14.2,4],[-9.8,4],[-14.2,6],[-9.8,6]].forEach(p=>
+    box(g,p[0],0.55,p[1],0.25,1.1,0.25,'#283746')
+  );
+
   box(g,-12,1.55,4,0.35,0.5,0.35,'#263746');
   box(g,-12,1.8,4,1.5,0.12,0.8,'#263746');
   box(g,-12,2.65,3.95,3.8,2.1,0.3,'#172633');
-  box(g,-12,2.68,3.77,3.45,1.75,0.06,'#163e59','emissive:#0b4168;emissiveIntensity:0.35;roughness:0.2');
+  box(g,-12,2.68,3.77,3.45,1.75,0.06,'#163e59',
+    'emissive:#0b4168;emissiveIntensity:0.35;roughness:0.2');
+
   text(g,-12,3.25,3.72,'NIGHTFALL',0.35,'#8ed7ff');
   text(g,-12,2.9,3.72,'BE THE MONSTER',0.34);
   text(g,-12,2.55,3.72,'ENTER THE MONSTER LOBBY',0.17,'#b5dfff');
+
   button(g,-12,2.05,3.65,'ENTER MODE','monster','#913fbd',2.7,0.55);
 
   box(g,12,1.2,5,2,2.2,2,'#8aa8c0');
@@ -308,244 +567,486 @@ function buildLobby(){
 /* ===== COSMETICS ===== */
 function buildCosmetics(){
   const g=cosmeticsRoom;
+
   room(g,31,5,8,12,8,8);
-  for(let x=29;x<=33;x+=2)ceilingLight(g,x,7.7,4);
+
+  for(let x=29;x<=33;x+=2)
+    ceilingLight(g,x,7.7,4);
+
   text(g,31,6,-0.65,'COSMETICS SHOP',0.55,'#245b86');
-  [{x:29,color:'#258cff',label:'BLUE'},{x:31,color:'#e34a4a',label:'RED'},{x:33,color:'#38b96b',label:'GREEN'}].forEach(c=>{
+
+  [
+    {x:29,color:'#258cff',label:'BLUE'},
+    {x:31,color:'#e34a4a',label:'RED'},
+    {x:33,color:'#38b96b',label:'GREEN'}
+  ].forEach(c=>{
     box(g,c.x,1.2,3,1.4,2.2,1.4,'#8195a7');
     box(g,c.x,2.4,3,1.5,0.15,1.5,'#dce6ef');
+
     const ball=document.createElement('a-sphere');
-    ball.setAttribute('position',`${c.x} 3.2 3`);ball.setAttribute('radius','0.55');
-    ball.setAttribute('color',c.color);ball.setAttribute('material','roughness:0.3;metalness:0.15');
+    ball.setAttribute('position',`${c.x} 3.2 3`);
+    ball.setAttribute('radius','0.55');
+    ball.setAttribute('color',c.color);
+    ball.setAttribute('material','roughness:0.3;metalness:0.15');
     g.appendChild(ball);
+
     text(g,c.x,4.1,3,c.label,0.3,'#245b86');
-    button(g,c.x,1.9,4.2,'SELECT','colour-'+c.label.toLowerCase(),'#287bb4',1.5,0.6);
+    button(g,c.x,1.9,4.2,'SELECT',
+      'colour-'+c.label.toLowerCase(),'#287bb4',1.5,0.6);
   });
+
   button(g,31,0.8,9,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
 }
 
 /* ===== MAP MENU ===== */
 function buildMapMenu(){
   const g=mapMenu;
+
   room(g,0,0,20,16,7,7.5);
   text(g,0,5.7,-7.7,'CHOOSE A MAP',0.8,'#245b86');
-  [{x:-6,z:0,label:'BACKROOMS',action:'map-backrooms',color:'#d7c98a'},
-   {x:0,z:0,label:'SCHOOL',action:'map-school',color:'#73a7d5'},
-   {x:6,z:0,label:'GROCERY MALL',action:'map-mall',color:'#65b98a'},
-   {x:0,z:3,label:'FACTORY',action:'map-factory',color:'#8a9cac'}].forEach(m=>{
+
+  [
+    {x:-6,z:0,label:'BACKROOMS',action:'map-backrooms',color:'#d7c98a'},
+    {x:0,z:0,label:'SCHOOL',action:'map-school',color:'#73a7d5'},
+    {x:6,z:0,label:'GROCERY MALL',action:'map-mall',color:'#65b98a'},
+    {x:0,z:3,label:'FACTORY',action:'map-factory',color:'#8a9cac'}
+  ].forEach(m=>{
     box(g,m.x,3.3,m.z-3,4.5,2.6,0.3,m.color);
     text(g,m.x,3.7,m.z-2.8,m.label,0.35);
     button(g,m.x,2.3,m.z-2.7,'PLAY',m.action,'#276fa8',2.5,0.65);
   });
+
   button(g,0,0.8,5,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
 }
 
 /* ===== VOTING ROOMS ===== */
 let mapVoteDisplay,typeVoteDisplay,waitingText;
+
 function buildMapVoteRoom(){
   const g=mapVoteRoom;
+
   room(g,0,0,20,18,8,8);
-  for(let x=-6;x<=6;x+=6)ceilingLight(g,x,7.7,0);
+
+  for(let x=-6;x<=6;x+=6)
+    ceilingLight(g,x,7.7,0);
+
   text(g,0,6,-8.6,'VOTE FOR THE MAP',0.7,'#245b86');
   mapVoteDisplay=text(g,0,5,-8.5,'TIME LEFT: 10',0.4,'#247bd0');
-  [{x:-6,z:-2,name:'BACKROOMS',id:'Backrooms',color:'#d7c98a'},
-   {x:0,z:-2,name:'SCHOOL',id:'School',color:'#73a7d5'},
-   {x:6,z:-2,name:'GROCERY MALL',id:'Grocery Mall',color:'#65b98a'},
-   {x:0,z:4,name:'FACTORY',id:'Factory',color:'#8a9cac'}].forEach(m=>{
+
+  [
+    {x:-6,z:-2,name:'BACKROOMS',id:'Backrooms',color:'#d7c98a'},
+    {x:0,z:-2,name:'SCHOOL',id:'School',color:'#73a7d5'},
+    {x:6,z:-2,name:'GROCERY MALL',id:'Grocery Mall',color:'#65b98a'},
+    {x:0,z:4,name:'FACTORY',id:'Factory',color:'#8a9cac'}
+  ].forEach(m=>{
     text(g,m.x,4.7,m.z-0.7,m.name,0.32,'#245b86');
     box(g,m.x,3.5,m.z,3.7,1.9,0.15,m.color);
-    button(g,m.x,2.2,m.z+1.25,'VOTE','vote-map-'+m.id.replaceAll(' ','_'),'#287bb4',2.5,0.65);
+    button(g,m.x,2.2,m.z+1.25,'VOTE',
+      'vote-map-'+m.id.replaceAll(' ','_'),'#287bb4',2.5,0.65);
   });
 }
+
 function buildTypeVoteRoom(){
   const g=typeVoteRoom;
+
   room(g,0,0,20,18,8,8);
-  for(let x=-6;x<=6;x+=6)ceilingLight(g,x,7.7,0);
+
+  for(let x=-6;x<=6;x+=6)
+    ceilingLight(g,x,7.7,0);
+
   text(g,0,6,-8.6,'VOTE FOR GAME TYPE',0.65,'#245b86');
   typeVoteDisplay=text(g,0,5,-8.5,'TIME LEFT: 10',0.4,'#247bd0');
-  [{x:-6,z:-2,name:'INFECTION',id:'Infection',color:'#4a9b75',d:'Players become infected'},
-   {x:0,z:-2,name:'1 MONSTER',id:'1 Monster',color:'#9b4ac7',d:'Choose your side'},
-   {x:6,z:-2,name:'2 MONSTERS',id:'2 Monsters',color:'#bd6b55',d:'Choose your side'},
-   {x:0,z:4,name:'SHAPESHIFTER',id:'Shapeshifter',color:'#547cbd',d:'Monster can change form'}].forEach(m=>{
+
+  [
+    {x:-6,z:-2,name:'INFECTION',id:'Infection',color:'#4a9b75',d:'Players become infected'},
+    {x:0,z:-2,name:'1 MONSTER',id:'1 Monster',color:'#9b4ac7',d:'Choose your side'},
+    {x:6,z:-2,name:'2 MONSTERS',id:'2 Monsters',color:'#bd6b55',d:'Choose your side'},
+    {x:0,z:4,name:'SHAPESHIFTER',id:'Shapeshifter',color:'#547cbd',d:'Monster can change form'}
+  ].forEach(m=>{
     box(g,m.x,3.4,m.z,3.7,2,0.2,m.color);
     text(g,m.x,3.7,m.z+0.15,m.name,0.34);
     text(g,m.x,3.1,m.z+0.15,m.d,0.2);
-    button(g,m.x,2.1,m.z+1.3,'VOTE','vote-type-'+m.id.replaceAll(' ','_'),'#287bb4',2.5,0.65);
+    button(g,m.x,2.1,m.z+1.3,'VOTE',
+      'vote-type-'+m.id.replaceAll(' ','_'),'#287bb4',2.5,0.65);
   });
 }
+
 function buildWaitingRoom(){
   const g=waitingRoom;
+
   room(g,0,0,14,14,7,7);
-  for(let x=-4;x<=4;x+=4)ceilingLight(g,x,6.7,0);
+
+  for(let x=-4;x<=4;x+=4)
+    ceilingLight(g,x,6.7,0);
+
   text(g,0,5.5,-6.65,'WAITING LOBBY',0.7,'#245b86');
   text(g,0,4.6,-6.6,'YOU ARE WAITING FOR THE NEXT ROUND',0.25,'#245b86');
-  [-3,0,3].forEach(x=>box(g,x,1,0,2.5,1.5,1.2,'#668cae'));
+
+  [-3,0,3].forEach(x=>
+    box(g,x,1,0,2.5,1.5,1.2,'#668cae')
+  );
+
   waitingText=text(g,0,3.4,-6.5,'ROUND IN PROGRESS',0.35,'#247bd0');
-  text(g,0,2.5,-6.5,'You can watch and wait for the next round.',0.23,'#245b86');
-  button(g,0,0.8,5,'RETURN TO MAIN LOBBY','back-lobby','#287bb4',4,0.8);
+
+  text(g,0,2.5,-6.5,
+    'You can watch and wait for the next round.',0.23,'#245b86');
+
+  button(g,0,0.8,5,'RETURN TO MAIN LOBBY',
+    'back-lobby','#287bb4',4,0.8);
 }
 
 /* ===== CHALLENGES + MONSTER ROOM ===== */
 function buildChallengeRoom(){
   const g=challengeRoom;
+
   room(g,0,0,18,18,8,8);
-  for(let x=-6;x<=6;x+=6)ceilingLight(g,x,7.7,0);
+
+  for(let x=-6;x<=6;x+=6)
+    ceilingLight(g,x,7.7,0);
+
   text(g,0,6,-8.6,'RANDOM CHALLENGES',0.65,'#245b86');
+
   box(g,0,1.5,0,4,0.5,4,'#697d8e');
   box(g,0,1.1,0,0.5,2,0.5,'#697d8e');
+
   for(let i=0;i<8;i++){
     const a=i*Math.PI/4;
-    box(g,Math.sin(a)*4.2,0.7,Math.cos(a)*4.2,1,1.2,1,'#4d8dbd');
+    box(g,Math.sin(a)*4.2,0.7,Math.cos(a)*4.2,
+      1,1.2,1,'#4d8dbd');
   }
+
   text(g,0,2.1,0,'CHALLENGE TABLE',0.3);
-  button(g,0,3,-2.5,'PICK A CHALLENGE','random-challenge','#d18a2e',4,0.8);
-  text(g,0,4,-2.5,'Press to get a harmless random challenge',0.25,'#245b86');
-  button(g,0,0.8,7,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
+  button(g,0,3,-2.5,'PICK A CHALLENGE',
+    'random-challenge','#d18a2e',4,0.8);
+
+  text(g,0,4,-2.5,
+    'Press to get a harmless random challenge',0.25,'#245b86');
+
+  button(g,0,0.8,7,'BACK TO LOBBY',
+    'back-lobby','#287bb4',3,0.8);
 }
+
 function buildMonsterRoom(){
   const g=monsterRoom;
+
   room(g,0,0,18,18,8,8);
-  for(let x=-6;x<=6;x+=6)ceilingLight(g,x,7.7,0);
+
+  for(let x=-6;x<=6;x+=6)
+    ceilingLight(g,x,7.7,0);
+
   text(g,0,6,-8.6,'BE THE MONSTER',0.65,'#245b86');
+
   const body=document.createElement('a-capsule');
-  body.setAttribute('position','0 2.1 -3');body.setAttribute('radius','0.65');
-  body.setAttribute('height','2.4');body.setAttribute('color','#6c4b91');
+  body.setAttribute('position','0 2.1 -3');
+  body.setAttribute('radius','0.65');
+  body.setAttribute('height','2.4');
+  body.setAttribute('color','#6c4b91');
   g.appendChild(body);
+
   const head=document.createElement('a-sphere');
-  head.setAttribute('position','0 3.7 -3');head.setAttribute('radius','0.7');
-  head.setAttribute('color','#7958a1');g.appendChild(head);
+  head.setAttribute('position','0 3.7 -3');
+  head.setAttribute('radius','0.7');
+  head.setAttribute('color','#7958a1');
+  g.appendChild(head);
+
   [-0.25,0.25].forEach(x=>{
     const e=document.createElement('a-sphere');
-    e.setAttribute('position',`${x} 3.8 -2.4`);e.setAttribute('radius','0.1');
-    e.setAttribute('color','#ffffff');e.setAttribute('material','emissive:#ffffff;emissiveIntensity:0.5');
+    e.setAttribute('position',`${x} 3.8 -2.4`);
+    e.setAttribute('radius','0.1');
+    e.setAttribute('color','#ffffff');
+    e.setAttribute('material',
+      'emissive:#ffffff;emissiveIntensity:0.5');
     g.appendChild(e);
   });
+
   text(g,0,4.8,-2.7,'PLAY AS MONSTER OR SURVIVOR',0.3,'#245b86');
-  button(g,0,1,2,'START VOTING','start-voting','#287bb4',3.5,0.8);
-  button(g,0,0.8,7,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
+
+  button(g,0,1,2,'START VOTING',
+    'start-voting','#287bb4',3.5,0.8);
+
+  button(g,0,0.8,7,'BACK TO LOBBY',
+    'back-lobby','#287bb4',3,0.8);
 }
 
 /* ===== MAPS ===== */
 function makeMap(name){
   clearWorld();
+
   const g=worldRoot;
-  const cols={Backrooms:'#d8c98c',School:'#b8d2e6','Grocery Mall':'#b5d9c0',Factory:'#aebbc6'};
+
+  const cols={
+    Backrooms:'#d8c98c',
+    School:'#b8d2e6',
+    'Grocery Mall':'#b5d9c0',
+    Factory:'#aebbc6'
+  };
+
   box(g,0,-0.2,0,60,0.4,60,cols[name]||'#cbd5df');
   box(g,0,5,-20,60,10,0.4,'#e5e8e7');
   box(g,0,5,20,60,10,0.4,'#e5e8e7');
   box(g,-30,5,0,0.4,10,40,'#e5e8e7');
   box(g,30,5,0,0.4,10,40,'#e5e8e7');
   box(g,0,10,0,60,0.3,60,'#f4f4ef');
-  for(let x=-24;x<=24;x+=12)for(let z=-12;z<=12;z+=12)ceilingLight(g,x,9.7,z);
-  for(let x=-27;x<=27;x+=18)for(let z=-15;z<=15;z+=15){
-    box(g,x,4.8,z,0.65,9.6,0.65,'#aab5bd');
-    box(g,x,9.4,z,1.1,0.2,1.1,'#8798a5');
-    box(g,x,0.2,z,1.1,0.2,1.1,'#8798a5');
-  }
+
+  for(let x=-24;x<=24;x+=12)
+    for(let z=-12;z<=12;z+=12)
+      ceilingLight(g,x,9.7,z);
+
+  for(let x=-27;x<=27;x+=18)
+    for(let z=-15;z<=15;z+=15){
+      box(g,x,4.8,z,0.65,9.6,0.65,'#aab5bd');
+      box(g,x,9.4,z,1.1,0.2,1.1,'#8798a5');
+      box(g,x,0.2,z,1.1,0.2,1.1,'#8798a5');
+    }
+
   text(g,0,7,-18,name.toUpperCase(),0.7,'#315b7c');
 
   if(name==='Backrooms'){
-    for(let x=-24;x<=24;x+=8)box(g,x,2,0,0.3,4,32,'#d0c18b');
-    for(let z=-12;z<=12;z+=8)box(g,0,2,z,48,4,0.3,'#d0c18b');
+    for(let x=-24;x<=24;x+=8)
+      box(g,x,2,0,0.3,4,32,'#d0c18b');
+
+    for(let z=-12;z<=12;z+=8)
+      box(g,0,2,z,48,4,0.3,'#d0c18b');
   }
+
   if(name==='School'){
-    for(let x=-20;x<=20;x+=10){box(g,x,2,-19.7,3,4,0.2,'#6689aa');box(g,x,2,19.7,3,4,0.2,'#6689aa');}
-    for(let x=-20;x<=20;x+=8)for(let z=-10;z<=10;z+=8){
-      box(g,x,1,z,2.5,0.3,1.5,'#a17d57');
-      box(g,x,0.5,z,0.2,1,0.2,'#65798a');
+    for(let x=-20;x<=20;x+=10){
+      box(g,x,2,-19.7,3,4,0.2,'#6689aa');
+      box(g,x,2,19.7,3,4,0.2,'#6689aa');
     }
+
+    for(let x=-20;x<=20;x+=8)
+      for(let z=-10;z<=10;z+=8){
+        box(g,x,1,z,2.5,0.3,1.5,'#a17d57');
+        box(g,x,0.5,z,0.2,1,0.2,'#65798a');
+      }
   }
+
   if(name==='Grocery Mall'){
-    for(let x=-20;x<=20;x+=8){box(g,x,1.7,0,2,3.4,15,'#6b9d80');box(g,x,3.5,0,2.2,0.15,15,'#e4e9df');}
-    for(let x=-12;x<=12;x+=8){box(g,x,1,15,4,2,2,'#6e9eae');box(g,x,2.1,15,4.2,0.15,2.2,'#dce5e9');}
-    text(g,-16,4,-8,'FOOD',0.4);text(g,0,4,-8,'SUPPLIES',0.4);text(g,16,4,-8,'MARKET',0.4);
+    for(let x=-20;x<=20;x+=8){
+      box(g,x,1.7,0,2,3.4,15,'#6b9d80');
+      box(g,x,3.5,0,2.2,0.15,15,'#e4e9df');
+    }
+
+    for(let x=-12;x<=12;x+=8){
+      box(g,x,1,15,4,2,2,'#6e9eae');
+      box(g,x,2.1,15,4.2,0.15,2.2,'#dce5e9');
+    }
+
+    text(g,-16,4,-8,'FOOD',0.4);
+    text(g,0,4,-8,'SUPPLIES',0.4);
+    text(g,16,4,-8,'MARKET',0.4);
   }
+
   if(name==='Factory'){
-    for(let x=-24;x<=24;x+=12)for(let z=-12;z<=12;z+=12)box(g,x,4,z,1,8,1,'#748696');
-    for(let x=-18;x<=18;x+=12){box(g,x,1.5,0,4,3,4,'#788d9d');box(g,x,3.2,0,4.5,0.3,4.5,'#9eacb5');}
+    for(let x=-24;x<=24;x+=12)
+      for(let z=-12;z<=12;z+=12)
+        box(g,x,4,z,1,8,1,'#748696');
+
+    for(let x=-18;x<=18;x+=12){
+      box(g,x,1.5,0,4,3,4,'#788d9d');
+      box(g,x,3.2,0,4.5,0.3,4.5,'#9eacb5');
+    }
+
     for(let x=-20;x<=20;x+=10){
       const p=document.createElement('a-cylinder');
-      p.setAttribute('position',`${x} 7 -12`);p.setAttribute('radius','0.18');
-      p.setAttribute('height','25');p.setAttribute('color','#82939e');
-      p.setAttribute('material','metalness:0.7;roughness:0.3');g.appendChild(p);
+      p.setAttribute('position',`${x} 7 -12`);
+      p.setAttribute('radius','0.18');
+      p.setAttribute('height','25');
+      p.setAttribute('color','#82939e');
+      p.setAttribute('material','metalness:0.7;roughness:0.3');
+      g.appendChild(p);
     }
   }
 
   /* AI monsters */
   const count=selectedType==='2 Monsters'?2:1;
+
   for(let i=0;i<count;i++){
     const mo=document.createElement('a-entity');
+
     mo.setAttribute('position',`${i===0?0:12} 0 -10`);
     mo.setAttribute('monster-ai','speed:1.5');
     g.appendChild(mo);
-    const add=(tag,attrs)=>{const e=document.createElement(tag);
-      for(const k in attrs)e.setAttribute(k,attrs[k]);mo.appendChild(e);};
-    add('a-capsule',{position:'0 1.4 0',radius:0.55,height:2,color:i===0?'#55436f':'#8b4969'});
-    add('a-sphere',{position:'0 2.8 0',radius:0.55,color:'#71568c'});
-    [-0.2,0.2].forEach(x=>add('a-sphere',{position:`${x} 2.9 0.48`,radius:0.09,color:'#ffffff',
-      material:'emissive:#ffffff;emissiveIntensity:0.8'}));
-    [-0.65,0.65].forEach(x=>add('a-capsule',{position:`${x} 1.45 0`,radius:0.19,height:1.6,
-      rotation:`0 0 ${x<0?12:-12}`,color:'#55436f'}));
-    [-0.25,0.25].forEach(x=>add('a-capsule',{position:`${x} 0.35 0`,radius:0.2,height:0.9,color:'#49395f'}));
+
+    const add=(tag,attrs)=>{
+      const e=document.createElement(tag);
+      for(const k in attrs)e.setAttribute(k,attrs[k]);
+      mo.appendChild(e);
+    };
+
+    add('a-capsule',{
+      position:'0 1.4 0',
+      radius:0.55,
+      height:2,
+      color:i===0?'#55436f':'#8b4969'
+    });
+
+    add('a-sphere',{
+      position:'0 2.8 0',
+      radius:0.55,
+      color:'#71568c'
+    });
+
+    [-0.2,0.2].forEach(x=>
+      add('a-sphere',{
+        position:`${x} 2.9 0.48`,
+        radius:0.09,
+        color:'#ffffff',
+        material:'emissive:#ffffff;emissiveIntensity:0.8'
+      })
+    );
+
+    [-0.65,0.65].forEach(x=>
+      add('a-capsule',{
+        position:`${x} 1.45 0`,
+        radius:0.19,
+        height:1.6,
+        rotation:`0 0 ${x<0?12:-12}`,
+        color:'#55436f'
+      })
+    );
+
+    [-0.25,0.25].forEach(x=>
+      add('a-capsule',{
+        position:`${x} 0.35 0`,
+        radius:0.2,
+        height:0.9,
+        color:'#49395f'
+      })
+    );
   }
-  button(g,0,2,17,'BACK TO LOBBY','back-lobby','#287bb4',4,1);
+
+  button(g,0,2,17,'BACK TO LOBBY',
+    'back-lobby','#287bb4',4,1);
+
   resetPlayer(0,0,12);
   showScreen(mapWorld);
 }
 
 /* ===== VOTING + ROUNDS ===== */
 function runVote(display,onDone,screen){
-  voteSeconds=10;showScreen(screen);resetPlayer(0,0,7);
+  voteSeconds=10;
+  showScreen(screen);
+  resetPlayer(0,0,7);
+
   display.setAttribute('value','TIME LEFT: 10 SECONDS');
+
   voteTimer=setInterval(()=>{
     voteSeconds--;
-    if(voteSeconds<=0){clearInterval(voteTimer);voteTimer=null;onDone();return;}
-    display.setAttribute('value','TIME LEFT: '+voteSeconds+' SECONDS');
+
+    if(voteSeconds<=0){
+      clearInterval(voteTimer);
+      voteTimer=null;
+      onDone();
+      return;
+    }
+
+    display.setAttribute('value',
+      'TIME LEFT: '+voteSeconds+' SECONDS');
   },1000);
 }
+
 function pickWinner(votes,fallback){
   const e=Object.entries(votes);
-  if(!e.length)return fallback[Math.floor(Math.random()*fallback.length)];
-  const top=Math.max(...e.map(x=>x[1])),w=e.filter(x=>x[1]===top);
+
+  if(!e.length){
+    return fallback[Math.floor(Math.random()*fallback.length)];
+  }
+
+  const top=Math.max(...e.map(x=>x[1]));
+  const w=e.filter(x=>x[1]===top);
+
   return w[Math.floor(Math.random()*w.length)][0];
 }
+
 function beginVoting(){
-  stopTimers();window.roundActive=false;mapVotes={};typeVotes={};
+  stopTimers();
+  window.roundActive=false;
+  mapVotes={};
+  typeVotes={};
+
   runVote(mapVoteDisplay,()=>{
-    selectedMap=pickWinner(mapVotes,['Backrooms','School','Grocery Mall','Factory']);
+    selectedMap=pickWinner(
+      mapVotes,
+      ['Backrooms','School','Grocery Mall','Factory']
+    );
+
     typeVotes={};
+
     runVote(typeVoteDisplay,()=>{
-      selectedType=pickWinner(typeVotes,['Infection','1 Monster','2 Monsters','Shapeshifter']);
+      selectedType=pickWinner(
+        typeVotes,
+        ['Infection','1 Monster','2 Monsters','Shapeshifter']
+      );
+
       startRound();
     },typeVoteRoom);
+
   },mapVoteRoom);
 }
+
 function startRound(){
-  stopTimers();window.roundActive=true;
+  stopTimers();
+  window.roundActive=true;
+
   window.playerRole=Math.random()<0.5?'monster':'survivor';
+
   makeMap(selectedMap);
-  NF.notify((window.playerRole==='monster'?'YOU ARE THE MONSTER!':'YOU ARE A SURVIVOR!')+
+
+  NF.notify(
+    (window.playerRole==='monster'
+      ?'YOU ARE THE MONSTER!'
+      :'YOU ARE A SURVIVOR!')+
     '\n'+selectedType+' - '+selectedMap+
-    (window.playerRole==='monster'?'':'\nAvoid the monster!'),6000);
+    (window.playerRole==='monster'
+      ?''
+      :'\nAvoid the monster!'),
+    6000
+  );
+
   roundSeconds=90;
-  roundTimer=setInterval(()=>{if(--roundSeconds<=0)finishRound();},1000);
+
+  roundTimer=setInterval(()=>{
+    if(--roundSeconds<=0)finishRound();
+  },1000);
 }
+
 window.eliminatePlayer=function(){
   if(!window.roundActive||window.playerRole==='monster')return;
+
   window.roundActive=false;
-  resetPlayer(0,0,4);showScreen(waitingRoom);
-  waitingText.setAttribute('value','WAITING FOR THE ROUND TO FINISH');
+  resetPlayer(0,0,4);
+  showScreen(waitingRoom);
+
+  waitingText.setAttribute(
+    'value','WAITING FOR THE ROUND TO FINISH'
+  );
 };
+
 function finishRound(){
-  stopTimers();window.roundActive=false;
-  if(current===waitingRoom)waitingText.setAttribute('value','NEXT ROUND STARTING...');
-  else NF.notify('ROUND FINISHED!\nNext map voting begins soon.');
+  stopTimers();
+  window.roundActive=false;
+
+  if(current===waitingRoom){
+    waitingText.setAttribute('value','NEXT ROUND STARTING...');
+  }else{
+    NF.notify('ROUND FINISHED!\nNext map voting begins soon.');
+  }
+
   setTimeout(beginVoting,2500);
 }
 
-const challenges=['Visit the blue room','Find three objects','Explore the whole room',
-  'Stand beside the computer','Find the exit sign','Visit the cosmetics room',
-  'Explore without running','Find the monster display'];
+const challenges=[
+  'Visit the blue room',
+  'Find three objects',
+  'Explore the whole room',
+  'Stand beside the computer',
+  'Find the exit sign',
+  'Visit the cosmetics room',
+  'Explore without running',
+  'Find the monster display'
+];
 
 /* ===== ACTIONS ===== */
 window.gameAction=function(a){
@@ -553,36 +1054,82 @@ window.gameAction=function(a){
   if(a==='monster')return showScreen(monsterRoom);
   if(a==='challenge')return showScreen(challengeRoom);
   if(a==='start-voting'||a==='choose-map')return beginVoting();
-  if(a==='cosmetics'){resetPlayer(31,0,8);return showScreen(cosmeticsRoom);}
-  if(a==='random-challenge')return NF.notify('YOUR CHALLENGE:\n'+challenges[Math.floor(Math.random()*challenges.length)]);
+
+  if(a==='cosmetics'){
+    resetPlayer(31,0,8);
+    return showScreen(cosmeticsRoom);
+  }
+
+  if(a==='random-challenge'){
+    return NF.notify(
+      'YOUR CHALLENGE:\n'+
+      challenges[Math.floor(Math.random()*challenges.length)]
+    );
+  }
+
   if(a==='back-lobby')return returnToLobby();
+
   if(a.startsWith('colour-')){
-    const c=a.split('-')[1],map={blue:'#258cff',red:'#e34a4a',green:'#38b96b'};
-    document.querySelectorAll('.hand-ball').forEach(h=>h.setAttribute('color',map[c]||'#258cff'));
+    const c=a.split('-')[1];
+
+    const map={
+      blue:'#258cff',
+      red:'#e34a4a',
+      green:'#38b96b'
+    };
+
+    document.querySelectorAll('.hand-ball').forEach(h=>
+      h.setAttribute('color',map[c]||'#258cff')
+    );
+
     return NF.notify('Hand colour: '+c.toUpperCase());
   }
+
   if(a.startsWith('vote-map-')){
     const n=a.replace('vote-map-','').replaceAll('_',' ');
     mapVotes[n]=(mapVotes[n]||0)+1;
-    return mapVoteDisplay.setAttribute('value','YOUR VOTE: '+n.toUpperCase()+' | '+voteSeconds+'s LEFT');
+
+    return mapVoteDisplay.setAttribute(
+      'value','YOUR VOTE: '+n.toUpperCase()+' | '+voteSeconds+'s LEFT'
+    );
   }
+
   if(a.startsWith('vote-type-')){
     const n=a.replace('vote-type-','').replaceAll('_',' ');
     typeVotes[n]=(typeVotes[n]||0)+1;
-    return typeVoteDisplay.setAttribute('value','YOUR VOTE: '+n.toUpperCase()+' | '+voteSeconds+'s LEFT');
+
+    return typeVoteDisplay.setAttribute(
+      'value','YOUR VOTE: '+n.toUpperCase()+' | '+voteSeconds+'s LEFT'
+    );
   }
+
   if(a.startsWith('map-')){
-    selectedMap={'map-backrooms':'Backrooms','map-school':'School','map-mall':'Grocery Mall','map-factory':'Factory'}[a]||'Backrooms';
+    selectedMap={
+      'map-backrooms':'Backrooms',
+      'map-school':'School',
+      'map-mall':'Grocery Mall',
+      'map-factory':'Factory'
+    }[a]||'Backrooms';
+
     makeMap(selectedMap);
   }
 };
 
-buildLobby();buildCosmetics();buildMapMenu();buildChallengeRoom();buildMonsterRoom();
-buildMapVoteRoom();buildTypeVoteRoom();buildWaitingRoom();
+/* ===== BUILD ALL ROOMS ===== */
+buildLobby();
+buildCosmetics();
+buildMapMenu();
+buildChallengeRoom();
+buildMonsterRoom();
+buildMapVoteRoom();
+buildTypeVoteRoom();
+buildWaitingRoom();
+
 showScreen(lobby);
 });
 </script>
 </head>
+
 <body>
 <a-scene
   renderer="antialias:true;toneMapping:ACESFilmic;exposure:1.15"
@@ -591,26 +1138,47 @@ showScreen(lobby);
   cursor="rayOrigin:mouse"
   raycaster="objects:.clickable;far:40">
 
-  <!-- Player rig. Gorilla Tag movement in VR, WASD + mouse on desktop -->
+  <!-- PLAYER -->
   <a-entity id="playerRig" position="0 0 9"
     gorilla-movement="maxSpeed:9;gravity:9.8;virtualGround:true;virtualGroundHeight:0.7"
     wasd-controls="acceleration:30">
+
     <a-camera id="cam" position="0 1.6 0">
-      <a-text id="hud" value="" visible="false" align="center" color="#ffffff"
-        position="0 -0.25 -1.2" width="2.2" wrap-count="30"
-        geometry="primitive:plane;width:2.3;height:0.55" material="color:#10202e;opacity:0.8"></a-text>
+      <a-text id="hud"
+        value=""
+        visible="false"
+        align="center"
+        color="#ffffff"
+        position="0 -0.25 -1.2"
+        width="2.2"
+        wrap-count="30"
+        geometry="primitive:plane;width:2.3;height:0.55"
+        material="color:#10202e;opacity:0.8">
+      </a-text>
     </a-camera>
 
-    <a-entity id="leftController" laser-controls="hand:left"
-      raycaster="objects:.clickable;far:20;showLine:true" line="color:#ffffff;opacity:0.6">
-      <a-sphere class="hand-ball" radius="0.05" color="#258cff"></a-sphere>
+    <a-entity id="leftController"
+      laser-controls="hand:left"
+      raycaster="objects:.clickable;far:20;showLine:true"
+      line="color:#ffffff;opacity:0.6">
+      <a-sphere class="hand-ball"
+        radius="0.05"
+        color="#258cff">
+      </a-sphere>
     </a-entity>
-    <a-entity id="rightController" laser-controls="hand:right"
-      raycaster="objects:.clickable;far:20;showLine:true" line="color:#ffffff;opacity:0.6">
-      <a-sphere class="hand-ball" radius="0.05" color="#258cff"></a-sphere>
+
+    <a-entity id="rightController"
+      laser-controls="hand:right"
+      raycaster="objects:.clickable;far:20;showLine:true"
+      line="color:#ffffff;opacity:0.6">
+      <a-sphere class="hand-ball"
+        radius="0.05"
+        color="#258cff">
+      </a-sphere>
     </a-entity>
   </a-entity>
 
+  <!-- GAME ROOMS -->
   <a-entity id="lobby" visible="true"></a-entity>
   <a-entity id="mapMenu" visible="false"></a-entity>
   <a-entity id="challengeRoom" visible="false"></a-entity>
@@ -619,11 +1187,18 @@ showScreen(lobby);
   <a-entity id="mapVoteRoom" visible="false"></a-entity>
   <a-entity id="typeVoteRoom" visible="false"></a-entity>
   <a-entity id="waitingRoom" visible="false"></a-entity>
-  <a-entity id="mapWorld" visible="false"><a-entity id="worldObjects"></a-entity></a-entity>
 
+  <a-entity id="mapWorld" visible="false">
+    <a-entity id="worldObjects"></a-entity>
+  </a-entity>
+
+  <!-- LIGHTING -->
   <a-entity light="type:ambient;color:#ffffff;intensity:0.9"></a-entity>
-  <a-entity light="type:directional;color:#ffffff;intensity:1.1" position="-5 12 8"></a-entity>
+  <a-entity light="type:directional;color:#ffffff;intensity:1.1"
+    position="-5 12 8">
+  </a-entity>
   <a-entity light="type:hemisphere;color:#ffffff;groundColor:#9baab7;intensity:0.5"></a-entity>
+
 </a-scene>
 </body>
 </html>
