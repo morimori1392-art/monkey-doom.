@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -190,6 +189,92 @@ AFRAME.registerComponent('game-button',{
  }
 });
 
+/* GAME MODES PANEL: big panel that appears in front of the player,
+   facing them, every time #modePanel is made visible */
+AFRAME.registerComponent('mode-panel',{
+ schema:{distance:{default:1.1},drop:{default:.15}},
+ init(){
+  this.cam=document.querySelector('#cam');
+  this.p=new THREE.Vector3();
+  this.d=new THREE.Vector3();
+  this.was=false;
+  this.build();
+ },
+ tick(){
+  const v=this.el.object3D.visible;
+  if(v&&!this.was)this.place();
+  this.was=v;
+ },
+ place(){
+  if(!this.cam)return;
+  const o=this.cam.object3D;
+  o.getWorldPosition(this.p);
+  o.getWorldDirection(this.d);
+  this.d.y=0;
+  if(this.d.lengthSq()<1e-4)this.d.set(0,0,-1);
+  this.d.normalize();
+  const x=this.p.x+this.d.x*this.data.distance;
+  const z=this.p.z+this.d.z*this.data.distance;
+  this.el.object3D.position.set(x,this.p.y-this.data.drop,z);
+  this.el.object3D.rotation.set(0,Math.atan2(this.p.x-x,this.p.z-z),0);
+ },
+ build(){
+  const el=this.el;
+  const add=(tag,attrs,parent)=>{
+   const e=document.createElement(tag);
+   for(const k in attrs)e.setAttribute(k,attrs[k]);
+   (parent||el).appendChild(e);
+   return e;
+  };
+  const label=(value,x,y,z,w,wrap,color,parent)=>add('a-text',{
+   value,position:`${x} ${y} ${z}`,align:'center',color,width:w,'wrap-count':wrap
+  },parent);
+  const button=(x,y,z,w,h,color,text,action,parent)=>{
+   const b=add('a-box',{
+    position:`${x} ${y} ${z}`,width:w,height:h,depth:.04,color,
+    material:'metalness:.2;roughness:.4','game-button':'action:'+action
+   },parent);
+   label(text,0,0,.03,w*1.1,9,'#ffffff',b);
+   b.addEventListener('mouseenter',()=>b.setAttribute('scale','1.07 1.07 1.07'));
+   b.addEventListener('mouseleave',()=>b.setAttribute('scale','1 1 1'));
+   return b;
+  };
+
+  add('a-plane',{width:1.54,height:1.02,color:'#2d6a94',position:'0 0 -.006'});
+  add('a-plane',{width:1.5,height:.98,color:'#10283b',material:'opacity:.97;transparent:true'});
+  label('NIGHTFALL',0,.4,.01,1.2,20,'#8ed7ff');
+  label('CHOOSE A GAME MODE',0,.31,.01,1.1,26,'#ffffff');
+
+  [
+   {x:-.5,id:'casual',name:'CASUAL',desc:'Explore any map\nat your own pace',color:'#247bd0',dark:'#17476f'},
+   {x:0,id:'monster',name:'MONSTER',desc:'Vote on a map,\nthen run or hunt!',color:'#9b4ac7',dark:'#4a2a62'},
+   {x:.5,id:'challenge',name:'CHALLENGE',desc:'Take a seat and\nspin the pointer',color:'#df9b35',dark:'#6b4a1a'}
+  ].forEach(m=>{
+   const card=add('a-entity',{position:`${m.x} -.04 .012`});
+   add('a-plane',{width:.44,height:.56,color:m.dark},card);
+
+   if(m.id==='casual'){
+    add('a-capsule',{position:'0 .09 .04',radius:.045,height:.1,color:m.color},card);
+    add('a-sphere',{position:'0 .18 .04',radius:.055,color:m.color},card);
+   }else if(m.id==='monster'){
+    add('a-sphere',{position:'0 .14 .04',radius:.09,color:m.color},card);
+    [-.03,.03].forEach(x=>add('a-sphere',{position:`${x} .16 .12`,radius:.015,
+     color:'#ffffff',material:'emissive:#ffffff;emissiveIntensity:.8'},card));
+   }else{
+    add('a-cylinder',{position:'0 .12 .04',radius:.09,height:.03,color:m.color,rotation:'90 0 0'},card);
+    add('a-cone',{position:'0 .12 .07','radius-bottom':.03,'radius-top':.005,
+     height:.1,color:'#ffffff',rotation:'90 0 0'},card);
+   }
+
+   label(m.name,0,-.02,.02,.4,10,'#ffffff',card);
+   label(m.desc,0,-.1,.02,.4,20,'#c9dff0',card);
+   button(0,-.22,.035,.32,.09,m.color,'PLAY',m.id,card);
+  });
+
+  button(0,-.42,.03,.4,.08,'#526b86','CLOSE','close-mode-panel');
+ }
+});
+
 AFRAME.registerComponent('monster-ai',{
  schema:{speed:{default:1.5}},
  tick(t,d){
@@ -243,8 +328,9 @@ function toggleModePanel(){
 const leftController=$('#leftController');
 const rightController=$('#rightController');
 
-/* GAME MODE PANEL: LEFT CONTROLLER MENU BUTTON */
+/* GAME MODE PANEL: LEFT CONTROLLER MENU BUTTON (or Y BUTTON) */
 leftController.addEventListener('menudown',toggleModePanel);
+leftController.addEventListener('ybuttondown',toggleModePanel);
 
 /* OWNER PANEL: LEFT CONTROLLER X BUTTON */
 const ownerPanel=$('#ownerPanel');
@@ -1194,11 +1280,16 @@ function changeColour(){
 window.gameAction=function(a){
  if(a.startsWith('owner-')||a.startsWith('ban-time-'))return ownerAction(a);
 
+ if(a==='close-mode-panel'){
+  modePanelOpen=false;
+  modePanel.setAttribute('visible',false);
+  return;
+ }
  if(a==='casual'||a==='monster'||a==='challenge'){
   modePanelOpen=false;
   modePanel.setAttribute('visible',false);
  }
- if(a==='casual')return showScreen(mapMenu);
+ if(a==='casual'){resetPlayer(0,0,6);return showScreen(mapMenu);}
  if(a==='monster'||a==='start-voting'||a==='choose-map')return beginVoting();
 
  if(a==='challenge'){
@@ -1375,48 +1466,6 @@ player.appendChild(ownerTag);
    line="color:#ffffff;opacity:.6">
    <a-sphere class="hand-ball" radius=".05" color="#258cff"></a-sphere>
 
-   <!-- TINY GAME MODE PANEL ATTACHED TO LEFT HAND -->
-   <a-entity id="modePanel" visible="false"
-    position="0 .34 -.25"
-    rotation="0 0 0"
-    scale=".16 .16 .16">
-
-    <a-plane width="2.7" height="2.5" color="#10283b"
-     material="opacity:.96;transparent:true" position="0 0 0"></a-plane>
-
-    <a-text value="NIGHTFALL" position="0 1.02 .02" align="center"
-     color="#8ed7ff" width="3.5" scale=".7 .7 .7"></a-text>
-    <a-text value="GAME MODES" position="0 .72 .02" align="center"
-     color="#ffffff" width="3.5" scale=".48 .48 .48"></a-text>
-
-    <a-entity position="-.85 .18 .02">
-     <a-capsule position="0 .12 0" radius=".18" height=".48" color="#258cff"></a-capsule>
-     <a-sphere position="0 .48 0" radius=".2" color="#367fbd"></a-sphere>
-     <a-text value="CASUAL" position="0 -.02 .02" align="center" color="#ffffff" width="2.1" scale=".35 .35 .35"></a-text>
-     <a-box position="0 -.34 .05" width=".8" height=".27" depth=".08" color="#247bd0" game-button="action:casual"></a-box>
-     <a-text value="PLAY" position="0 -.34 .1" align="center" color="#ffffff" width="1.5" scale=".35 .35 .35"></a-text>
-    </a-entity>
-
-    <a-entity position="0 .18 .02">
-     <a-capsule position="0 .12 0" radius=".18" height=".48" color="#9b4ac7"></a-capsule>
-     <a-sphere position="0 .48 0" radius=".2" color="#7950a0"></a-sphere>
-     <a-text value="MONSTER" position="0 -.02 .02" align="center" color="#ffffff" width="2.1" scale=".35 .35 .35"></a-text>
-     <a-box position="0 -.34 .05" width=".8" height=".27" depth=".08" color="#8142aa" game-button="action:monster"></a-box>
-     <a-text value="PLAY" position="0 -.34 .1" align="center" color="#ffffff" width="1.5" scale=".35 .35 .35"></a-text>
-    </a-entity>
-
-    <a-entity position=".85 .18 .02">
-     <a-sphere position="0 .3 0" radius=".28" color="#df9b35"></a-sphere>
-     <a-cone position="0 .3 .02" radius-bottom=".18" radius-top=".02" height=".35" color="#f6ca68"></a-cone>
-     <a-text value="CHALLENGE" position="0 -.02 .02" align="center" color="#ffffff" width="2.1" scale=".35 .35 .35"></a-text>
-     <a-box position="0 -.34 .05" width=".8" height=".27" depth=".08" color="#b87924" game-button="action:challenge"></a-box>
-     <a-text value="PLAY" position="0 -.34 .1" align="center" color="#ffffff" width="1.5" scale=".35 .35 .35"></a-text>
-    </a-entity>
-
-    <a-text value="MENU TO CLOSE" position="0 -.98 .02" align="center"
-     color="#b9d9ee" width="3" scale=".35 .35 .35"></a-text>
-   </a-entity>
-
    <!-- OWNER PANEL -->
    <a-entity id="ownerPanel" visible="false"
     position="0 .10 -.22"
@@ -1515,6 +1564,9 @@ player.appendChild(ownerTag);
    <a-sphere class="hand-ball" radius=".05" color="#258cff"></a-sphere>
   </a-entity>
  </a-entity>
+
+ <!-- GAME MODES PANEL: appears in front of you when opened -->
+ <a-entity id="modePanel" mode-panel visible="false"></a-entity>
 
  <a-entity id="lobby" visible="true"></a-entity>
  <a-entity id="mapMenu" visible="false"></a-entity>
