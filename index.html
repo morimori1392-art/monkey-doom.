@@ -1,4 +1,4 @@
-f
+
 <!DOCTYPE html>
 <html>
 <head>
@@ -13,12 +13,12 @@ const FLOOR_TOP = 0;
 const PLAYER_GROUND_Y = 0;
 const ARM_LENGTH = 1.5;
 
-// GORILLA TAG MOVEMENT
+// GORILLA TAG STYLE MOVEMENT
 AFRAME.registerComponent('gtag-movement',{
   schema:{
-    pushMultiplier:{default:3.2},
-    maxPushPerFrame:{default:0.2},
-    jumpStrength:{default:4.5},
+    pushMultiplier:{default:2.5},
+    maxPushPerFrame:{default:0.09},
+    jumpStrength:{default:3.8},
     gravity:{default:10}
   },
 
@@ -34,11 +34,7 @@ AFRAME.registerComponent('gtag-movement',{
   resetHands:function(){
     this.previousHands=[null,null];
     this.verticalVelocity=0;
-  },
-
-  getArmTip:function(hand){
-    const tip=new THREE.Vector3(0,-ARM_LENGTH,0);
-    return hand.object3D.localToWorld(tip);
+    this.grounded=true;
   },
 
   tick:function(time,delta){
@@ -50,6 +46,7 @@ AFRAME.registerComponent('gtag-movement',{
 
     const cameraQuaternion=new THREE.Quaternion();
     this.camera.object3D.getWorldQuaternion(cameraQuaternion);
+
     const cameraEuler=new THREE.Euler().setFromQuaternion(
       cameraQuaternion,'YXZ'
     );
@@ -58,8 +55,10 @@ AFRAME.registerComponent('gtag-movement',{
     hands.forEach((hand,index)=>{
       if(!hand || !hand.object3D)return;
 
-      // Check the bottom tip of the arm
-      const tip=this.getArmTip(hand);
+      // Calculate the actual bottom tip of the arm
+      const tip=hand.object3D.localToWorld(
+        new THREE.Vector3(0,-ARM_LENGTH,0)
+      );
 
       const current=hand.object3D.position.clone();
 
@@ -68,19 +67,23 @@ AFRAME.registerComponent('gtag-movement',{
         return;
       }
 
-      const movement=current.clone().sub(this.previousHands[index]);
+      const movement=current.clone().sub(
+        this.previousHands[index]
+      );
+
       this.previousHands[index].copy(current);
 
-      if(movement.length()>0.25)return;
+      // Ignore tracking jumps
+      if(movement.length()>0.2)return;
 
-      // EXTRA-LARGE FLOOR TOUCH RANGE
+      // Only allow movement when the arm tip touches the floor
       const touchingFloor =
-        tip.y <= FLOOR_TOP + 0.75 &&
-        tip.y >= FLOOR_TOP - 0.65;
+        tip.y <= FLOOR_TOP + 0.22 &&
+        tip.y >= FLOOR_TOP - 0.30;
 
       if(!touchingFloor)return;
 
-      // Push opposite to hand movement
+      // Move opposite to the hand's horizontal movement
       const push=new THREE.Vector3(
         -movement.x,
         0,
@@ -102,13 +105,13 @@ AFRAME.registerComponent('gtag-movement',{
         );
       }
 
+      // No momentum: movement happens only during a push
       player.position.x+=push.x;
       player.position.z+=push.z;
 
-      // Push down to jump
-      if(movement.y < -0.055 && this.grounded){
-        this.verticalVelocity=this.data.jumpStrength+
-          Math.min(Math.abs(movement.y)*5,2);
+      // Jump only from a downward floor push
+      if(movement.y < -0.09 && this.grounded){
+        this.verticalVelocity=this.data.jumpStrength;
         this.grounded=false;
       }
     });
@@ -125,8 +128,10 @@ AFRAME.registerComponent('gtag-movement',{
       }
     }else{
       player.position.y=PLAYER_GROUND_Y;
+      this.verticalVelocity=0;
     }
 
+    // Map boundaries
     player.position.x=THREE.MathUtils.clamp(
       player.position.x,-58,58
     );
