@@ -75,6 +75,80 @@ AFRAME.registerComponent('joystick-only',{
  }
 });
 
+/* FLASHLIGHT - RIGHT CONTROLLER A BUTTON */
+AFRAME.registerComponent('flashlight-toggle',{
+ init:function(){
+  this.on=false;
+  this.wasPressed=false;
+
+  const camera=document.querySelector('#playerCamera');
+
+  const holder=document.createElement('a-entity');
+  holder.setAttribute('position','0 -0.12 -0.25');
+
+  const beam=document.createElement('a-entity');
+  beam.setAttribute('position','0 0 -0.1');
+  beam.setAttribute('light',{
+   type:'spot',
+   color:'#ffffff',
+   intensity:0,
+   distance:25,
+   angle:35,
+   penumbra:0.5,
+   decay:2
+  });
+
+  const lamp=document.createElement('a-cylinder');
+  lamp.setAttribute('position','0 0.02 0');
+  lamp.setAttribute('rotation','90 0 0');
+  lamp.setAttribute('radius','0.045');
+  lamp.setAttribute('height','0.18');
+  lamp.setAttribute('color','#222222');
+
+  const lens=document.createElement('a-circle');
+  lens.setAttribute('position','0 0.02 -0.095');
+  lens.setAttribute('radius','0.043');
+  lens.setAttribute('material','color:#ffffff; emissive:#ffffff; emissiveIntensity:0');
+
+  holder.appendChild(beam);
+  holder.appendChild(lamp);
+  holder.appendChild(lens);
+  camera.appendChild(holder);
+
+  this.beam=beam;
+  this.lens=lens;
+ },
+
+ tick:function(){
+  const scene=this.el.sceneEl;
+  if(!scene.renderer||!scene.renderer.xr)return;
+
+  const session=scene.renderer.xr.getSession();
+  if(!session)return;
+
+  let pressed=false;
+
+  for(const source of session.inputSources){
+   if(source.handedness==='right'&&source.gamepad){
+    const buttons=source.gamepad.buttons;
+
+    /* Quest A button */
+    pressed=!!(buttons[4]&&buttons[4].pressed);
+   }
+  }
+
+  if(pressed&&!this.wasPressed){
+   this.on=!this.on;
+
+   this.beam.setAttribute('light','intensity',this.on?3.5:0);
+   this.lens.setAttribute('material',
+    'color:#ffffff; emissive:#ffffff; emissiveIntensity:'+(this.on?2:0));
+  }
+
+  this.wasPressed=pressed;
+ }
+});
+
 /* MONSTER AI */
 AFRAME.registerComponent('monster-ai',{
  schema:{speed:{default:1.8}},
@@ -191,7 +265,6 @@ function industrialDecor(parent,width,depth,lightColor='#9bdcff'){
  for(let x=-width/2+5;x<width/2-5;x+=5){
   box(parent,x,.025,-depth/2+2,2,.04,.15,'#b18a2c');
  }
- /* Red warning lights along both walls */
  for(let z=-depth/2+12;z<depth/2;z+=24){
   glow(parent,-width/2+.25,4,z,.15,.5,1,'#ff2020');
   glow(parent,width/2-.25,4,z,.15,.5,1,'#ff2020');
@@ -230,7 +303,6 @@ function buildLobby(){
 
  text(s,0,5,-28,'NIGHTFALL',1.6,'#a6e5ff');
  text(s,0,3.7,-27.75,'UNDERGROUND SAFE ZONE',.5);
-
  text(s,0,3.3,-21,'SELECT GAME MODE',.8,'#c5eaff');
  button(s,-12,1.6,-21,'CASUAL ESCAPE',()=>setMode('casual'),'#174b65',6,1.2);
  button(s,0,1.6,-21,'BE THE MONSTER',()=>setMode('monster'),'#682929',6,1.2);
@@ -248,7 +320,6 @@ function buildLobby(){
   box(s,x,4,-16,1.5,.3,1.5,'#65737d');
  }
 
- /* Computer desk and glowing screen */
  text(s,24,5,-5,'ROOM COMPUTER',.8,'#9bdfff');
  box(s,24,1.1,-8,10,.35,4,'#49372b');
  box(s,20,.5,-8,.35,1.2,.35,'#252525');
@@ -287,10 +358,8 @@ function buildCosmetics(){
  light(s,12,4,5,'#a76acb',.8,25,true);
  text(s,0,5,-17,'NIGHTFALL COSMETICS',1.1,'#e5c5ff');
  text(s,0,3.8,-17,'CHOOSE YOUR LOOK',.55);
-
  const colors=[['RED','#e52b2b'],['BLUE','#2277ff'],['GREEN','#22bb66'],
  ['PURPLE','#9933cc'],['GOLD','#d6a52b'],['WHITE','#eeeeee']];
-
  colors.forEach((item,i)=>{
   const x=-12+(i%3)*12,z=-7+Math.floor(i/3)*11;
   box(s,x,1.6,z,4,3,.5,'#493956');
@@ -496,7 +565,9 @@ window.addEventListener('DOMContentLoaded',()=>{
  renderer="colorManagement:true"
  vr-mode-ui="enabled:true">
 
- <a-entity id="playerRig" position="0 0 18" joystick-only="speed:3.5">
+ <a-entity id="playerRig" position="0 0 18"
+  joystick-only="speed:3.5"
+  flashlight-toggle>
   <a-camera id="playerCamera" position="0 1.65 0" look-controls="enabled:true">
    <a-cursor fuse="false" raycaster="objects:.clickable" color="#ffffff"></a-cursor>
   </a-camera>
