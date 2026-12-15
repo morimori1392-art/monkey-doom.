@@ -8,17 +8,89 @@
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
 
 <style>
-html,body {
-  margin:0;
-  width:100%;
-  height:100%;
-  overflow:hidden;
-  background:#b9d9ee;
+html,body{
+  margin:0;width:100%;height:100%;
+  overflow:hidden;background:#b9d9ee;
   font-family:Arial,sans-serif;
 }
 </style>
 
 <script>
+/* =====================================
+   NIGHTFALL REALISTIC GRAPHICS SYSTEM
+===================================== */
+
+/* Reusable procedural surface texture */
+window.NIGHTFALL_TEXTURES={};
+
+function createNoiseTexture(){
+  if(window.NIGHTFALL_TEXTURES.noise)return window.NIGHTFALL_TEXTURES.noise;
+
+  const canvas=document.createElement('canvas');
+  canvas.width=256;
+  canvas.height=256;
+  const ctx=canvas.getContext('2d');
+
+  ctx.fillStyle='#dedede';
+  ctx.fillRect(0,0,256,256);
+
+  for(let i=0;i<18000;i++){
+    const shade=145+Math.floor(Math.random()*100);
+    const alpha=Math.random()*0.15;
+    ctx.fillStyle=`rgba(${shade},${shade},${shade},${alpha})`;
+    ctx.fillRect(Math.random()*256,Math.random()*256,1.5,1.5);
+  }
+
+  for(let i=0;i<18;i++){
+    ctx.strokeStyle='rgba(90,90,90,0.035)';
+    ctx.lineWidth=1;
+    ctx.beginPath();
+    ctx.moveTo(0,Math.random()*256);
+    ctx.lineTo(256,Math.random()*256);
+    ctx.stroke();
+  }
+
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.wrapS=THREE.RepeatWrapping;
+  texture.wrapT=THREE.RepeatWrapping;
+  texture.repeat.set(2,2);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  window.NIGHTFALL_TEXTURES.noise=texture;
+  return texture;
+}
+
+/* Apply detailed materials to environment objects */
+AFRAME.registerComponent('realistic-surface',{
+  init:function(){
+    const apply=()=>{
+      const mesh=this.el.getObject3D('mesh');
+      if(!mesh)return;
+
+      const texture=createNoiseTexture();
+
+      mesh.traverse(node=>{
+        if(!node.isMesh)return;
+        node.castShadow=true;
+        node.receiveShadow=true;
+
+        const old=node.material;
+        const mat=old.clone();
+        mat.map=texture;
+        mat.bumpMap=texture;
+        mat.bumpScale=0.018;
+        mat.roughness=0.82;
+        mat.metalness=0.04;
+        mat.needsUpdate=true;
+        node.material=mat;
+      });
+    };
+
+    this.el.addEventListener('object3dset',apply);
+    this.el.addEventListener('loaded',apply);
+    setTimeout(apply,100);
+  }
+});
+
 /* JOYSTICK ONLY MOVEMENT */
 AFRAME.registerComponent('joystick-only',{
   schema:{speed:{default:3.5}},
@@ -29,9 +101,11 @@ AFRAME.registerComponent('joystick-only',{
     if(!session || !scene.camera)return;
 
     let x=0,y=0;
+
     for(const source of session.inputSources){
       if(!source.gamepad || source.handedness!=='left')continue;
       const axes=source.gamepad.axes;
+
       if(axes.length>=4){
         x=axes[2]||0;
         y=axes[3]||0;
@@ -71,6 +145,7 @@ AFRAME.registerComponent('game-button',{
   schema:{action:{default:''}},
   init:function(){
     this.el.classList.add('clickable');
+
     this.el.addEventListener('click',()=>{
       if(window.gameAction)window.gameAction(this.data.action);
     });
@@ -95,6 +170,7 @@ AFRAME.registerComponent('monster-ai',{
     if(distance>1.5 && distance<30){
       const direction=new THREE.Vector3(dx,0,dz).normalize();
       const dt=Math.min(delta/1000,0.05);
+
       monster.position.x+=direction.x*this.data.speed*dt;
       monster.position.z+=direction.z*this.data.speed*dt;
       monster.rotation.y=Math.atan2(direction.x,direction.z);
@@ -105,6 +181,10 @@ AFRAME.registerComponent('monster-ai',{
     }
   }
 });
+
+/* =====================================
+   MAIN GAME
+===================================== */
 
 window.addEventListener('DOMContentLoaded',()=>{
 
@@ -136,6 +216,7 @@ window.roundActive=false;
 window.playerRole='survivor';
 
 /* HELPERS */
+
 function box(parent,x,y,z,w,h,d,color,extra=''){
   const el=document.createElement('a-box');
   el.setAttribute('position',`${x} ${y} ${z}`);
@@ -143,7 +224,10 @@ function box(parent,x,y,z,w,h,d,color,extra=''){
   el.setAttribute('height',h);
   el.setAttribute('depth',d);
   el.setAttribute('color',color);
-  el.setAttribute('material',extra||'roughness:0.8');
+  el.setAttribute('material',
+    extra||'roughness:0.82;metalness:0.04');
+  el.setAttribute('realistic-surface','');
+  el.setAttribute('shadow','cast:true;receive:true');
   parent.appendChild(el);
   return el;
 }
@@ -168,8 +252,10 @@ function button(parent,x,y,z,label,action,color='#247bd0',w=3,h=0.8){
   b.setAttribute('height',h);
   b.setAttribute('depth',0.22);
   b.setAttribute('color',color);
-  b.setAttribute('material','metalness:0.1;roughness:0.5');
+  b.setAttribute('material',
+    'metalness:0.25;roughness:0.32');
   b.setAttribute('game-button',`action:${action}`);
+  b.setAttribute('shadow','cast:true;receive:true');
   parent.appendChild(b);
 
   const t=document.createElement('a-text');
@@ -180,6 +266,7 @@ function button(parent,x,y,z,label,action,color='#247bd0',w=3,h=0.8){
   t.setAttribute('width',5);
   t.setAttribute('scale','0.65 0.65 0.65');
   parent.appendChild(t);
+
   return b;
 }
 
@@ -190,9 +277,21 @@ function light(parent,x,y,z,intensity=1.1,distance=18){
     type:'point',
     color:'#ffffff',
     intensity,
-    distance
+    distance,
+    decay:2
   });
   parent.appendChild(l);
+}
+
+function ceilingLight(parent,x,y,z){
+  box(parent,x,y,z,2.5,0.12,1.3,'#ffffff',
+    'emissive:#ffffff;emissiveIntensity:0.65;roughness:0.25');
+  light(parent,x,y-0.3,z,1.5,17);
+}
+
+function wallTrim(parent,x,y,z,w,h,d,color='#9aaebe'){
+  return box(parent,x,y,z,w,h,d,color,
+    'metalness:0.25;roughness:0.45');
 }
 
 function hideAll(){
@@ -227,10 +326,14 @@ function stopTimers(){
   roundTimer=null;
 }
 
-/* MAIN LOBBY */
+/* =====================================
+   MAIN LOBBY
+===================================== */
+
 function buildLobby(){
   const g=lobby;
 
+  /* Floor */
   box(g,0,-0.2,0,34,0.4,28,'#cbd5df');
 
   for(let x=-15;x<=15;x+=3){
@@ -240,33 +343,50 @@ function buildLobby(){
     }
   }
 
+  /* Walls and ceiling */
   box(g,0,4,-14,34,8,0.4,'#e8edf2');
   box(g,-10,4,14,14,8,0.4,'#e8edf2');
   box(g,10,4,14,14,8,0.4,'#e8edf2');
   box(g,-17,4,0,0.4,8,28,'#e8edf2');
-
   box(g,17,4,-5,0.4,8,18,'#e8edf2');
   box(g,17,4,12,0.4,8,4,'#e8edf2');
   box(g,0,8,0,34,0.35,28,'#f5f8fb');
 
-  for(let x=-14;x<=14;x+=7){
-    box(g,x,4,-13.72,4,3,0.08,'#a9c9e4');
-    box(g,x,0.15,-9,3.5,0.15,0.3,'#4b91c9');
+  /* Wall panels */
+  for(let x=-15;x<=15;x+=3){
+    wallTrim(g,x,3.8,-13.76,2.7,6.8,0.06,'#d3dfe9');
+    wallTrim(g,x,0.5,-13.68,2.8,0.15,0.12,'#8ea6ba');
   }
 
+  /* Windows */
+  for(let x=-14;x<=14;x+=7){
+    box(g,x,4,-13.72,4,3,0.08,'#a9c9e4',
+      'metalness:0.2;roughness:0.18');
+    box(g,x,4,-13.65,0.1,3.2,0.12,'#718da5');
+    box(g,x,4,-13.65,4.1,0.1,0.12,'#718da5');
+    box(g,x,2.45,-13.65,4.1,0.1,0.12,'#718da5');
+  }
+
+  /* Ceiling lights */
   for(let x=-12;x<=12;x+=6){
     for(let z=-9;z<=9;z+=6){
-      box(g,x,7.75,z,2.2,0.12,1.2,'#ffffff',
-        'emissive:#ffffff;emissiveIntensity:0.7');
-      light(g,x,7,z,1.5,17);
+      ceilingLight(g,x,7.75,z);
     }
   }
 
-  box(g,0,6.3,-13.65,9,1.7,0.25,'#276da8');
+  /* Ceiling beams */
+  for(let x=-15;x<=15;x+=5){
+    box(g,x,7.65,0,0.12,0.2,27,'#d0dce6');
+  }
+
+  /* Main sign */
+  box(g,0,6.3,-13.65,9,1.7,0.25,'#276da8',
+    'metalness:0.25;roughness:0.35');
   text(g,0,6.15,-13.45,'NIGHTFALL',0.85);
   text(g,0,5.55,-13.4,'VR GAME LOBBY',0.3,'#dceeff');
   text(g,0,5.7,-7.2,'CHOOSE YOUR GAME MODE',0.48,'#245b86');
 
+  /* Game mode displays */
   const modes=[
     {x:-9,label:'CASUAL ESCAPE',action:'casual',color:'#248bce'},
     {x:0,label:'BE THE MONSTER',action:'monster',color:'#9b4ac7'},
@@ -275,36 +395,28 @@ function buildLobby(){
 
   modes.forEach(m=>{
     box(g,m.x,3.1,-7.1,6.5,4.5,0.45,'#b8cbdc');
-    box(g,m.x,3.3,-6.83,5.9,3.8,0.2,m.color);
+    box(g,m.x,3.3,-6.83,5.9,3.8,0.2,m.color,
+      'metalness:0.15;roughness:0.35');
     text(g,m.x,4.7,-6.68,m.label,0.43);
     text(g,m.x,3.9,-6.67,'ENTER',0.35);
     button(g,m.x,2,-6.6,'PLAY',m.action,'#174d83',3.8,0.8);
   });
 
   /* BE THE MONSTER DESK */
-
-  // Desk top
   box(g,-12,1.25,5,5.5,0.35,3.2,'#465767');
-
-  // Desk front
   box(g,-12,0.75,6.35,5.2,0.8,0.2,'#344454');
 
-  // Desk legs
   box(g,-14.2,0.55,4,0.25,1.1,0.25,'#283746');
   box(g,-9.8,0.55,4,0.25,1.1,0.25,'#283746');
   box(g,-14.2,0.55,6,0.25,1.1,0.25,'#283746');
   box(g,-9.8,0.55,6,0.25,1.1,0.25,'#283746');
 
-  // Monitor stand
+  /* Monitor */
   box(g,-12,1.55,4,0.35,0.5,0.35,'#263746');
   box(g,-12,1.8,4,1.5,0.12,0.8,'#263746');
-
-  // Monitor frame
   box(g,-12,2.65,3.95,3.8,2.1,0.3,'#172633');
-
-  // Monitor screen
   box(g,-12,2.68,3.77,3.45,1.75,0.06,'#163e59',
-    'emissive:#0b4168;emissiveIntensity:0.35');
+    'emissive:#0b4168;emissiveIntensity:0.35;roughness:0.2');
 
   text(g,-12,3.25,3.72,'NIGHTFALL',0.35,'#8ed7ff');
   text(g,-12,2.9,3.72,'BE THE MONSTER',0.34,'#ffffff');
@@ -313,7 +425,6 @@ function buildLobby(){
   button(g,-12,2.05,3.65,'ENTER MODE','monster',
     '#913fbd',2.7,0.55);
 
-  // Monitor power light
   const monitorLight=document.createElement('a-sphere');
   monitorLight.setAttribute('position','-10.45 1.95 3.72');
   monitorLight.setAttribute('radius','0.055');
@@ -322,7 +433,7 @@ function buildLobby(){
     'emissive:#48e6a0;emissiveIntensity:1');
   g.appendChild(monitorLight);
 
-  // Small security camera
+  /* Security camera */
   const cameraBody=document.createElement('a-box');
   cameraBody.setAttribute('position','-9.5 2.05 4.1');
   cameraBody.setAttribute('width','0.65');
@@ -331,7 +442,6 @@ function buildLobby(){
   cameraBody.setAttribute('color','#283746');
   g.appendChild(cameraBody);
 
-  // Camera lens
   const cameraLens=document.createElement('a-cylinder');
   cameraLens.setAttribute('position','-9.5 2.05 3.72');
   cameraLens.setAttribute('rotation','90 0 0');
@@ -352,21 +462,19 @@ function buildLobby(){
   box(g,-9.5,1.75,4.1,0.25,0.15,0.25,'#172633');
   text(g,-9.5,2.45,3.75,'CAM',0.16,'#245b86');
 
-  // Cosmetics area
+  /* Cosmetics area */
   box(g,12,1.2,5,2,2.2,2,'#8aa8c0');
   box(g,12,2.4,5,2.2,0.2,2.2,'#d7e5f0');
   text(g,12,3,5,'NIGHTFALL',0.3,'#245b86');
 
-  // Cosmetics room
+  /* Cosmetics room entrance */
   box(g,22,-0.2,5,10,0.4,7,'#cbd5df');
   box(g,22,8,5,10,0.3,7,'#f5f8fb');
   box(g,22,4,1.5,10,8,0.3,'#e8edf2');
   box(g,22,4,8.5,10,8,0.3,'#e8edf2');
 
   for(let x=18;x<=26;x+=4){
-    box(g,x,7.7,5,1.5,0.12,1.3,'#ffffff',
-      'emissive:#ffffff;emissiveIntensity:0.7');
-    light(g,x,7,5,1.2,12);
+    ceilingLight(g,x,7.7,5);
   }
 
   text(g,22,5.7,1.8,'COSMETICS',0.45,'#245b86');
@@ -374,7 +482,10 @@ function buildLobby(){
     '#287bb4',3.5,0.8);
 }
 
-/* COSMETICS ROOM */
+/* =====================================
+   COSMETICS ROOM
+===================================== */
+
 function buildCosmetics(){
   const g=cosmeticsRoom;
 
@@ -385,9 +496,7 @@ function buildCosmetics(){
   box(g,31,4,-1,8,8,0.3,'#e8edf2');
 
   for(let x=29;x<=33;x+=2){
-    light(g,x,7,4,1.4,14);
-    box(g,x,7.7,4,1.2,0.1,1.2,'#ffffff',
-      'emissive:#ffffff;emissiveIntensity:0.7');
+    ceilingLight(g,x,7.7,4);
   }
 
   text(g,31,6,-0.65,'COSMETICS SHOP',0.55,'#245b86');
@@ -406,6 +515,7 @@ function buildCosmetics(){
     ball.setAttribute('position',`${c.x} 3.2 3`);
     ball.setAttribute('radius','0.55');
     ball.setAttribute('color',c.color);
+    ball.setAttribute('material','roughness:0.3;metalness:0.15');
     g.appendChild(ball);
 
     text(g,c.x,4.1,3,c.label,0.3,'#245b86');
@@ -416,7 +526,10 @@ function buildCosmetics(){
   button(g,31,0.8,9,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
 }
 
-/* CASUAL MAP MENU */
+/* =====================================
+   CASUAL MAP MENU
+===================================== */
+
 function buildMapMenu(){
   const g=mapMenu;
 
@@ -439,7 +552,10 @@ function buildMapMenu(){
   button(g,0,0.8,5,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
 }
 
-/* MAP VOTING ROOM */
+/* =====================================
+   MAP VOTING ROOM
+===================================== */
+
 let mapVoteDisplay;
 
 function buildMapVoteRoom(){
@@ -451,9 +567,9 @@ function buildMapVoteRoom(){
   box(g,-10,4,0,0.3,8,18,'#e8edf2');
   box(g,10,4,0,0.3,8,18,'#e8edf2');
 
-  light(g,0,7,0,1.5,20);
-  text(g,0,6,-8.6,'VOTE FOR THE MAP',0.7,'#245b86');
+  for(let x=-6;x<=6;x+=6)ceilingLight(g,x,7.7,0);
 
+  text(g,0,6,-8.6,'VOTE FOR THE MAP',0.7,'#245b86');
   mapVoteDisplay=text(g,0,5,-8.5,'TIME LEFT: 10',0.4,'#247bd0');
 
   const maps=[
@@ -465,6 +581,7 @@ function buildMapVoteRoom(){
 
   maps.forEach(m=>{
     text(g,m.x,4.7,m.z-0.7,m.name,0.32,'#245b86');
+
     const preview=box(g,m.x,3.5,m.z,3.7,1.9,0.15,m.color);
     preview.setAttribute('material','roughness:1');
 
@@ -490,7 +607,10 @@ function buildMapVoteRoom(){
   });
 }
 
-/* GAME TYPE VOTING ROOM */
+/* =====================================
+   GAME TYPE VOTING ROOM
+===================================== */
+
 let typeVoteDisplay;
 
 function buildTypeVoteRoom(){
@@ -502,7 +622,8 @@ function buildTypeVoteRoom(){
   box(g,-10,4,0,0.3,8,18,'#e8edf2');
   box(g,10,4,0,0.3,8,18,'#e8edf2');
 
-  light(g,0,7,0,1.5,20);
+  for(let x=-6;x<=6;x+=6)ceilingLight(g,x,7.7,0);
+
   text(g,0,6,-8.6,'VOTE FOR GAME TYPE',0.65,'#245b86');
   typeVoteDisplay=text(g,0,5,-8.5,'TIME LEFT: 10',0.4,'#247bd0');
 
@@ -527,7 +648,10 @@ function buildTypeVoteRoom(){
   });
 }
 
-/* WAITING LOBBY */
+/* =====================================
+   WAITING LOBBY
+===================================== */
+
 let waitingText;
 
 function buildWaitingRoom(){
@@ -539,11 +663,7 @@ function buildWaitingRoom(){
   box(g,-7,3.5,0,0.3,7,14,'#e8edf2');
   box(g,7,3.5,0,0.3,7,14,'#e8edf2');
 
-  for(let x=-4;x<=4;x+=4){
-    light(g,x,6,0,1.3,15);
-    box(g,x,6.7,0,2,0.1,1.2,'#ffffff',
-      'emissive:#ffffff;emissiveIntensity:0.7');
-  }
+  for(let x=-4;x<=4;x+=4)ceilingLight(g,x,6.7,0);
 
   text(g,0,5.5,-6.65,'WAITING LOBBY',0.7,'#245b86');
   text(g,0,4.6,-6.6,'YOU ARE WAITING FOR THE NEXT ROUND',0.25,'#245b86');
@@ -558,7 +678,10 @@ function buildWaitingRoom(){
   button(g,0,0.8,5,'RETURN TO MAIN LOBBY','back-lobby','#287bb4',4,0.8);
 }
 
-/* RANDOM CHALLENGES */
+/* =====================================
+   RANDOM CHALLENGES
+===================================== */
+
 function buildChallengeRoom(){
   const g=challengeRoom;
 
@@ -567,6 +690,8 @@ function buildChallengeRoom(){
   box(g,0,4,-9,18,8,0.3,'#e8edf2');
   box(g,-9,4,0,0.3,8,18,'#e8edf2');
   box(g,9,4,0,0.3,8,18,'#e8edf2');
+
+  for(let x=-6;x<=6;x+=6)ceilingLight(g,x,7.7,0);
 
   text(g,0,6,-8.6,'RANDOM CHALLENGES',0.65,'#245b86');
   box(g,0,1.5,0,4,0.5,4,'#697d8e');
@@ -586,7 +711,10 @@ function buildChallengeRoom(){
   button(g,0,0.8,7,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
 }
 
-/* MONSTER SELECTION ROOM */
+/* =====================================
+   MONSTER SELECTION ROOM
+===================================== */
+
 function buildMonsterRoom(){
   const g=monsterRoom;
 
@@ -596,7 +724,8 @@ function buildMonsterRoom(){
   box(g,-9,4,0,0.3,8,18,'#e8edf2');
   box(g,9,4,0,0.3,8,18,'#e8edf2');
 
-  for(let x=-6;x<=6;x+=6)light(g,x,7,0,1.3,15);
+  for(let x=-6;x<=6;x+=6)ceilingLight(g,x,7.7,0);
+
   text(g,0,6,-8.6,'BE THE MONSTER',0.65,'#245b86');
 
   const body=document.createElement('a-capsule');
@@ -604,12 +733,14 @@ function buildMonsterRoom(){
   body.setAttribute('radius','0.65');
   body.setAttribute('height','2.4');
   body.setAttribute('color','#6c4b91');
+  body.setAttribute('material','roughness:0.8');
   g.appendChild(body);
 
   const head=document.createElement('a-sphere');
   head.setAttribute('position','0 3.7 -3');
   head.setAttribute('radius','0.7');
   head.setAttribute('color','#7958a1');
+  head.setAttribute('material','roughness:0.7');
   g.appendChild(head);
 
   for(const x of [-0.25,0.25]){
@@ -617,6 +748,8 @@ function buildMonsterRoom(){
     eye.setAttribute('position',`${x} 3.8 -2.4`);
     eye.setAttribute('radius','0.1');
     eye.setAttribute('color','#ffffff');
+    eye.setAttribute('material',
+      'emissive:#ffffff;emissiveIntensity:0.5');
     g.appendChild(eye);
   }
 
@@ -625,7 +758,10 @@ function buildMonsterRoom(){
   button(g,0,0.8,7,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
 }
 
-/* MAP BUILDING */
+/* =====================================
+   MAP BUILDING
+===================================== */
+
 function makeMap(name){
   clearWorld();
   const g=worldRoot;
@@ -637,6 +773,7 @@ function makeMap(name){
     Factory:'#aebbc6'
   };
 
+  /* Main building */
   box(g,0,-0.2,0,60,0.4,60,mapColors[name]||'#cbd5df');
   box(g,0,5,-20,60,10,0.4,'#e5e8e7');
   box(g,0,5,20,60,10,0.4,'#e5e8e7');
@@ -644,16 +781,31 @@ function makeMap(name){
   box(g,30,5,0,0.4,10,40,'#e5e8e7');
   box(g,0,10,0,60,0.3,60,'#f4f4ef');
 
+  /* Wall details */
+  for(let x=-27;x<=27;x+=6){
+    wallTrim(g,x,0.5,-19.72,5.5,0.18,0.12,'#9daab2');
+    wallTrim(g,x,0.5,19.72,5.5,0.18,0.12,'#9daab2');
+  }
+
+  /* Ceiling lights */
   for(let x=-24;x<=24;x+=12){
     for(let z=-12;z<=12;z+=12){
-      box(g,x,9.7,z,3,0.1,2,'#ffffff',
-        'emissive:#ffffff;emissiveIntensity:0.7');
-      light(g,x,8.8,z,1.5,22);
+      ceilingLight(g,x,9.7,z);
+    }
+  }
+
+  /* Structural columns */
+  for(let x=-27;x<=27;x+=18){
+    for(let z=-15;z<=15;z+=15){
+      box(g,x,4.8,z,0.65,9.6,0.65,'#aab5bd');
+      box(g,x,9.4,z,1.1,0.2,1.1,'#8798a5');
+      box(g,x,0.2,z,1.1,0.2,1.1,'#8798a5');
     }
   }
 
   text(g,0,7,-18,name.toUpperCase(),0.7,'#315b7c');
 
+  /* Backrooms */
   if(name==='Backrooms'){
     for(let x=-24;x<=24;x+=8){
       box(g,x,2,0,0.3,4,32,'#d0c18b');
@@ -661,40 +813,81 @@ function makeMap(name){
     for(let z=-12;z<=12;z+=8){
       box(g,0,2,z,48,4,0.3,'#d0c18b');
     }
+
+    /* Wall trim and extra ceiling panels */
+    for(let x=-24;x<=24;x+=8){
+      box(g,x,0.4,-15,7.5,0.15,0.15,'#a99a60');
+      box(g,x,0.4,15,7.5,0.15,0.15,'#a99a60');
+    }
   }
 
+  /* School */
   if(name==='School'){
     for(let x=-20;x<=20;x+=10){
       box(g,x,2,-19.7,3,4,0.2,'#6689aa');
       box(g,x,2,19.7,3,4,0.2,'#6689aa');
     }
+
     for(let x=-20;x<=20;x+=8){
       for(let z=-10;z<=10;z+=8){
         box(g,x,1,z,2.5,0.3,1.5,'#a17d57');
         box(g,x,0.5,z,0.2,1,0.2,'#65798a');
+        box(g,x,1.8,z-0.3,1.5,0.1,0.8,'#d6dfe5');
       }
+    }
+
+    /* Classroom boards */
+    for(let x=-20;x<=20;x+=20){
+      box(g,x,3,-19.4,5,2,0.12,'#315b55');
+      box(g,x,4.1,-19.3,5.2,0.12,0.2,'#9aa9b1');
     }
   }
 
+  /* Grocery Mall */
   if(name==='Grocery Mall'){
     for(let x=-20;x<=20;x+=8){
       box(g,x,1.7,0,2,3.4,15,'#6b9d80');
       box(g,x,3.5,0,2.2,0.15,15,'#e4e9df');
+
+      for(let z=-5;z<=5;z+=5){
+        box(g,x,2.3,z,1.8,0.1,0.15,'#d9e4e6');
+      }
     }
+
     for(let x=-12;x<=12;x+=8){
       box(g,x,1,15,4,2,2,'#6e9eae');
+      box(g,x,2.1,15,4.2,0.15,2.2,'#dce5e9');
     }
+
+    /* Shop signs */
+    text(g,-16,4,-8,'FOOD',0.4,'#ffffff');
+    text(g,0,4,-8,'SUPPLIES',0.4,'#ffffff');
+    text(g,16,4,-8,'MARKET',0.4,'#ffffff');
   }
 
+  /* Factory */
   if(name==='Factory'){
     for(let x=-24;x<=24;x+=12){
       for(let z=-12;z<=12;z+=12){
         box(g,x,4,z,1,8,1,'#748696');
       }
     }
+
     for(let x=-18;x<=18;x+=12){
       box(g,x,1.5,0,4,3,4,'#788d9d');
       box(g,x,3.2,0,4.5,0.3,4.5,'#9eacb5');
+      box(g,x,4,0,0.3,1,0.3,'#526a7d');
+    }
+
+    /* Factory pipes */
+    for(let x=-20;x<=20;x+=10){
+      const pipe=document.createElement('a-cylinder');
+      pipe.setAttribute('position',`${x} 7 -12`);
+      pipe.setAttribute('radius','0.18');
+      pipe.setAttribute('height','25');
+      pipe.setAttribute('color','#82939e');
+      pipe.setAttribute('material','metalness:0.7;roughness:0.3');
+      g.appendChild(pipe);
     }
   }
 
@@ -713,20 +906,46 @@ function makeMap(name){
     monsterBody.setAttribute('radius','0.55');
     monsterBody.setAttribute('height','2');
     monsterBody.setAttribute('color',i===0?'#55436f':'#8b4969');
+    monsterBody.setAttribute('material','roughness:0.9');
     monster.appendChild(monsterBody);
 
     const monsterHead=document.createElement('a-sphere');
     monsterHead.setAttribute('position','0 2.8 0');
     monsterHead.setAttribute('radius','0.55');
     monsterHead.setAttribute('color','#71568c');
+    monsterHead.setAttribute('material','roughness:0.8');
     monster.appendChild(monsterHead);
 
+    /* Eyes */
     for(const x of [-0.2,0.2]){
       const eye=document.createElement('a-sphere');
       eye.setAttribute('position',`${x} 2.9 0.48`);
       eye.setAttribute('radius','0.09');
       eye.setAttribute('color','#ffffff');
+      eye.setAttribute('material',
+        'emissive:#ffffff;emissiveIntensity:0.8');
       monster.appendChild(eye);
+    }
+
+    /* Long arms */
+    for(const x of [-0.65,0.65]){
+      const arm=document.createElement('a-capsule');
+      arm.setAttribute('position',`${x} 1.45 0`);
+      arm.setAttribute('radius','0.19');
+      arm.setAttribute('height','1.6');
+      arm.setAttribute('rotation',`0 0 ${x<0?12:-12}`);
+      arm.setAttribute('color','#55436f');
+      monster.appendChild(arm);
+    }
+
+    /* Legs */
+    for(const x of [-0.25,0.25]){
+      const leg=document.createElement('a-capsule');
+      leg.setAttribute('position',`${x} 0.35 0`);
+      leg.setAttribute('radius','0.2');
+      leg.setAttribute('height','0.9');
+      leg.setAttribute('color','#49395f');
+      monster.appendChild(leg);
     }
   }
 
@@ -736,7 +955,10 @@ function makeMap(name){
   showScreen(mapWorld);
 }
 
-/* VOTING SYSTEM */
+/* =====================================
+   VOTING SYSTEM
+===================================== */
+
 function beginVoting(){
   stopTimers();
   window.roundActive=false;
@@ -773,6 +995,7 @@ function voteMap(name){
 
 function finishMapVote(){
   const entries=Object.entries(mapVotes);
+
   if(entries.length){
     const highest=Math.max(...entries.map(e=>e[1]));
     const winners=entries.filter(e=>e[1]===highest);
@@ -817,6 +1040,7 @@ function voteType(name){
 
 function finishTypeVote(){
   const entries=Object.entries(typeVotes);
+
   if(entries.length){
     const highest=Math.max(...entries.map(e=>e[1]));
     const winners=entries.filter(e=>e[1]===highest);
@@ -829,7 +1053,10 @@ function finishTypeVote(){
   startRound();
 }
 
-/* ROUND SYSTEM */
+/* =====================================
+   ROUND SYSTEM
+===================================== */
+
 function startRound(){
   stopTimers();
   window.roundActive=true;
@@ -855,9 +1082,7 @@ function startRound(){
 function startRoundTimer(){
   roundTimer=setInterval(()=>{
     roundSeconds--;
-    if(roundSeconds<=0){
-      finishRound();
-    }
+    if(roundSeconds<=0)finishRound();
   },1000);
 }
 
@@ -885,7 +1110,10 @@ function finishRound(){
   },2500);
 }
 
-/* CHALLENGES */
+/* =====================================
+   RANDOM CHALLENGES
+===================================== */
+
 const challenges=[
   'Visit the blue room',
   'Find three objects',
@@ -902,7 +1130,10 @@ function pickChallenge(){
   alert('YOUR CHALLENGE:\n\n'+choice);
 }
 
-/* GAME ACTIONS */
+/* =====================================
+   GAME ACTIONS
+===================================== */
+
 window.gameAction=function(action){
 
   if(action==='casual'){
@@ -965,6 +1196,7 @@ window.gameAction=function(action){
       red:'#e34a4a',
       green:'#38b96b'
     };
+
     handColour=colours[colour]||'#258cff';
     alert('Selected '+colour.toUpperCase()+
       '. Cosmetic selection saved for this session.');
@@ -979,6 +1211,7 @@ window.gameAction=function(action){
       'GROCERY MALL':'Grocery Mall',
       'FACTORY':'Factory'
     };
+
     voteMap(names[name]||'Backrooms');
     return;
   }
@@ -991,6 +1224,7 @@ window.gameAction=function(action){
       '2 MONSTERS':'2 Monsters',
       'SHAPESHIFTER':'Shapeshifter'
     };
+
     voteType(names[name]||'Infection');
     return;
   }
@@ -1002,6 +1236,7 @@ window.gameAction=function(action){
       'map-mall':'Grocery Mall',
       'map-factory':'Factory'
     };
+
     selectedMap=mapNames[action]||'Backrooms';
     makeMap(selectedMap);
   }
@@ -1024,8 +1259,17 @@ showScreen(lobby);
 </head>
 
 <body>
+
 <a-scene
-  renderer="antialias:true; colorManagement:true"
+  renderer="
+    antialias:true;
+    colorManagement:true;
+    physicallyCorrectLights:true;
+    toneMapping:ACESFilmic;
+    exposure:1.15;
+    sortObjects:true;
+    shadowMapEnabled:true;
+    shadowMapType:pcfsoft"
   background="color:#b9d9ee"
   vr-mode-ui="enabled:true"
   shadow="type:pcfsoft">
@@ -1041,6 +1285,7 @@ showScreen(lobby);
       look-controls="enabled:true">
     </a-camera>
 
+    <!-- Left controller -->
     <a-entity
       laser-controls="hand: left"
       cursor="rayOrigin: entity; fuse: false"
@@ -1048,6 +1293,7 @@ showScreen(lobby);
       line="color: #ffffff; opacity: 1">
     </a-entity>
 
+    <!-- Right controller -->
     <a-entity
       laser-controls="hand: right"
       cursor="rayOrigin: entity; fuse: false"
@@ -1070,9 +1316,33 @@ showScreen(lobby);
     <a-entity id="worldObjects"></a-entity>
   </a-entity>
 
-  <a-entity light="type:ambient; color:#ffffff; intensity:1.2"></a-entity>
-  <a-entity light="type:directional; color:#ffffff; intensity:0.6"
-    position="-2 8 4">
+  <!-- Bright environmental lighting -->
+  <a-entity light="
+    type:ambient;
+    color:#ffffff;
+    intensity:0.8">
+  </a-entity>
+
+  <a-entity
+    light="
+      type:directional;
+      color:#ffffff;
+      intensity:1.25;
+      castShadow:true;
+      shadowCameraLeft:-35;
+      shadowCameraRight:35;
+      shadowCameraTop:35;
+      shadowCameraBottom:-35;
+      shadowMapWidth:1024;
+      shadowMapHeight:1024"
+    position="-5 12 8">
+  </a-entity>
+
+  <a-entity
+    light="type:hemisphere;
+    color:#ffffff;
+    groundColor:#9baab7;
+    intensity:0.45">
   </a-entity>
 
 </a-scene>
