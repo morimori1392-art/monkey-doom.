@@ -195,9 +195,7 @@ AFRAME.registerComponent('game-button',{
  }
 });
 
-/* TELEPORT MENU
-   Lives in the world (not on your hand). Every time it is opened it appears
-   in front of you, facing you, so either hand can point at it and press. */
+/* GREY TELEPORT MENU */
 AFRAME.registerComponent('mode-panel',{
  schema:{distance:{default:1.1},drop:{default:.1}},
  init(){
@@ -247,17 +245,18 @@ AFRAME.registerComponent('mode-panel',{
    return b;
   };
 
-  add('a-plane',{width:1.04,height:1.34,color:'#2d6a94',position:'0 0 -.006'});
-  add('a-plane',{width:1,height:1.3,color:'#10283b',material:'opacity:.97;transparent:true'});
+  add('a-plane',{width:1.08,height:1.62,color:'#777f87',position:'0 0 -.006'});
+  add('a-plane',{width:1.04,height:1.58,color:'#303840',material:'opacity:.98;transparent:true'});
 
-  label('NIGHTFALL',0,.56,.01,1,16,'#8ed7ff');
-  label('TELEPORT MENU',0,.46,.01,1,18,'#ffffff');
+  label('NIGHTFALL',0,.69,.01,1,16,'#ffffff');
+  label('TELEPORT MENU',0,.58,.01,1,18,'#e0e5e9');
 
-  button(0,.28,.8,.14,'#247bd0','CASUAL ESCAPE','casual');
-  button(0,.1,.8,.14,'#9b4ac7','BE THE MONSTER','monster');
-  button(0,-.08,.8,.14,'#df9b35','CHALLENGES','challenge');
-  button(0,-.26,.8,.14,'#38a06b','MAIN LOBBY','back-lobby');
-  button(0,-.5,.5,.1,'#526b86','CLOSE','close-mode-panel');
+  button(0,.39,.84,.14,'#69737c','CASUAL ESCAPE','casual');
+  button(0,.2,.84,.14,'#59636d','BE THE MONSTER','monster');
+  button(0,.01,.84,.14,'#737d86','CHALLENGES','challenge');
+  button(0,-.18,.84,.14,'#626d76','COSMETICS SHOP','cosmetics-shop');
+  button(0,-.37,.84,.14,'#505b65','MAIN LOBBY','back-lobby');
+  button(0,-.62,.5,.1,'#89929a','CLOSE','close-mode-panel');
  }
 });
 
@@ -440,14 +439,36 @@ let playerColour=localStorage.getItem('nfColour')||'#258cff';
 let playerName=localStorage.getItem('nfName')||'MONKEY';
 let settingsNameText=null,settingsColourText=null;
 
+/* COSMETICS SHOP DATA */
+const cosmetics=[
+ {id:'crown',name:'GOLDEN CROWN',category:'HATS',price:100,color:'#f3c644',type:'crown'},
+ {id:'cap',name:'BLUE CAP',category:'HATS',price:60,color:'#258cff',type:'cap'},
+ {id:'halo',name:'ANGEL HALO',category:'HATS',price:120,color:'#fff0a8',type:'halo'},
+ {id:'glasses',name:'COOL GLASSES',category:'FACE',price:75,color:'#202b38',type:'glasses'},
+ {id:'mask',name:'NIGHT MASK',category:'FACE',price:90,color:'#7652a8',type:'mask'},
+ {id:'headphones',name:'HEADPHONES',category:'EARS',price:110,color:'#e45c78',type:'headphones'},
+ {id:'scarf',name:'WINTER SCARF',category:'CLOTHING',price:80,color:'#38a06b',type:'scarf'},
+ {id:'gold-chain',name:'GOLD CHAIN',category:'CLOTHING',price:150,color:'#e8bd43',type:'chain'}
+];
+
+let ownedCosmetics=JSON.parse(localStorage.getItem('nfOwnedCosmetics')||'["cap"]');
+let equippedCosmetic=localStorage.getItem('nfEquippedCosmetic')||'cap';
+let shopStatusTexts={};
+let shopCoinText=null;
+let shopPreview=null;
+
 function saveShop(){
  localStorage.setItem('nfCoins',shopCoins);
  localStorage.setItem('nfColour',playerColour);
  localStorage.setItem('nfName',playerName);
+ localStorage.setItem('nfOwnedCosmetics',JSON.stringify(ownedCosmetics));
+ localStorage.setItem('nfEquippedCosmetic',equippedCosmetic);
 }
 
 function addCoins(n){
- shopCoins+=n;saveShop();NF.notify('+'+n+' COINS!\nTOTAL: '+shopCoins);
+ shopCoins+=n;saveShop();
+ NF.notify('+'+n+' COINS!\nTOTAL: '+shopCoins);
+ updateShopDisplay();
 }
 
 NF.notify=function(msg,ms=4500){
@@ -521,6 +542,221 @@ function room(g,cx,cz,w,d,hgt,ceilY){
  box(g,cx,hgt/2,cz+d/2,w,hgt,.3,'#e8edf2');
 }
 
+/* COSMETIC ITEM DISPLAY */
+function makeCosmeticModel(parent,item,x,y,z){
+ if(item.type==='crown'){
+  let band=document.createElement('a-torus');
+  band.setAttribute('position',`${x} ${y} ${z}`);
+  band.setAttribute('radius','.28');
+  band.setAttribute('radius-tubular','.055');
+  band.setAttribute('color',item.color);
+  parent.appendChild(band);
+  for(let i=0;i<5;i++){
+   let spike=document.createElement('a-cone');
+   let a=i*Math.PI*2/5;
+   spike.setAttribute('position',`${x+Math.sin(a)*.24} ${y+.13} ${z+Math.cos(a)*.24}`);
+   spike.setAttribute('radius-bottom','.07');
+   spike.setAttribute('radius-top','0');
+   spike.setAttribute('height','.22');
+   spike.setAttribute('color',item.color);
+   parent.appendChild(spike);
+  }
+ }else if(item.type==='cap'){
+  let hat=document.createElement('a-sphere');
+  hat.setAttribute('position',`${x} ${y+.04} ${z}`);
+  hat.setAttribute('radius','.3');
+  hat.setAttribute('scale','1 .42 1');
+  hat.setAttribute('color',item.color);
+  parent.appendChild(hat);
+  box(parent,x,y-.06,z-.23,.48,.06,.25,item.color);
+ }else if(item.type==='halo'){
+  let halo=document.createElement('a-torus');
+  halo.setAttribute('position',`${x} ${y+.18} ${z}`);
+  halo.setAttribute('rotation','90 0 0');
+  halo.setAttribute('radius','.3');
+  halo.setAttribute('radius-tubular','.035');
+  halo.setAttribute('color',item.color);
+  parent.appendChild(halo);
+ }else if(item.type==='glasses'){
+  for(let i=-1;i<=1;i+=2){
+   let lens=document.createElement('a-box');
+   lens.setAttribute('position',`${x+i*.15} ${y} ${z}`);
+   lens.setAttribute('width','.22');
+   lens.setAttribute('height','.14');
+   lens.setAttribute('depth','.055');
+   lens.setAttribute('color',item.color);
+   parent.appendChild(lens);
+  }
+  box(parent,x,y,z,.12,.035,.06,item.color);
+ }else if(item.type==='mask'){
+  let mask=document.createElement('a-box');
+  mask.setAttribute('position',`${x} ${y-.02} ${z}`);
+  mask.setAttribute('width','.48');
+  mask.setAttribute('height','.22');
+  mask.setAttribute('depth','.08');
+  mask.setAttribute('color',item.color);
+  parent.appendChild(mask);
+ }else if(item.type==='headphones'){
+  let band=document.createElement('a-torus');
+  band.setAttribute('position',`${x} ${y+.12} ${z}`);
+  band.setAttribute('radius','.29');
+  band.setAttribute('radius-tubular','.045');
+  band.setAttribute('color',item.color);
+  parent.appendChild(band);
+  for(let i=-1;i<=1;i+=2){
+   let ear=document.createElement('a-box');
+   ear.setAttribute('position',`${x+i*.3} ${y} ${z}`);
+   ear.setAttribute('width','.12');
+   ear.setAttribute('height','.22');
+   ear.setAttribute('depth','.15');
+   ear.setAttribute('color',item.color);
+   parent.appendChild(ear);
+  }
+ }else if(item.type==='scarf'){
+  let scarf=document.createElement('a-torus');
+  scarf.setAttribute('position',`${x} ${y-.12} ${z}`);
+  scarf.setAttribute('radius','.27');
+  scarf.setAttribute('radius-tubular','.09');
+  scarf.setAttribute('color',item.color);
+  parent.appendChild(scarf);
+ }else if(item.type==='chain'){
+  let chain=document.createElement('a-torus');
+  chain.setAttribute('position',`${x} ${y-.2} ${z}`);
+  chain.setAttribute('radius','.25');
+  chain.setAttribute('radius-tubular','.025');
+  chain.setAttribute('color',item.color);
+  parent.appendChild(chain);
+ }
+}
+
+function cosmeticStatus(item){
+ if(!ownedCosmetics.includes(item.id))return item.price+' COINS';
+ return equippedCosmetic===item.id?'EQUIPPED':'OWNED';
+}
+
+function updateShopDisplay(){
+ if(shopCoinText)shopCoinText.setAttribute('value','YOUR COINS: '+shopCoins);
+ cosmetics.forEach(item=>{
+  let t=shopStatusTexts[item.id];
+  if(t)t.setAttribute('value',cosmeticStatus(item));
+ });
+ if(shopPreview){
+  while(shopPreview.firstChild)shopPreview.removeChild(shopPreview.firstChild);
+  let item=cosmetics.find(c=>c.id===equippedCosmetic);
+  if(item)makeCosmeticModel(shopPreview,item,0,2.1,0);
+ }
+}
+
+function buildCosmeticsShop(g){
+ /* WALK-IN HALLWAY FROM THE LOBBY */
+ box(g,22,-.19,5,10,.25,4,'#aebbc6');
+ box(g,22,4,3,10,8,.25,'#d5dce2');
+ box(g,22,4,7,10,8,.25,'#d5dce2');
+ box(g,22,7.9,5,10,.2,4,'#f5f8fb');
+
+ text(g,22,5.7,4.7,'COSMETICS',.35,'#ffffff');
+ text(g,22,5.15,4.7,'SHOP',.35,'#ffffff');
+
+ /* SHOP ROOM FLOOR AND WALLS */
+ box(g,39,-.2,5,24,.4,24,'#c4ccd4');
+ box(g,39,8,5,24,.3,24,'#edf1f4');
+ box(g,39,4,-7,24,8,.3,'#e8edf2');
+ box(g,51,4,5,.3,8,24,'#e8edf2');
+ box(g,39,4,17,24,8,.3,'#e8edf2');
+
+ /* WEST WALL HAS AN OPEN DOORWAY TO THE HALLWAY */
+ box(g,27,4,-2, .3,8,10,'#e8edf2');
+ box(g,27,4,12, .3,8,10,'#e8edf2');
+ box(g,27,7.8,5,.3,.4,4,'#e8edf2');
+
+ for(let x=32;x<=46;x+=7){
+  ceilingLight(g,x,7.7,5);
+ }
+
+ /* SHOP SIGN */
+ box(g,39,6.6,-6.75,9,1.25,.16,'#53616e');
+ text(g,39,6.55,-6.62,'NIGHTFALL COSMETICS',.48,'#ffffff');
+ text(g,39,5.95,-6.62,'HATS • FACE • EARS • CLOTHING',.2,'#dce7ef');
+
+ /* COIN COUNTER */
+ box(g,48,1,5,3.2,1.5,2.2,'#657889');
+ box(g,48,1.85,4.15,2.6,.12,.9,'#8b9ba8');
+ shopCoinText=text(g,48,2.2,4.05,'YOUR COINS: '+shopCoins,.22,'#ffffff');
+
+ /* TWO ROWS OF COSMETIC DISPLAY STANDS */
+ const positions=[
+  {x:31,z:0},{x:36,z:0},{x:41,z:0},{x:46,z:0},
+  {x:31,z:10},{x:36,z:10},{x:41,z:10},{x:46,z:10}
+ ];
+
+ cosmetics.forEach((item,i)=>{
+  const p=positions[i];
+  box(g,p.x,.42,p.z,2.25,.8,2.1,'#657786');
+  box(g,p.x,.86,p.z,2.05,.12,1.9,'#aab8c4');
+  let head=document.createElement('a-sphere');
+  head.setAttribute('position',`${p.x} 1.55 ${p.z}`);
+  head.setAttribute('radius','.48');
+  head.setAttribute('color','#b58d68');
+  g.appendChild(head);
+  makeCosmeticModel(g,item,p.x,2.05,p.z);
+
+  text(g,p.x,2.75,p.z+.85,item.name,.16,'#ffffff');
+  let status=text(g,p.x,2.42,p.z+.85,cosmeticStatus(item),.15,'#ffe28a');
+  shopStatusTexts[item.id]=status;
+
+  button(g,p.x,1.08,p.z+1.25,
+   ownedCosmetics.includes(item.id)?'EQUIP / USE':'BUY',
+   'shop-item-'+item.id,
+   ownedCosmetics.includes(item.id)?'#367d69':'#8b7441',
+   1.8,.38);
+ });
+
+ /* CENTRAL TRY-ON DISPLAY POD */
+ let pod=document.createElement('a-cylinder');
+ pod.setAttribute('position','39 1.05 5');
+ pod.setAttribute('radius','1.35');
+ pod.setAttribute('height','2.1');
+ pod.setAttribute('color','#6b8293');
+ pod.setAttribute('material','opacity:.35;transparent:true;metalness:.5;roughness:.2');
+ g.appendChild(pod);
+
+ let podTop=document.createElement('a-cylinder');
+ podTop.setAttribute('position','39 2.15 5');
+ podTop.setAttribute('radius','1.4');
+ podTop.setAttribute('height','.12');
+ podTop.setAttribute('color','#a9c6d8');
+ g.appendChild(podTop);
+
+ text(g,39,3.2,5,'TRY-ON POD',.3,'#ffffff');
+ text(g,39,2.65,5,'YOUR EQUIPPED ITEM',.16,'#ffffff');
+
+ shopPreview=document.createElement('a-entity');
+ shopPreview.setAttribute('position','39 0 5');
+ g.appendChild(shopPreview);
+
+ /* MIRROR WALL */
+ box(g,49.8,3.4,11, .12,4.8,5,'#344b5e');
+ box(g,49.72,3.4,11, .05,4.3,4.5,'#8bb6ca',
+  'metalness:.75;roughness:.12;opacity:.65;transparent:true');
+ text(g,49.65,6,11,'FITTING MIRROR',.2,'#ffffff');
+
+ /* CATEGORY WALL PANELS */
+ const cats=[
+  {z:-2,label:'HATS',color:'#b58b42'},
+  {z:2,label:'FACE',color:'#5b86a8'},
+  {z:6,label:'EARS',color:'#9a6caa'},
+  {z:10,label:'CLOTHING',color:'#4b987b'}
+ ];
+ cats.forEach(c=>{
+  box(g,50.55,5,c.z, .18,1.1,2.8,c.color);
+  text(g,50.4,5,c.z,c.label,.18,'#ffffff');
+ });
+
+ button(g,39,1.1,15,'RETURN TO LOBBY','back-lobby','#586d7d',4,.7);
+ text(g,39,4.8,15,'THANKS FOR VISITING!',.22,'#ffffff');
+ updateShopDisplay();
+}
+
 const screens=[
  lobby,mapMenu,challengeRoom,monsterRoom,mapWorld,
  mapVoteRoom,typeVoteRoom,waitingRoom,settingsRoom
@@ -585,11 +821,13 @@ function buildLobby(){
   }
  }
 
- /* CLOSED LOBBY WALLS */
+ /* LOBBY WALLS - EAST WALL HAS AN OPENING TO THE COSMETICS HALL */
  box(g,0,4,-14,34,8,.4,'#e8edf2');
  box(g,0,4,14,34,8,.4,'#e8edf2');
  box(g,-17,4,0,.4,8,28,'#e8edf2');
- box(g,17,4,0,.4,8,28,'#e8edf2');
+ box(g,17,4,-5.5,.4,8,17,'#e8edf2');
+ box(g,17,4,10.5,.4,8,7,'#e8edf2');
+ box(g,17,7.8,5,.4,.4,4,'#e8edf2');
  box(g,0,8,0,34,.35,28,'#f5f8fb');
 
  for(let x=-12;x<=12;x+=6){
@@ -671,6 +909,14 @@ function buildLobby(){
  roundButton(-10.8,2.55,-10.8,'PLAY','monster','#38b96b');
 
  text(g,0,3.2,12.6,'PRESS X FOR THE TELEPORT MENU',.3,'#245b86');
+
+ /* SHOP ENTRANCE SIGN */
+ box(g,17.15,5.8,5, .15,1.5,3.6,'#526b7d');
+ text(g,17.05,5.95,5,'COSMETICS',.24,'#ffffff');
+ text(g,17.05,5.5,5,'SHOP →',.22,'#ffffff');
+
+ /* BUILD THE WALK-IN SHOP INSIDE THE LOBBY WORLD */
+ buildCosmeticsShop(g);
 }
 
 function buildMapMenu(){
@@ -1041,6 +1287,32 @@ function teleportTo(screen,x,z,message){
  NF.notify(message,2500);
 }
 
+/* COSMETIC PURCHASE AND EQUIP */
+function useShopItem(id){
+ const item=cosmetics.find(c=>c.id===id);
+ if(!item)return;
+
+ if(ownedCosmetics.includes(id)){
+  equippedCosmetic=id;
+  saveShop();
+  updateShopDisplay();
+  NF.notify('EQUIPPED: '+item.name);
+  return;
+ }
+
+ if(shopCoins<item.price){
+  NF.notify('NOT ENOUGH COINS!\nYOU NEED '+item.price+' COINS.');
+  return;
+ }
+
+ shopCoins-=item.price;
+ ownedCosmetics.push(id);
+ equippedCosmetic=id;
+ saveShop();
+ updateShopDisplay();
+ NF.notify('PURCHASED '+item.name+'!\nNOW EQUIPPED.');
+}
+
 /* BUTTON ACTIONS */
 window.gameAction=function(a){
  if(a.startsWith('owner-')||a.startsWith('ban-time-'))return ownerAction(a);
@@ -1050,6 +1322,23 @@ window.gameAction=function(a){
  if(a==='casual')return teleportTo(mapMenu,0,6,'TELEPORTED TO CASUAL ESCAPE');
  if(a==='monster')return teleportTo(monsterRoom,0,7,'TELEPORTED TO MONSTER MODE');
  if(a==='challenge')return teleportTo(challengeRoom,0,7,'TELEPORTED TO CHALLENGES');
+
+ if(a==='cosmetics-shop'){
+  closeModePanel();
+  stopTimers();
+  window.roundActive=false;
+  window.challengeSeated=false;
+  challengePlayerSeated=false;
+  $('#cam').setAttribute('position','0 1.6 0');
+  showScreen(lobby);
+  resetPlayer(31,0,5);
+  updateShopDisplay();
+  return NF.notify('WELCOME TO THE COSMETICS SHOP!',3000);
+ }
+
+ if(a.startsWith('shop-item-')){
+  return useShopItem(a.replace('shop-item-',''));
+ }
 
  if(a==='start-voting'||a==='choose-map')return beginVoting();
 
@@ -1135,6 +1424,7 @@ buildSettingsRoom();
 
 showScreen(lobby);
 updateSelectedPlayerText();
+updateShopDisplay();
 
 setTimeout(()=>{
  if(!localStorage.getItem('nfWelcomeReward')){
