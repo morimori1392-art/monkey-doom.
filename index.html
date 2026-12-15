@@ -10,9 +10,9 @@
 
 <script>
 const FLOOR_HEIGHT=1.2;
-const PLAYER_GROUND_Y=0.2;
+const PLAYER_GROUND_Y=1.2;
 
-// FIXED GORILLA TAG STYLE MOVEMENT
+// NO-SLIDING GORILLA TAG MOVEMENT
 AFRAME.registerComponent('gtag-movement',{
   schema:{
     pushMultiplier:{default:2.2},
@@ -34,7 +34,6 @@ AFRAME.registerComponent('gtag-movement',{
 
       const world=new THREE.Vector3();
       hand.object3D.getWorldPosition(world);
-
       const current=world.clone();
 
       if(!this.previousHands[index]){
@@ -44,32 +43,23 @@ AFRAME.registerComponent('gtag-movement',{
 
       const previous=this.previousHands[index];
       const movement=current.clone().sub(previous);
-
       this.previousHands[index]=current;
 
-      // Ignore tracking jumps
       if(movement.length()>0.2)return;
 
-      // Only move when hand touches the floor area
       const touchingFloor=
         world.y<=FLOOR_HEIGHT+0.2 &&
         world.y>=FLOOR_HEIGHT-0.45;
 
       if(!touchingFloor)return;
 
-      // Horizontal movement only
       const horizontal=new THREE.Vector3(
-        -movement.x,
-        0,
-        -movement.z
+        -movement.x,0,-movement.z
       );
 
-      // Convert movement into player direction
       horizontal.applyQuaternion(player.quaternion);
-
       horizontal.multiplyScalar(this.data.pushMultiplier);
 
-      // Limit movement speed per frame
       const distance=horizontal.length();
 
       if(distance>this.data.maxPushPerFrame){
@@ -82,17 +72,10 @@ AFRAME.registerComponent('gtag-movement',{
       player.position.z+=horizontal.z;
     });
 
-    // No vertical movement or flying
     player.position.y=PLAYER_GROUND_Y;
 
-    // Map boundaries
-    player.position.x=THREE.MathUtils.clamp(
-      player.position.x,-58,58
-    );
-
-    player.position.z=THREE.MathUtils.clamp(
-      player.position.z,-58,58
-    );
+    player.position.x=THREE.MathUtils.clamp(player.position.x,-58,58);
+    player.position.z=THREE.MathUtils.clamp(player.position.z,-58,58);
   }
 });
 
@@ -260,7 +243,7 @@ function showScreen(id){
   });
 
   const player=document.getElementById('player');
-  player.setAttribute('position','0 0.2 12');
+  player.setAttribute('position',`0 ${PLAYER_GROUND_Y} 12`);
 
   const movement=player.components['gtag-movement'];
   if(movement){
@@ -564,7 +547,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   <a-entity id="mall" visible="false"></a-entity>
   <a-entity id="otherFactory" visible="false"></a-entity>
 
-  <a-entity id="player" position="0 0.2 12" gtag-movement>
+  <a-entity id="player" position="0 1.2 12" gtag-movement>
     <a-camera id="camera" position="0 1.6 0">
       <a-cursor color="white"
         raycaster="objects:.clickable; far:12">
