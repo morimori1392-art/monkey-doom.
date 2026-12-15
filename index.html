@@ -2,151 +2,246 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NIGHTFALL VR</title>
-  <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
-  <style>
-    body { margin: 0; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NIGHTFALL VR</title>
+<script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
+<style>
+body { margin: 0; }
+</style>
 
-  <script>
-    AFRAME.registerComponent('joystick-movement', {
-      schema: {
-        speed: { default: 3.5 }
-      },
+<script>
+AFRAME.registerComponent('joystick-only', {
+  schema: { speed: { default: 3.5 } },
 
-      tick: function (time, delta) {
-        const scene = this.el.sceneEl;
-        const session = scene.renderer.xr.getSession();
+  tick: function(time, delta) {
+    const scene = this.el.sceneEl;
+    const session = scene.renderer.xr.getSession();
 
-        if (!session || !scene.camera) return;
+    if (!session || !scene.camera) return;
 
-        let moveX = 0;
-        let moveY = 0;
+    let x = 0;
+    let y = 0;
 
-        for (const source of session.inputSources) {
-          if (!source.gamepad || source.handedness !== 'left') continue;
+    for (const source of session.inputSources) {
+      if (!source.gamepad || source.handedness !== 'left') continue;
 
-          const axes = source.gamepad.axes;
-          if (axes.length >= 4) {
-            moveX = axes[2] || 0;
-            moveY = axes[3] || 0;
-          } else if (axes.length >= 2) {
-            moveX = axes[0] || 0;
-            moveY = axes[1] || 0;
-          }
-        }
-
-        const deadzone = 0.15;
-        if (Math.abs(moveX) < deadzone) moveX = 0;
-        if (Math.abs(moveY) < deadzone) moveY = 0;
-
-        const camera = scene.camera;
-        const forward = new THREE.Vector3();
-        camera.getWorldDirection(forward);
-        forward.y = 0;
-        forward.normalize();
-
-        const right = new THREE.Vector3()
-          .crossVectors(forward, new THREE.Vector3(0, 1, 0))
-          .normalize();
-
-        const movement = new THREE.Vector3()
-          .addScaledVector(right, moveX)
-          .addScaledVector(forward, -moveY);
-
-        if (movement.length() > 1) movement.normalize();
-
-        const seconds = Math.min(delta / 1000, 0.05);
-        this.el.object3D.position.addScaledVector(
-          movement,
-          this.data.speed * seconds
-        );
+      const axes = source.gamepad.axes;
+      if (axes.length >= 4) {
+        x = axes[2] || 0;
+        y = axes[3] || 0;
+      } else if (axes.length >= 2) {
+        x = axes[0] || 0;
+        y = axes[1] || 0;
       }
-    });
-  </script>
+    }
+
+    if (Math.abs(x) < 0.15) x = 0;
+    if (Math.abs(y) < 0.15) y = 0;
+
+    const camera = scene.camera;
+    const forward = new THREE.Vector3();
+    camera.getWorldDirection(forward);
+    forward.y = 0;
+    forward.normalize();
+
+    const right = new THREE.Vector3()
+      .crossVectors(forward, new THREE.Vector3(0, 1, 0))
+      .normalize();
+
+    const movement = new THREE.Vector3()
+      .addScaledVector(right, x)
+      .addScaledVector(forward, -y);
+
+    if (movement.length() > 1) movement.normalize();
+
+    const dt = Math.min(delta / 1000, 0.05);
+
+    // Direct movement: no momentum or arm physics.
+    this.el.object3D.position.x += movement.x * this.data.speed * dt;
+    this.el.object3D.position.z += movement.z * this.data.speed * dt;
+  }
+});
+
+AFRAME.registerComponent('monster-ai', {
+  schema: {
+    speed: { default: 1.8 },
+    range: { default: 25 }
+  },
+
+  init: function() {
+    this.phase = Math.random() * 6;
+    this.leftLeg = this.el.querySelector('.left-leg');
+    this.rightLeg = this.el.querySelector('.right-leg');
+    this.leftArm = this.el.querySelector('.left-arm');
+    this.rightArm = this.el.querySelector('.right-arm');
+  },
+
+  tick: function(time, delta) {
+    const player = document.querySelector('#player');
+    if (!player) return;
+
+    const p = player.object3D.position;
+    const m = this.el.object3D.position;
+
+    const dx = p.x - m.x;
+    const dz = p.z - m.z;
+    const distance = Math.sqrt(dx * dx + dz * dz);
+    const dt = Math.min(delta / 1000, 0.05);
+
+    const chasing = distance < this.data.range && distance > 1.5;
+
+    if (chasing) {
+      this.el.object3D.rotation.y = Math.atan2(dx, dz);
+      m.x += dx / distance * this.data.speed * dt;
+      m.z += dz / distance * this.data.speed * dt;
+    }
+
+    const swing = chasing
+      ? Math.sin(time * 0.012 + this.phase)
+      : 0;
+
+    if (this.leftLeg) this.leftLeg.object3D.rotation.x = swing * 0.8;
+    if (this.rightLeg) this.rightLeg.object3D.rotation.x = -swing * 0.8;
+    if (this.leftArm) this.leftArm.object3D.rotation.x = -swing * 0.65;
+    if (this.rightArm) this.rightArm.object3D.rotation.x = swing * 0.65;
+  }
+});
+</script>
 </head>
 
 <body>
 <a-scene
-  background="color: #17191d"
-  renderer="colorManagement: true; physicallyCorrectLights: true"
+  background="color: #080a0d"
+  fog="type: exponential; color: #101317; density: 0.035"
+  renderer="colorManagement: true; physicallyCorrectLights: true; shadows: true"
   shadow="type: pcfsoft">
 
-  <a-assets>
-    <a-mixin id="wall" material="color: #55565a; roughness: 0.9"></a-mixin>
-  </a-assets>
-
-  <!-- Lighting -->
-  <a-entity light="type: ambient; intensity: 0.45"></a-entity>
-  <a-entity light="type: directional; intensity: 0.7"
-            position="-3 8 4"></a-entity>
+  <a-entity light="type: ambient; intensity: 0.25"></a-entity>
+  <a-entity light="type: directional; intensity: 0.5; castShadow: true"
+            position="-4 9 5"></a-entity>
 
   <!-- Factory floor -->
-  <a-box position="0 -0.15 0"
-         width="35" height="0.3" depth="35"
-         color="#454545"></a-box>
+  <a-box position="0 -0.15 0" width="35" height="0.3" depth="35"
+         color="#292d30"></a-box>
 
-  <!-- Factory walls -->
-  <a-box mixin="wall" position="0 2 -17"
-         width="35" height="4" depth="0.4"></a-box>
-  <a-box mixin="wall" position="0 2 17"
-         width="35" height="4" depth="0.4"></a-box>
-  <a-box mixin="wall" position="-17 2 0"
-         width="0.4" height="4" depth="35"></a-box>
-  <a-box mixin="wall" position="17 2 0"
-         width="0.4" height="4" depth="35"></a-box>
+  <!-- Walls -->
+  <a-box position="0 2 -17" width="35" height="4" depth="0.4"
+         color="#25282b"></a-box>
+  <a-box position="0 2 17" width="35" height="4" depth="0.4"
+         color="#25282b"></a-box>
+  <a-box position="-17 2 0" width="0.4" height="4" depth="35"
+         color="#25282b"></a-box>
+  <a-box position="17 2 0" width="0.4" height="4" depth="35"
+         color="#25282b"></a-box>
 
-  <!-- Factory machinery -->
+  <!-- Machinery -->
   <a-box position="-5 1 0" width="3" height="2" depth="3"
          color="#30363b"></a-box>
   <a-box position="5 1 -5" width="4" height="2" depth="3"
          color="#30363b"></a-box>
   <a-cylinder position="0 1 7" radius="1.2" height="2"
-              color="#777777"></a-cylinder>
+              color="#555b5e"></a-cylinder>
 
-  <!-- Red warning lights -->
-  <a-entity light="type: point; color: red; intensity: 1.5; distance: 9"
+  <!-- Warning lights -->
+  <a-entity light="type: point; color: red; intensity: 2; distance: 13"
             position="0 3 -5"></a-entity>
-  <a-sphere position="0 3 -5" radius="0.18"
-            material="color: red; emissive: red"></a-sphere>
+  <a-sphere position="0 3 -5" radius="0.16"
+    material="color: red; emissive: red; emissiveIntensity: 2"></a-sphere>
 
-  <!-- Player rig -->
+  <!-- APE MONSTER -->
+  <a-entity id="apeMonster" position="-8 0 -7"
+            monster-ai="speed: 1.9; range: 25">
+
+    <a-entity position="0 1.15 0">
+      <a-sphere radius="0.48" scale="1 1.25 0.65"
+                color="#17191a"></a-sphere>
+    </a-entity>
+
+    <a-entity position="0 2.12 0.05">
+      <a-sphere radius="0.36" scale="1 1.1 0.95"
+                color="#171819"></a-sphere>
+      <a-sphere position="-0.14 0.04 0.34" radius="0.055"
+        material="color: red; emissive: red"></a-sphere>
+      <a-sphere position="0.14 0.04 0.34" radius="0.055"
+        material="color: red; emissive: red"></a-sphere>
+      <a-sphere position="0 -0.12 0.3" radius="0.17"
+                color="#38302c"></a-sphere>
+    </a-entity>
+
+    <a-entity class="left-arm" position="-0.53 1.55 0">
+      <a-cylinder radius="0.17" height="0.95"
+        position="0 -0.38 0" color="#17191a"></a-cylinder>
+    </a-entity>
+    <a-entity class="right-arm" position="0.53 1.55 0">
+      <a-cylinder radius="0.17" height="0.95"
+        position="0 -0.38 0" color="#17191a"></a-cylinder>
+    </a-entity>
+
+    <a-entity class="left-leg" position="-0.22 0.58 0">
+      <a-cylinder radius="0.16" height="0.85"
+        position="0 -0.22 0" color="#17191a"></a-cylinder>
+    </a-entity>
+    <a-entity class="right-leg" position="0.22 0.58 0">
+      <a-cylinder radius="0.16" height="0.85"
+        position="0 -0.22 0" color="#17191a"></a-cylinder>
+    </a-entity>
+  </a-entity>
+
+  <!-- BABOON MONSTER -->
+  <a-entity id="baboonMonster" position="9 0 -10"
+            monster-ai="speed: 2.2; range: 28">
+
+    <a-entity position="0 1.05 0">
+      <a-sphere radius="0.44" scale="1 1.2 0.7"
+                color="#34221d"></a-sphere>
+    </a-entity>
+
+    <a-entity position="0 1.95 0.1">
+      <a-sphere radius="0.36" scale="1 1.1 0.9"
+                color="#39241f"></a-sphere>
+      <a-sphere position="0 -0.06 0.28" radius="0.23"
+                scale="0.85 1.1 0.7" color="#63352e"></a-sphere>
+      <a-sphere position="-0.14 0.06 0.32" radius="0.055"
+        material="color: orange; emissive: orange"></a-sphere>
+      <a-sphere position="0.14 0.06 0.32" radius="0.055"
+        material="color: orange; emissive: orange"></a-sphere>
+      <a-sphere position="0 -0.2 0.35" radius="0.16"
+                color="#171011"></a-sphere>
+    </a-entity>
+
+    <a-entity class="left-arm" position="-0.48 1.4 0">
+      <a-cylinder radius="0.14" height="0.82"
+        position="0 -0.34 0" color="#34221d"></a-cylinder>
+    </a-entity>
+    <a-entity class="right-arm" position="0.48 1.4 0">
+      <a-cylinder radius="0.14" height="0.82"
+        position="0 -0.34 0" color="#34221d"></a-cylinder>
+    </a-entity>
+
+    <a-entity class="left-leg" position="-0.2 0.55 0">
+      <a-cylinder radius="0.15" height="0.8"
+        position="0 -0.2 0" color="#34221d"></a-cylinder>
+    </a-entity>
+    <a-entity class="right-leg" position="0.2 0.55 0">
+      <a-cylinder radius="0.15" height="0.8"
+        position="0 -0.2 0" color="#34221d"></a-cylinder>
+    </a-entity>
+  </a-entity>
+
+  <!-- PLAYER: joystick movement only -->
   <a-entity id="player" position="0 0 10"
-            joystick-movement="speed: 3.5">
-
+            joystick-only="speed: 3.5">
     <a-camera position="0 1.6 0"
-              look-controls="pointerLockEnabled: false">
-    </a-camera>
-
-    <!-- VR hands -->
-    <a-entity id="leftHand"
-              laser-controls="hand: left"
-              hand-tracking-controls="hand: left">
-      <a-sphere radius="0.09" color="#168cff"></a-sphere>
-    </a-entity>
-
-    <a-entity id="rightHand"
-              laser-controls="hand: right"
-              hand-tracking-controls="hand: right">
-      <a-sphere radius="0.09" color="#ff3030"></a-sphere>
-    </a-entity>
+              look-controls="pointerLockEnabled: false"></a-camera>
+    <a-entity laser-controls="hand: left"></a-entity>
+    <a-entity laser-controls="hand: right"></a-entity>
   </a-entity>
 
-  <!-- Enter VR -->
-  <a-entity position="0 0.2 -3">
-    <a-text value="NIGHTFALL"
-            align="center"
-            width="8"
-            color="#ff3333"
-            position="0 2 0"></a-text>
-    <a-text value="FACTORY"
-            align="center"
-            width="5"
-            color="white"
-            position="0 1.5 0"></a-text>
-  </a-entity>
+  <a-text value="NIGHTFALL" position="0 3 -4"
+          align="center" color="#d71919" width="8"></a-text>
+  <a-text value="THE FACTORY" position="0 2.5 -4"
+          align="center" color="#aaaaaa" width="4"></a-text>
 
 </a-scene>
 </body>
