@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -274,13 +275,11 @@ const mapMenu=$('#mapMenu');
 const challengeRoom=$('#challengeRoom');
 const monsterRoom=$('#monsterRoom');
 const mapWorld=$('#mapWorld');
-const cosmeticsRoom=$('#cosmeticsRoom');
 const worldRoot=$('#worldObjects');
 const mapVoteRoom=$('#mapVoteRoom');
 const typeVoteRoom=$('#typeVoteRoom');
 const waitingRoom=$('#waitingRoom');
 const mirrorRoom=$('#mirrorRoom');
-const secretRoom=$('#secretRoom');
 const settingsRoom=$('#settingsRoom');
 const hud=$('#hud');
 
@@ -608,7 +607,7 @@ function room(g,cx,cz,w,d,hgt,ceilY){
 
 const screens=[
  lobby,mapMenu,challengeRoom,monsterRoom,mapWorld,
- mapVoteRoom,typeVoteRoom,waitingRoom,secretRoom,settingsRoom
+ mapVoteRoom,typeVoteRoom,waitingRoom,settingsRoom
 ];
 
 NF.solids=()=>current===mapWorld?(worldRoot.__solids||[]):(current.__solids||[]);
@@ -617,14 +616,7 @@ function showScreen(s){
  modePanelOpen=false;
  modePanel.setAttribute('visible',false);
  screens.forEach(x=>x.setAttribute('visible',false));
-
- if(s===cosmeticsRoom){
-  lobby.setAttribute('visible',true);
-  cosmeticsRoom.setAttribute('visible',true);
- }else{
-  cosmeticsRoom.setAttribute('visible',false);
-  s.setAttribute('visible',true);
- }
+ s.setAttribute('visible',true);
  current=s;
 }
 
@@ -735,19 +727,18 @@ function buildLobby(){
   button(g,m.x,2,-6.6,'PLAY',m.action,'#174d83',3.8,.8);
  });
 
- /* MAIN LOBBY COMPUTER */
- box(g,-12,.65,-10.5,2.8,.18,1.5,'#465767');
- box(g,-12,1.15,-10.5,2.5,.85,1.25,'#344454');
- box(g,-12,1.85,-11.05,1.8,1.3,.16,'#172633');
- box(g,-12,1.85,-10.94,1.6,1.1,.04,'#163e59',
+ /* VISIBLE MAIN LOBBY COMPUTER */
+ box(g,-10,.65,8.5,3.8,.18,2,'#465767');
+ box(g,-10,1.35,7.75,2.9,1.25,.18,'#344454');
+ box(g,-10,1.35,7.63,2.65,1.02,.04,'#163e59',
   'emissive:#0b4168;emissiveIntensity:.4');
- text(g,-12,2.16,-10.9,'NIGHTFALL',.19,'#8ed7ff');
- text(g,-12,1.91,-10.9,'PLAYER COMPUTER',.12,'#ffffff');
+ text(g,-10,1.65,7.68,'NIGHTFALL',.22,'#8ed7ff');
+ text(g,-10,1.28,7.68,'PLAYER COMPUTER',.13,'#ffffff');
 
- button(g,-12.5,1.55,-10.78,'DAILY','daily','#d18a2e',.62,.25);
- button(g,-11.83,1.55,-10.78,'NAME','settings-name','#287bb4',.62,.25);
- button(g,-12.5,1.22,-10.78,'COLOUR','settings-colour','#287bb4',.62,.25);
- button(g,-11.83,1.22,-10.78,'RESET','settings-reset','#8c6b83',.62,.25);
+ button(g,-10.85,.9,8.35,'DAILY REWARDS','daily','#d18a2e',1.55,.3);
+ button(g,-9.15,.9,8.35,'SETTINGS','settings-menu','#287bb4',1.55,.3);
+ button(g,-10.85,.9,9.05,'COLOUR','settings-colour','#287bb4',1.25,.3);
+ button(g,-9.15,.9,9.05,'RESET','settings-reset','#8c6b83',1.25,.3);
 
  function mapPicture(x,y,z,label,color,kind){
   box(g,x,y,z,1.05,.78,.12,'#263b4d');
@@ -802,23 +793,19 @@ function buildLobby(){
  for(let x=19;x<=25;x+=3)ceilingLight(g,x,7.75,5);
  text(g,22,3.4,4.7,'COSMETICS ROOM',.28,'#245b86');
  text(g,22,2.9,4.7,'WALK THIS WAY',.2,'#287bb4');
-
- box(g,16.7,2.2,5,.12,3,2.2,'#9daebc');
- text(g,16.2,3.9,5,'?',.6,'#245b86');
- button(g,14.7,1.4,7,'SECRET','secret','#586b7d',1.7,.55);
 }
 
-/* COSMETICS ROOM WITH MIRROR */
+/* COSMETICS ROOM: BUILT INTO LOBBY SO IT IS WALKABLE */
 function buildCosmetics(){
- let g=cosmeticsRoom;
+ let g=lobby;
 
  box(g,31,-.2,5,8,.4,12,'#cbd5df');
  box(g,31,8,5,8,.3,12,'#f5f8fb');
  box(g,31,4,-1,8,8,.3,'#e8edf2');
  box(g,31,4,11,8,8,.3,'#e8edf2');
  box(g,35,4,5,.3,8,12,'#e8edf2');
- box(g,27,4,-.5,.3,8,1);
- box(g,27,4,8.5,.3,8,5);
+ box(g,27,4,-.5,.3,8,1,'#e8edf2');
+ box(g,27,4,8.5,.3,8,5,'#e8edf2');
 
  for(let x=29;x<=33;x+=2)ceilingLight(g,x,7.7,4);
 
@@ -990,24 +977,6 @@ function buildMonsterRoom(){
 }
 
 function buildMirrorRoom(){}
-
-function buildSecretRoom(){
- let g=secretRoom;
- room(g,50,0,12,12,7,7);
- text(g,50,5.8,-5.6,'SECRET HIDEOUT',.65,'#245b86');
- text(g,50,4.8,-5.5,'YOU FOUND THE HIDDEN ROOM!',.35,'#9b4ac7');
- let egg=document.createElement('a-sphere');
- egg.setAttribute('position','50 2 0');
- egg.setAttribute('radius','.8');
- egg.setAttribute('color','#ffd43b');
- egg.setAttribute('material','metalness:.5;roughness:.2');
- g.appendChild(egg);
- text(g,50,3.2,0,'GOLDEN EASTER EGG',.3,'#245b86');
- button(g,50,.8,4,'CLAIM 50 COINS','secret-claim','#d18a2e',3,.8);
- button(g,50,.8,9,'BACK TO LOBBY','back-lobby','#287bb4',3,.8);
-}
-
-function buildSettingsRoom(){}
 
 /* MAPS */
 function makeMap(name){
@@ -1241,6 +1210,18 @@ function changeColour(){
  NF.notify('PLAYER COLOUR UPDATED');
 }
 
+function buildSettingsRoom(){
+ let g=settingsRoom;
+ room(g,0,0,16,14,7,7);
+ text(g,0,5.7,-6.7,'PLAYER SETTINGS',.65,'#245b86');
+ settingsNameText=text(g,0,4.8,-6.6,'NAME: '+playerName,.35,'#245b86');
+ settingsColourText=text(g,0,4.2,-6.6,'COLOUR: '+playerColour.toUpperCase(),.3,'#245b86');
+ button(g,-3,2.8,-5.8,'CHANGE NAME','settings-name','#287bb4',3,.7);
+ button(g,3,2.8,-5.8,'CHANGE COLOUR','settings-colour','#9b4ac7',3,.7);
+ button(g,0,1.5,-5.8,'RESET NAME','settings-reset','#8c6b83',3,.7);
+ button(g,0,.8,5,'BACK TO LOBBY','back-lobby','#287bb4',3,.7);
+}
+
 /* BUTTON ACTIONS */
 window.gameAction=function(a){
  if(a.startsWith('owner-')||a.startsWith('ban-time-'))return ownerAction(a);
@@ -1251,12 +1232,6 @@ window.gameAction=function(a){
   return;
  }
 
- /*
-  GAME MODE TELEPORTS
-  CASUAL: teleport to the map selection room.
-  MONSTER: teleport to the monster room.
-  CHALLENGE: teleport to the challenge room.
- */
  if(a==='casual'){
   stopTimers();
   window.roundActive=false;
@@ -1328,19 +1303,12 @@ window.gameAction=function(a){
   return;
  }
 
- if(a==='cosmetics'){
-  showScreen(cosmeticsRoom);
-  updateShopText();
-  return;
- }
-
  if(a==='back-lobby')return returnToLobby();
  if(a==='daily')return claimDailyReward();
- if(a==='mirror')return NF.notify('THE MIRROR IS INSIDE THE COSMETICS ROOM.');
- if(a==='secret'){resetPlayer(50,0,7);showScreen(secretRoom);return;}
- if(a==='secret-claim'){
-  if(localStorage.getItem('nfSecretClaimed'))return NF.notify('YOU ALREADY FOUND THIS REWARD!');
-  localStorage.setItem('nfSecretClaimed','yes');return addCoins(50);
+ if(a==='settings-menu'){
+  showScreen(settingsRoom);
+  resetPlayer(0,0,7);
+  return;
  }
 
  if(a==='settings-name')return changeName();
@@ -1352,6 +1320,7 @@ window.gameAction=function(a){
    let tag=previewMonkey.querySelector('a-text');
    if(tag)tag.setAttribute('value',playerName);
   }
+  if(mirrorNameTag)mirrorNameTag.setAttribute('value',playerName);
   return NF.notify('NAME RESET');
  }
 
@@ -1405,7 +1374,6 @@ buildMapVoteRoom();
 buildTypeVoteRoom();
 buildWaitingRoom();
 buildMirrorRoom();
-buildSecretRoom();
 buildSettingsRoom();
 
 showScreen(lobby);
@@ -1465,11 +1433,8 @@ player.appendChild(ownerTag);
    raycaster="objects:.clickable;far:20;showLine:true"
    line="color:#ffffff;opacity:.6">
    <a-sphere class="hand-ball" radius=".05" color="#258cff"></a-sphere>
-
-   <!-- GAME MODE PANEL: X BUTTON -->
    <a-entity id="modePanel" mode-panel visible="false"></a-entity>
 
-   <!-- OWNER PANEL: Y BUTTON -->
    <a-entity id="ownerPanel" visible="false"
     position="0 .10 -.22"
     rotation="0 0 0"
@@ -1572,12 +1537,10 @@ player.appendChild(ownerTag);
  <a-entity id="mapMenu" visible="false"></a-entity>
  <a-entity id="challengeRoom" visible="false"></a-entity>
  <a-entity id="monsterRoom" visible="false"></a-entity>
- <a-entity id="cosmeticsRoom" visible="false"></a-entity>
  <a-entity id="mapVoteRoom" visible="false"></a-entity>
  <a-entity id="typeVoteRoom" visible="false"></a-entity>
  <a-entity id="waitingRoom" visible="false"></a-entity>
  <a-entity id="mirrorRoom" visible="false"></a-entity>
- <a-entity id="secretRoom" visible="false"></a-entity>
  <a-entity id="settingsRoom" visible="false"></a-entity>
 
  <a-entity id="mapWorld" visible="false">
