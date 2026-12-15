@@ -19,9 +19,7 @@ html,body {
 </style>
 
 <script>
-/* =====================================
-   JOYSTICK ONLY MOVEMENT
-===================================== */
+/* JOYSTICK ONLY MOVEMENT */
 AFRAME.registerComponent('joystick-only',{
   schema:{speed:{default:3.5}},
   tick:function(time,delta){
@@ -68,10 +66,7 @@ AFRAME.registerComponent('joystick-only',{
   }
 });
 
-
-/* =====================================
-   GAME BUTTONS
-===================================== */
+/* GAME BUTTONS */
 AFRAME.registerComponent('game-button',{
   schema:{action:{default:''}},
   init:function(){
@@ -82,10 +77,7 @@ AFRAME.registerComponent('game-button',{
   }
 });
 
-
-/* =====================================
-   MONSTER AI
-===================================== */
+/* MONSTER AI */
 AFRAME.registerComponent('monster-ai',{
   schema:{speed:{default:1.5}},
   tick:function(time,delta){
@@ -113,7 +105,6 @@ AFRAME.registerComponent('monster-ai',{
     }
   }
 });
-
 
 window.addEventListener('DOMContentLoaded',()=>{
 
@@ -144,10 +135,7 @@ let roundTimer=null;
 window.roundActive=false;
 window.playerRole='survivor';
 
-
-/* =====================================
-   HELPERS
-===================================== */
+/* HELPERS */
 function box(parent,x,y,z,w,h,d,color,extra=''){
   const el=document.createElement('a-box');
   el.setAttribute('position',`${x} ${y} ${z}`);
@@ -239,10 +227,7 @@ function stopTimers(){
   roundTimer=null;
 }
 
-
-/* =====================================
-   MAIN LOBBY
-===================================== */
+/* MAIN LOBBY */
 function buildLobby(){
   const g=lobby;
 
@@ -296,17 +281,83 @@ function buildLobby(){
     button(g,m.x,2,-6.6,'PLAY',m.action,'#174d83',3.8,0.8);
   });
 
-  box(g,-12,1.5,5,4.2,2.8,2.5,'#5d6875');
-  box(g,-12,3.2,3.85,3.3,2,0.25,'#222e3a');
-  box(g,-12,3.2,3.68,3,1.7,0.08,'#5ba8d8');
-  text(g,-12,3.55,3.57,'ROOM COMPUTER',0.28);
-  text(g,-12,3.1,3.57,'JOIN A ROOM',0.28);
-  button(g,-12,2,3.55,'ROOM CODES','computer','#287bb4',3.2,0.7);
+  /* BE THE MONSTER DESK */
 
+  // Desk top
+  box(g,-12,1.25,5,5.5,0.35,3.2,'#465767');
+
+  // Desk front
+  box(g,-12,0.75,6.35,5.2,0.8,0.2,'#344454');
+
+  // Desk legs
+  box(g,-14.2,0.55,4,0.25,1.1,0.25,'#283746');
+  box(g,-9.8,0.55,4,0.25,1.1,0.25,'#283746');
+  box(g,-14.2,0.55,6,0.25,1.1,0.25,'#283746');
+  box(g,-9.8,0.55,6,0.25,1.1,0.25,'#283746');
+
+  // Monitor stand
+  box(g,-12,1.55,4,0.35,0.5,0.35,'#263746');
+  box(g,-12,1.8,4,1.5,0.12,0.8,'#263746');
+
+  // Monitor frame
+  box(g,-12,2.65,3.95,3.8,2.1,0.3,'#172633');
+
+  // Monitor screen
+  box(g,-12,2.68,3.77,3.45,1.75,0.06,'#163e59',
+    'emissive:#0b4168;emissiveIntensity:0.35');
+
+  text(g,-12,3.25,3.72,'NIGHTFALL',0.35,'#8ed7ff');
+  text(g,-12,2.9,3.72,'BE THE MONSTER',0.34,'#ffffff');
+  text(g,-12,2.55,3.72,'ENTER THE MONSTER LOBBY',0.17,'#b5dfff');
+
+  button(g,-12,2.05,3.65,'ENTER MODE','monster',
+    '#913fbd',2.7,0.55);
+
+  // Monitor power light
+  const monitorLight=document.createElement('a-sphere');
+  monitorLight.setAttribute('position','-10.45 1.95 3.72');
+  monitorLight.setAttribute('radius','0.055');
+  monitorLight.setAttribute('color','#48e6a0');
+  monitorLight.setAttribute('material',
+    'emissive:#48e6a0;emissiveIntensity:1');
+  g.appendChild(monitorLight);
+
+  // Small security camera
+  const cameraBody=document.createElement('a-box');
+  cameraBody.setAttribute('position','-9.5 2.05 4.1');
+  cameraBody.setAttribute('width','0.65');
+  cameraBody.setAttribute('height','0.45');
+  cameraBody.setAttribute('depth','0.65');
+  cameraBody.setAttribute('color','#283746');
+  g.appendChild(cameraBody);
+
+  // Camera lens
+  const cameraLens=document.createElement('a-cylinder');
+  cameraLens.setAttribute('position','-9.5 2.05 3.72');
+  cameraLens.setAttribute('rotation','90 0 0');
+  cameraLens.setAttribute('radius','0.16');
+  cameraLens.setAttribute('height','0.18');
+  cameraLens.setAttribute('color','#101820');
+  g.appendChild(cameraLens);
+
+  const lensGlass=document.createElement('a-sphere');
+  lensGlass.setAttribute('position','-9.5 2.05 3.61');
+  lensGlass.setAttribute('radius','0.105');
+  lensGlass.setAttribute('scale','1 1 0.35');
+  lensGlass.setAttribute('color','#36a8e8');
+  lensGlass.setAttribute('material',
+    'metalness:0.7;roughness:0.15;emissive:#125078;emissiveIntensity:0.4');
+  g.appendChild(lensGlass);
+
+  box(g,-9.5,1.75,4.1,0.25,0.15,0.25,'#172633');
+  text(g,-9.5,2.45,3.75,'CAM',0.16,'#245b86');
+
+  // Cosmetics area
   box(g,12,1.2,5,2,2.2,2,'#8aa8c0');
   box(g,12,2.4,5,2.2,0.2,2.2,'#d7e5f0');
   text(g,12,3,5,'NIGHTFALL',0.3,'#245b86');
 
+  // Cosmetics room
   box(g,22,-0.2,5,10,0.4,7,'#cbd5df');
   box(g,22,8,5,10,0.3,7,'#f5f8fb');
   box(g,22,4,1.5,10,8,0.3,'#e8edf2');
@@ -319,13 +370,11 @@ function buildLobby(){
   }
 
   text(g,22,5.7,1.8,'COSMETICS',0.45,'#245b86');
-  button(g,12,1.5,8,'COSMETICS SHOP','cosmetics','#287bb4',3.5,0.8);
+  button(g,12,1.5,8,'COSMETICS SHOP','cosmetics',
+    '#287bb4',3.5,0.8);
 }
 
-
-/* =====================================
-   COSMETICS ROOM
-===================================== */
+/* COSMETICS ROOM */
 function buildCosmetics(){
   const g=cosmeticsRoom;
 
@@ -367,10 +416,7 @@ function buildCosmetics(){
   button(g,31,0.8,9,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
 }
 
-
-/* =====================================
-   CASUAL MAP MENU
-===================================== */
+/* CASUAL MAP MENU */
 function buildMapMenu(){
   const g=mapMenu;
 
@@ -393,10 +439,7 @@ function buildMapMenu(){
   button(g,0,0.8,5,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
 }
 
-
-/* =====================================
-   MAP VOTING ROOM
-===================================== */
+/* MAP VOTING ROOM */
 let mapVoteDisplay;
 
 function buildMapVoteRoom(){
@@ -422,8 +465,6 @@ function buildMapVoteRoom(){
 
   maps.forEach(m=>{
     text(g,m.x,4.7,m.z-0.7,m.name,0.32,'#245b86');
-
-    /* Picture-style map preview */
     const preview=box(g,m.x,3.5,m.z,3.7,1.9,0.15,m.color);
     preview.setAttribute('material','roughness:1');
 
@@ -449,10 +490,7 @@ function buildMapVoteRoom(){
   });
 }
 
-
-/* =====================================
-   GAME TYPE VOTING ROOM
-===================================== */
+/* GAME TYPE VOTING ROOM */
 let typeVoteDisplay;
 
 function buildTypeVoteRoom(){
@@ -489,10 +527,7 @@ function buildTypeVoteRoom(){
   });
 }
 
-
-/* =====================================
-   WAITING LOBBY
-===================================== */
+/* WAITING LOBBY */
 let waitingText;
 
 function buildWaitingRoom(){
@@ -523,10 +558,7 @@ function buildWaitingRoom(){
   button(g,0,0.8,5,'RETURN TO MAIN LOBBY','back-lobby','#287bb4',4,0.8);
 }
 
-
-/* =====================================
-   RANDOM CHALLENGES
-===================================== */
+/* RANDOM CHALLENGES */
 function buildChallengeRoom(){
   const g=challengeRoom;
 
@@ -554,10 +586,7 @@ function buildChallengeRoom(){
   button(g,0,0.8,7,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
 }
 
-
-/* =====================================
-   MONSTER SELECTION ROOM
-===================================== */
+/* MONSTER SELECTION ROOM */
 function buildMonsterRoom(){
   const g=monsterRoom;
 
@@ -596,10 +625,7 @@ function buildMonsterRoom(){
   button(g,0,0.8,7,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
 }
 
-
-/* =====================================
-   MAP BUILDING
-===================================== */
+/* MAP BUILDING */
 function makeMap(name){
   clearWorld();
   const g=worldRoot;
@@ -710,10 +736,7 @@ function makeMap(name){
   showScreen(mapWorld);
 }
 
-
-/* =====================================
-   VOTING SYSTEM
-===================================== */
+/* VOTING SYSTEM */
 function beginVoting(){
   stopTimers();
   window.roundActive=false;
@@ -806,16 +829,11 @@ function finishTypeVote(){
   startRound();
 }
 
-
-/* =====================================
-   ROUND SYSTEM
-===================================== */
+/* ROUND SYSTEM */
 function startRound(){
   stopTimers();
   window.roundActive=true;
 
-  /* This prototype randomly assigns the player a side.
-     Online role assignment will need multiplayer support. */
   window.playerRole=Math.random()<0.5?'monster':'survivor';
 
   makeMap(selectedMap);
@@ -837,7 +855,6 @@ function startRound(){
 function startRoundTimer(){
   roundTimer=setInterval(()=>{
     roundSeconds--;
-
     if(roundSeconds<=0){
       finishRound();
     }
@@ -868,10 +885,7 @@ function finishRound(){
   },2500);
 }
 
-
-/* =====================================
-   CHALLENGES
-===================================== */
+/* CHALLENGES */
 const challenges=[
   'Visit the blue room',
   'Find three objects',
@@ -888,10 +902,7 @@ function pickChallenge(){
   alert('YOUR CHALLENGE:\n\n'+choice);
 }
 
-
-/* =====================================
-   GAME ACTIONS
-===================================== */
+/* GAME ACTIONS */
 window.gameAction=function(action){
 
   if(action==='casual'){
@@ -996,10 +1007,7 @@ window.gameAction=function(action){
   }
 };
 
-
-/* =====================================
-   BUILD EVERYTHING
-===================================== */
+/* BUILD EVERYTHING */
 buildLobby();
 buildCosmetics();
 buildMapMenu();
