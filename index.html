@@ -195,14 +195,35 @@ AFRAME.registerComponent('game-button',{
  }
 });
 
-/* GAME MODES HAND PANEL */
+/* TELEPORT MENU
+   Lives in the world (not on your hand). Every time it is opened it appears
+   in front of you, facing you, so either hand can point at it and press. */
 AFRAME.registerComponent('mode-panel',{
+ schema:{distance:{default:1.1},drop:{default:.1}},
  init(){
-  this.el.setAttribute('position','0 .12 -.22');
-  this.el.setAttribute('rotation','-25 0 0');
-  this.el.setAttribute('scale','.22 .22 .22');
-  this.el.setAttribute('visible',false);
+  this.cam=document.querySelector('#cam');
+  this.p=new THREE.Vector3();
+  this.d=new THREE.Vector3();
+  this.was=false;
   this.build();
+ },
+ tick(){
+  const v=this.el.object3D.visible;
+  if(v&&!this.was)this.place();
+  this.was=v;
+ },
+ place(){
+  if(!this.cam)return;
+  const o=this.cam.object3D;
+  o.getWorldPosition(this.p);
+  o.getWorldDirection(this.d);
+  this.d.y=0;
+  if(this.d.lengthSq()<1e-4)this.d.set(0,0,-1);
+  this.d.normalize();
+  const x=this.p.x+this.d.x*this.data.distance;
+  const z=this.p.z+this.d.z*this.data.distance;
+  this.el.object3D.position.set(x,this.p.y-this.data.drop,z);
+  this.el.object3D.rotation.set(0,Math.atan2(this.p.x-x,this.p.z-z),0);
  },
  build(){
   const el=this.el;
@@ -212,43 +233,31 @@ AFRAME.registerComponent('mode-panel',{
    (parent||el).appendChild(e);
    return e;
   };
-  const label=(value,x,y,z,w,wrap,color,parent)=>{
-   return add('a-text',{
-    value,position:`${x} ${y} ${z}`,align:'center',
-    color,width:w,'wrap-count':wrap
-   },parent);
-  };
-  const button=(x,y,z,w,h,color,txt,action)=>{
+  const label=(value,x,y,z,w,wrap,color,parent)=>add('a-text',{
+   value,position:`${x} ${y} ${z}`,align:'center',color,width:w,'wrap-count':wrap
+  },parent);
+  const button=(x,y,w,h,color,txt,action)=>{
    const b=add('a-box',{
-    position:`${x} ${y} ${z}`,
-    width:w,height:h,depth:.06,color,
-    material:'metalness:.2;roughness:.4',
-    'game-button':'action:'+action
+    position:`${x} ${y} .04`,width:w,height:h,depth:.04,color,
+    material:'metalness:.2;roughness:.4','game-button':'action:'+action
    });
-   label(txt,0,0,.04,w*1.1,12,'#ffffff',b);
+   label(txt,0,0,.03,w*1.1,18,'#ffffff',b);
+   b.addEventListener('mouseenter',()=>b.setAttribute('scale','1.06 1.06 1.06'));
+   b.addEventListener('mouseleave',()=>b.setAttribute('scale','1 1 1'));
    return b;
   };
 
-  add('a-plane',{
-   width:2.1,height:2.7,color:'#10283b',
-   position:'0 0 -.04',
-   material:'opacity:.97;transparent:true;side:double'
-  });
-  add('a-plane',{
-   width:1.98,height:2.58,color:'#1b405c',
-   position:'0 0 -.015',
-   material:'opacity:.98;transparent:true;side:double'
-  });
+  add('a-plane',{width:1.04,height:1.34,color:'#2d6a94',position:'0 0 -.006'});
+  add('a-plane',{width:1,height:1.3,color:'#10283b',material:'opacity:.97;transparent:true'});
 
-  label('NIGHTFALL',0,1.08,.02,1.8,20,'#8ed7ff');
-  label('TELEPORT MODES',0,.82,.02,1.8,22,'#ffffff');
+  label('NIGHTFALL',0,.56,.01,1,16,'#8ed7ff');
+  label('TELEPORT MENU',0,.46,.01,1,18,'#ffffff');
 
-  button(0,.42,.04,1.55,.32,'#247bd0','CASUAL ESCAPE','casual');
-  button(0,.02,.04,1.55,.32,'#9b4ac7','BE THE MONSTER','monster');
-  button(0,-.38,.04,1.55,.32,'#df9b35','CHALLENGES','challenge');
-
-  label('SELECT A MODE TO TELEPORT',0,-.72,.02,1.6,20,'#c9dff0');
-  button(0,-1.04,.04,1.1,.25,'#526b86','CLOSE','close-mode-panel');
+  button(0,.28,.8,.14,'#247bd0','CASUAL ESCAPE','casual');
+  button(0,.1,.8,.14,'#9b4ac7','BE THE MONSTER','monster');
+  button(0,-.08,.8,.14,'#df9b35','CHALLENGES','challenge');
+  button(0,-.26,.8,.14,'#38a06b','MAIN LOBBY','back-lobby');
+  button(0,-.5,.5,.1,'#526b86','CLOSE','close-mode-panel');
  }
 });
 
@@ -284,13 +293,17 @@ const worldRoot=$('#worldObjects');
 const mapVoteRoom=$('#mapVoteRoom');
 const typeVoteRoom=$('#typeVoteRoom');
 const waitingRoom=$('#waitingRoom');
-const mirrorRoom=$('#mirrorRoom');
 const settingsRoom=$('#settingsRoom');
 const hud=$('#hud');
 
 const modePanel=$('#modePanel');
 let modePanelOpen=false;
 let lastMenuPress=0;
+
+function closeModePanel(){
+ modePanelOpen=false;
+ modePanel.setAttribute('visible',false);
+}
 
 function toggleModePanel(){
  const now=performance.now();
@@ -320,6 +333,7 @@ function toggleOwnerPanel(){
  ownerPanel.setAttribute('visible',ownerPanelOpen);
 }
 
+/* X = teleport menu, Y = owner panel */
 leftController.addEventListener('xbuttondown',toggleModePanel);
 leftController.addEventListener('ybuttondown',toggleOwnerPanel);
 
@@ -421,122 +435,19 @@ window.roundActive=false;
 window.playerRole='survivor';
 window.isClimbing=false;
 
-let cosmeticItems=[
- {id:'top-hat',name:'TOP HAT',type:'hat',price:0,color:'#202020'},
- {id:'crown',name:'CROWN',type:'hat',price:100,color:'#ffd43b'},
- {id:'beanie',name:'BEANIE',type:'hat',price:75,color:'#e34a4a'},
- {id:'blue-glasses',name:'BLUE GLASSES',type:'face',price:50,color:'#258cff'},
- {id:'shades',name:'DARK SHADES',type:'face',price:80,color:'#171717'},
- {id:'headphones',name:'HEADPHONES',type:'head',price:125,color:'#9b4ac7'},
- {id:'shoulder-pet',name:'SHOULDER PET',type:'pet',price:200,color:'#38b96b'},
- {id:'gold-badge',name:'GOLD BADGE',type:'badge',price:150,color:'#ffd43b'}
-];
-
 let shopCoins=Number(localStorage.getItem('nfCoins'))||250;
-let ownedCosmetics;
-try{
- ownedCosmetics=JSON.parse(localStorage.getItem('nfOwned')||'["top-hat"]');
- if(!Array.isArray(ownedCosmetics))ownedCosmetics=['top-hat'];
-}catch(e){ownedCosmetics=['top-hat'];}
-
-let equippedCosmetic=localStorage.getItem('nfEquipped')||'top-hat';
 let playerColour=localStorage.getItem('nfColour')||'#258cff';
 let playerName=localStorage.getItem('nfName')||'MONKEY';
-let selectedCosmetic='top-hat';
-let shopDisplay=null,coinDisplay=null,previewMonkey=null,cosmeticObjects=[];
-let mirrorMonkey=null,mirrorNameTag=null,settingsNameText=null,settingsColourText=null;
+let settingsNameText=null,settingsColourText=null;
 
 function saveShop(){
  localStorage.setItem('nfCoins',shopCoins);
- localStorage.setItem('nfOwned',JSON.stringify(ownedCosmetics));
- localStorage.setItem('nfEquipped',equippedCosmetic);
  localStorage.setItem('nfColour',playerColour);
  localStorage.setItem('nfName',playerName);
 }
 
 function addCoins(n){
- shopCoins+=n;saveShop();updateShopText();NF.notify('+'+n+' COINS!');
-}
-
-function updateShopText(){
- if(coinDisplay)coinDisplay.setAttribute('value','COINS: '+shopCoins);
- if(shopDisplay){
-  let item=cosmeticItems.find(x=>x.id===selectedCosmetic);
-  if(item)shopDisplay.setAttribute('value',
-   item.name+'\n'+(ownedCosmetics.includes(item.id)
-   ?(equippedCosmetic===item.id?'EQUIPPED':'OWNED')
-   :'PRICE: '+item.price+' COINS'));
- }
-}
-
-function clearPreviewCosmetics(){
- cosmeticObjects.forEach(o=>o.remove());cosmeticObjects=[];
-}
-
-function addPreviewPart(tag,pos,scale,color){
- let e=document.createElement(tag);
- e.setAttribute('position',pos);
- e.setAttribute('scale',scale);
- e.setAttribute('color',color);
- e.setAttribute('material','roughness:0.35;metalness:0.2');
- previewMonkey.appendChild(e);
- cosmeticObjects.push(e);
- return e;
-}
-
-function applyPreviewCosmetic(){
- if(!previewMonkey)return;
- clearPreviewCosmetics();
- let item=cosmeticItems.find(x=>x.id===equippedCosmetic);
- if(!item)return;
-
- if(item.type==='hat'){
-  if(item.id==='crown'){
-   addPreviewPart('a-cylinder','0 2.15 0','0.48 0.12 0.48',item.color);
-   for(let i=0;i<5;i++){
-    let a=i*Math.PI*2/5;
-    addPreviewPart('a-cone',
-     `${Math.sin(a)*.34} 2.35 ${Math.cos(a)*.34}`,
-     '0.12 0.35 0.12',item.color);
-   }
-  }else if(item.id==='beanie'){
-   addPreviewPart('a-sphere','0 2.15 0','0.52 0.28 0.52',item.color);
-  }else{
-   addPreviewPart('a-cylinder','0 2.05 0','0.5 0.08 0.5',item.color);
-   addPreviewPart('a-cylinder','0 2.28 0','0.34 0.25 0.34',item.color);
-  }
- }
- if(item.type==='face'){
-  addPreviewPart('a-box','0 1.55 0.49','0.8 0.13 0.08',item.color);
-  addPreviewPart('a-box','-0.2 1.55 0.55','0.22 0.18 0.08',item.color);
-  addPreviewPart('a-box','0.2 1.55 0.55','0.22 0.18 0.08',item.color);
- }
- if(item.type==='head')addPreviewPart('a-torus','0 1.8 0','1 1 1',item.color);
- if(item.type==='pet'){
-  addPreviewPart('a-sphere','0.65 1.2 0','0.3 0.3 0.3',item.color);
-  addPreviewPart('a-sphere','0.65 1.45 0','0.2 0.2 0.2',item.color);
- }
- if(item.type==='badge')addPreviewPart('a-box','0.35 1.1 0.42','0.25 0.25 0.08',item.color);
-}
-
-function chooseCosmetic(id){
- selectedCosmetic=id;updateShopText();
- NF.notify('SELECTED: '+id.toUpperCase());
-}
-
-function buyOrEquipCosmetic(){
- let item=cosmeticItems.find(x=>x.id===selectedCosmetic);
- if(!item)return;
- if(ownedCosmetics.includes(item.id)){
-  equippedCosmetic=item.id;saveShop();applyPreviewCosmetic();updateShopText();
-  return NF.notify('EQUIPPED: '+item.name);
- }
- if(shopCoins<item.price)return NF.notify('NOT ENOUGH COINS!');
- shopCoins-=item.price;
- ownedCosmetics.push(item.id);
- equippedCosmetic=item.id;
- saveShop();applyPreviewCosmetic();updateShopText();
- NF.notify('PURCHASED: '+item.name);
+ shopCoins+=n;saveShop();NF.notify('+'+n+' COINS!\nTOTAL: '+shopCoins);
 }
 
 NF.notify=function(msg,ms=4500){
@@ -618,8 +529,7 @@ const screens=[
 NF.solids=()=>current===mapWorld?(worldRoot.__solids||[]):(current.__solids||[]);
 
 function showScreen(s){
- modePanelOpen=false;
- modePanel.setAttribute('visible',false);
+ closeModePanel();
  screens.forEach(x=>x.setAttribute('visible',false));
  s.setAttribute('visible',true);
  current=s;
@@ -661,35 +571,6 @@ function claimDailyReward(){
   return NF.notify('DAILY REWARD ALREADY CLAIMED!\nCOME BACK TOMORROW.');
  localStorage.setItem('nfDailyDate',today);
  addCoins(100);
- NF.notify('DAILY REWARD!\nYOU EARNED 100 COINS!',5000);
-}
-
-function makeMonkey(parent,pos,name='MONKEY',scale=1){
- let rig=document.createElement('a-entity');
- rig.setAttribute('position',pos);
- rig.setAttribute('scale',`${scale} ${scale} ${scale}`);
- parent.appendChild(rig);
- let body=document.createElement('a-capsule');
- body.setAttribute('position','0 .65 0');
- body.setAttribute('radius','.38');
- body.setAttribute('height','1.3');
- body.setAttribute('color',playerColour);
- rig.appendChild(body);
- let head=document.createElement('a-sphere');
- head.setAttribute('position','0 1.55 0');
- head.setAttribute('radius','.48');
- head.setAttribute('color',playerColour);
- rig.appendChild(head);
- [-.18,.18].forEach(x=>{
-  let e=document.createElement('a-sphere');
-  e.setAttribute('position',`${x} 1.62 .42`);
-  e.setAttribute('radius','.07');
-  e.setAttribute('color','#ffffff');
-  rig.appendChild(e);
- });
- let tag=text(rig,0,2.35,0,name,.22,'#173c5b');
- tag.setAttribute('align','center');
- return rig;
 }
 
 /* MAIN LOBBY */
@@ -708,11 +589,7 @@ function buildLobby(){
  box(g,0,4,-14,34,8,.4,'#e8edf2');
  box(g,0,4,14,34,8,.4,'#e8edf2');
  box(g,-17,4,0,.4,8,28,'#e8edf2');
-
- /* EAST WALL WITH ALIGNED HALLWAY ENTRANCE */
- box(g,17,4,-5.5,.4,8,17,'#e8edf2');
- box(g,17,4,10.5,.4,8,7,'#e8edf2');
-
+ box(g,17,4,0,.4,8,28,'#e8edf2');
  box(g,0,8,0,34,.35,28,'#f5f8fb');
 
  for(let x=-12;x<=12;x+=6){
@@ -735,7 +612,7 @@ function buildLobby(){
   button(g,m.x,2,-6.6,'PLAY',m.action,'#174d83',3.8,.8);
  });
 
- /* VISIBLE MAIN LOBBY COMPUTER */
+ /* MAIN LOBBY COMPUTER */
  box(g,-10,.65,8.5,3.8,.18,2,'#465767');
  box(g,-10,1.35,7.75,2.9,1.25,.18,'#344454');
  box(g,-10,1.35,7.63,2.65,1.02,.04,'#163e59',
@@ -793,197 +670,7 @@ function buildLobby(){
  roundButton(-12,2.55,-10.8,'VOTE','start-voting','#9b4ac7');
  roundButton(-10.8,2.55,-10.8,'PLAY','monster','#38b96b');
 
- /* HALLWAY TO THE BIG COSMETICS ROOM */
- box(g,22,-.2,5,10,.4,4,'#cbd5df');
- box(g,22,4,3,10,8,.3,'#e8edf2');
- box(g,22,4,7,10,8,.3,'#e8edf2');
- box(g,22,8,5,10,.3,4,'#f5f8fb');
-
- for(let x=18;x<=26;x+=3){
-  ceilingLight(g,x,7.75,5);
- }
-
- text(g,22,3.4,4.7,'COSMETICS ROOM',.28,'#245b86');
- text(g,22,2.9,4.7,'WALK THIS WAY',.2,'#287bb4');
-}
-
-/* BIG COSMETICS ROOM */
-function buildCosmetics(){
- let g=lobby;
-
- /* 24 x 24 ROOM */
- box(g,39,-.2,5,24,.4,24,'#cbd5df');
- box(g,39,8,5,24,.3,24,'#f5f8fb');
-
- /* CLOSED NORTH, SOUTH AND EAST WALLS */
- box(g,39,4,-7,24,8,.3,'#e8edf2');
- box(g,39,4,17,24,8,.3,'#e8edf2');
- box(g,51,4,5,.3,8,24,'#e8edf2');
-
- /* WEST WALL WITH ALIGNED HALLWAY ENTRANCE */
- box(g,27,4,-2,.3,8,10,'#e8edf2');
- box(g,27,4,12,.3,8,10,'#e8edf2');
-
- for(let x=30;x<=48;x+=6){
-  ceilingLight(g,x,7.7,5);
- }
-
- /* COSMETIC DISPLAYS ABOVE THE SHOP NAME */
- text(g,39,7.15,-6.65,'★ COSMETIC COLLECTION ★',.34,'#d18a2e');
-
- const displayItems=[
-  {x:31,name:'TOP HAT',id:'shop-select-top-hat',color:'#202020'},
-  {x:36,name:'CROWN',id:'shop-select-crown',color:'#ffd43b'},
-  {x:42,name:'BEANIE',id:'shop-select-beanie',color:'#e34a4a'},
-  {x:47,name:'GLASSES',id:'shop-select-blue-glasses',color:'#258cff'}
- ];
-
- displayItems.forEach(it=>{
-  box(g,it.x,6.35,-5.2,2.4,.65,.25,it.color);
-  button(g,it.x,5.65,-5.1,it.name,it.id,'#287bb4',2.3,.45);
- });
-
- text(g,39,4.95,-6.65,'NIGHTFALL COSMETICS',.62,'#245b86');
- coinDisplay=text(g,39,4.35,-6.65,'COINS: '+shopCoins,.32,'#d18a2e');
-
- /* CHARACTER PREVIEW */
- previewMonkey=makeMonkey(g,'31 1.1 2.5',playerName);
- text(g,31,4.2,2.5,'CHARACTER PREVIEW',.25,'#245b86');
-
- /* BODY COLOUR */
- text(g,39,3.9,-2.1,'BODY COLOUR',.3,'#245b86');
- [
-  {x:34,name:'BLUE',color:'#258cff'},
-  {x:36,name:'RED',color:'#e34a4a'},
-  {x:38,name:'GREEN',color:'#38b96b'},
-  {x:40,name:'PURPLE',color:'#9b4ac7'}
- ].forEach(v=>button(g,v.x,3.2,-2.1,v.name,
-  'shop-colour-'+v.name.toLowerCase(),v.color,1.5,.5));
-
- /* COSMETIC SELECTION DISPLAY */
- shopDisplay=text(g,39,5.1,3.3,'SELECT A COSMETIC',.3,'#245b86');
-
- let positions=[
-  [32,6],[36,6],[40,6],[44,6],
-  [32,9],[36,9],[40,9],[44,9]
- ];
-
- cosmeticItems.forEach((it,i)=>{
-  let p=positions[i];
-  button(g,p[0],2.8,p[1],it.name,
-   'shop-select-'+it.id,'#287bb4',3,.65);
- });
-
- button(g,39,1.5,3.3,'BUY / EQUIP','shop-buy','#d18a2e',4,.7);
-
- /* MIRROR */
- box(g,47,3.2,9.8,3.5,4.8,.18,'#526d83',
-  'metalness:.85;roughness:.08');
- box(g,47,3.2,9.67,3.15,4.4,.08,'#a9d9ec',
-  'metalness:.7;roughness:.12;opacity:.8');
- mirrorMonkey=makeMonkey(g,'47 1.1 8.5',playerName,1.1);
- mirrorNameTag=text(g,47,5.5,8.5,playerName,.3,'#245b86');
- text(g,47,1.1,7.5,'MIRROR PREVIEW',.25,'#245b86');
-
- text(g,29,3.5,5,'← LOBBY',.3,'#245b86');
-
- applyPreviewCosmetic();
- updateShopText();
-}
-
-/* WALL-MOUNTED COSMETICS BUTTONS */
-function mountCosmeticsButtonsOnWalls(){
- const g=lobby;
-
- /* REMOVE THE OLD FLOATING SHOP BUTTONS */
- [...g.querySelectorAll('[game-button]')].forEach(b=>{
-  const action=b.getAttribute('game-button')||'';
-
-  if(
-   action.includes('shop-select-')||
-   action.includes('shop-colour-')||
-   action==='shop-buy'
-  ){
-   const label=b.nextElementSibling;
-   if(label&&label.tagName.toLowerCase()==='a-text'){
-    label.remove();
-   }
-   b.remove();
-  }
- });
-
- /* WALL-MOUNTED BUTTON CREATOR */
- function wallButton(y,z,label,action,color='#287bb4',w=3.4){
-  const b=document.createElement('a-box');
-
-  b.setAttribute('position',`50.76 ${y} ${z}`);
-  b.setAttribute('rotation','0 90 0');
-  b.setAttribute('width',w);
-  b.setAttribute('height','.65');
-  b.setAttribute('depth','.22');
-  b.setAttribute('color',color);
-  b.setAttribute('material','metalness:.25;roughness:.32');
-  b.setAttribute('game-button',`action:${action}`);
-  g.appendChild(b);
-
-  const t=document.createElement('a-text');
-  t.setAttribute('value',label);
-  t.setAttribute('position','0 0 -.13');
-  t.setAttribute('align','center');
-  t.setAttribute('color','#ffffff');
-  t.setAttribute('width','5');
-  t.setAttribute('scale','.65 .65 .65');
-  b.appendChild(t);
- }
-
- /* WALL TITLE */
- const title=document.createElement('a-text');
- title.setAttribute('value','COSMETICS SHOP');
- title.setAttribute('position','50.62 7.35 5');
- title.setAttribute('rotation','0 90 0');
- title.setAttribute('align','center');
- title.setAttribute('color','#245b86');
- title.setAttribute('width','8');
- title.setAttribute('scale','.65 .65 .65');
- g.appendChild(title);
-
- /* EIGHT COSMETIC BUTTONS */
- const items=[
-  {y:6.35,z:-3,name:'TOP HAT',id:'top-hat'},
-  {y:6.35,z:2,name:'CROWN',id:'crown'},
-  {y:6.35,z:7,name:'BEANIE',id:'beanie'},
-  {y:6.35,z:12,name:'BLUE GLASSES',id:'blue-glasses'},
-  {y:5.25,z:-3,name:'DARK SHADES',id:'shades'},
-  {y:5.25,z:2,name:'HEADPHONES',id:'headphones'},
-  {y:5.25,z:7,name:'SHOULDER PET',id:'shoulder-pet'},
-  {y:5.25,z:12,name:'GOLD BADGE',id:'gold-badge'}
- ];
-
- items.forEach(it=>{
-  wallButton(
-   it.y,it.z,it.name,
-   'shop-select-'+it.id
-  );
- });
-
- /* BODY COLOUR BUTTONS */
- wallButton(3.9,-3,'BLUE','shop-colour-blue','#258cff');
- wallButton(3.9,2,'RED','shop-colour-red','#e34a4a');
- wallButton(3.9,7,'GREEN','shop-colour-green','#38b96b');
- wallButton(3.9,12,'PURPLE','shop-colour-purple','#9b4ac7');
-
- /* BUY BUTTON */
- wallButton(2.5,5,'BUY / EQUIP','shop-buy','#d18a2e',5);
-
- const heading=document.createElement('a-text');
- heading.setAttribute('value','SELECT COSMETIC  |  BODY COLOUR  |  BUY');
- heading.setAttribute('position','50.62 4.65 5');
- heading.setAttribute('rotation','0 90 0');
- heading.setAttribute('align','center');
- heading.setAttribute('color','#245b86');
- heading.setAttribute('width','6');
- heading.setAttribute('scale','.35 .35 .35');
- g.appendChild(heading);
+ text(g,0,3.2,12.6,'PRESS X FOR THE TELEPORT MENU',.3,'#245b86');
 }
 
 function buildMapMenu(){
@@ -1118,7 +805,17 @@ function buildMonsterRoom(){
  button(g,0,.8,7,'BACK TO MAIN LOBBY','back-lobby','#287bb4',3.5,.8);
 }
 
-function buildMirrorRoom(){}
+function buildSettingsRoom(){
+ let g=settingsRoom;
+ room(g,0,0,16,14,7,7);
+ text(g,0,5.7,-6.7,'PLAYER SETTINGS',.65,'#245b86');
+ settingsNameText=text(g,0,4.8,-6.6,'NAME: '+playerName,.35,'#245b86');
+ settingsColourText=text(g,0,4.2,-6.6,'COLOUR: '+playerColour.toUpperCase(),.3,'#245b86');
+ button(g,-3,2.8,-5.8,'CHANGE NAME','settings-name','#287bb4',3,.7);
+ button(g,3,2.8,-5.8,'CHANGE COLOUR','settings-colour','#9b4ac7',3,.7);
+ button(g,0,1.5,-5.8,'RESET NAME','settings-reset','#8c6b83',3,.7);
+ button(g,0,.8,5,'BACK TO LOBBY','back-lobby','#287bb4',3,.7);
+}
 
 /* MAPS */
 function makeMap(name){
@@ -1311,15 +1008,6 @@ function finishRound(){
  setTimeout(beginVoting,2500);
 }
 
-/* MIRROR */
-function updateMirror(){
- if(!mirrorMonkey)return;
- let p=player.object3D.position;
- mirrorMonkey.object3D.position.set(47+(p.x-39)*.12,1.1,8.5+(p.z-5)*.12);
- mirrorMonkey.object3D.rotation.y=player.object3D.rotation.y;
- if(mirrorNameTag)mirrorNameTag.setAttribute('value',playerName);
-}
-
 /* SETTINGS */
 const names=['MONKEY','CHILLY','NIGHTFALL','PLAYER ONE','GHOST','SHADOW'];
 let nameIndex=Math.max(0,names.indexOf(playerName));
@@ -1330,86 +1018,38 @@ function changeName(){
  nameIndex=(nameIndex+1)%names.length;
  playerName=names[nameIndex];saveShop();
  if(settingsNameText)settingsNameText.setAttribute('value','NAME: '+playerName);
- if(previewMonkey){
-  let tag=previewMonkey.querySelector('a-text');
-  if(tag)tag.setAttribute('value',playerName);
- }
- if(mirrorMonkey){
-  let tag=mirrorMonkey.querySelector('a-text');
-  if(tag)tag.setAttribute('value',playerName);
- }
  NF.notify('PLAYER NAME: '+playerName);
 }
 
 function changeColour(){
  colourIndex=(colourIndex+1)%colours.length;
  playerColour=colours[colourIndex];saveShop();
- [previewMonkey,mirrorMonkey].forEach(r=>{
-  if(r)r.querySelectorAll('a-capsule,a-sphere').forEach(e=>e.setAttribute('color',playerColour));
- });
  document.querySelectorAll('.hand-ball').forEach(h=>h.setAttribute('color',playerColour));
  if(settingsColourText)settingsColourText.setAttribute('value','COLOUR: '+playerColour.toUpperCase());
  NF.notify('PLAYER COLOUR UPDATED');
 }
 
-function buildSettingsRoom(){
- let g=settingsRoom;
- room(g,0,0,16,14,7,7);
- text(g,0,5.7,-6.7,'PLAYER SETTINGS',.65,'#245b86');
- settingsNameText=text(g,0,4.8,-6.6,'NAME: '+playerName,.35,'#245b86');
- settingsColourText=text(g,0,4.2,-6.6,'COLOUR: '+playerColour.toUpperCase(),.3,'#245b86');
- button(g,-3,2.8,-5.8,'CHANGE NAME','settings-name','#287bb4',3,.7);
- button(g,3,2.8,-5.8,'CHANGE COLOUR','settings-colour','#9b4ac7',3,.7);
- button(g,0,1.5,-5.8,'RESET NAME','settings-reset','#8c6b83',3,.7);
- button(g,0,.8,5,'BACK TO LOBBY','back-lobby','#287bb4',3,.7);
+/* TELEPORT: stop whatever is running and move to a room */
+function teleportTo(screen,x,z,message){
+ stopTimers();
+ window.roundActive=false;
+ window.challengeSeated=false;
+ challengePlayerSeated=false;
+ $('#cam').setAttribute('position','0 1.6 0');
+ showScreen(screen);
+ resetPlayer(x,0,z);
+ NF.notify(message,2500);
 }
 
 /* BUTTON ACTIONS */
 window.gameAction=function(a){
  if(a.startsWith('owner-')||a.startsWith('ban-time-'))return ownerAction(a);
 
- if(a==='close-mode-panel'){
-  modePanelOpen=false;
-  modePanel.setAttribute('visible',false);
-  return;
- }
+ if(a==='close-mode-panel')return closeModePanel();
 
- /* MODE TELEPORTS */
- if(a==='casual'){
-  stopTimers();
-  window.roundActive=false;
-  window.challengeSeated=false;
-  challengePlayerSeated=false;
-  $('#cam').setAttribute('position','0 1.6 0');
-  showScreen(mapMenu);
-  resetPlayer(0,0,6);
-  NF.notify('TELEPORTED TO CASUAL ESCAPE!');
-  return;
- }
-
- if(a==='monster'){
-  stopTimers();
-  window.roundActive=false;
-  window.challengeSeated=false;
-  challengePlayerSeated=false;
-  $('#cam').setAttribute('position','0 1.6 0');
-  showScreen(monsterRoom);
-  resetPlayer(0,0,7);
-  NF.notify('TELEPORTED TO MONSTER MODE!');
-  return;
- }
-
- if(a==='challenge'){
-  stopTimers();
-  window.roundActive=false;
-  window.challengeSeated=false;
-  challengePlayerSeated=false;
-  $('#cam').setAttribute('position','0 1.6 0');
-  showScreen(challengeRoom);
-  resetPlayer(0,0,7);
-  NF.notify('TELEPORTED TO CHALLENGES!');
-  return;
- }
+ if(a==='casual')return teleportTo(mapMenu,0,6,'TELEPORTED TO CASUAL ESCAPE');
+ if(a==='monster')return teleportTo(monsterRoom,0,7,'TELEPORTED TO MONSTER MODE');
+ if(a==='challenge')return teleportTo(challengeRoom,0,7,'TELEPORTED TO CHALLENGES');
 
  if(a==='start-voting'||a==='choose-map')return beginVoting();
 
@@ -1453,44 +1093,15 @@ window.gameAction=function(a){
 
  if(a==='back-lobby')return returnToLobby();
  if(a==='daily')return claimDailyReward();
- if(a==='settings-menu'){
-  showScreen(settingsRoom);
-  resetPlayer(0,0,7);
-  return;
- }
-
+ if(a==='settings-menu')return teleportTo(settingsRoom,0,7,'PLAYER SETTINGS');
  if(a==='settings-name')return changeName();
  if(a==='settings-colour')return changeColour();
  if(a==='settings-reset'){
   playerName='MONKEY';nameIndex=0;saveShop();
   if(settingsNameText)settingsNameText.setAttribute('value','NAME: '+playerName);
-  if(previewMonkey){
-   let tag=previewMonkey.querySelector('a-text');
-   if(tag)tag.setAttribute('value',playerName);
-  }
-  if(mirrorNameTag)mirrorNameTag.setAttribute('value',playerName);
   return NF.notify('NAME RESET');
  }
 
- if(a.startsWith('shop-select-')){
-  chooseCosmetic(a.replace('shop-select-',''));return;
- }
- if(a==='shop-buy')return buyOrEquipCosmetic();
- if(a.startsWith('shop-colour-')){
-  let n=a.replace('shop-colour-','');
-  let c={blue:'#258cff',red:'#e34a4a',green:'#38b96b',purple:'#9b4ac7'}[n]||'#258cff';
-  playerColour=c;saveShop();
-  [previewMonkey,mirrorMonkey].forEach(r=>{
-   if(r)r.querySelectorAll('a-capsule,a-sphere').forEach(e=>e.setAttribute('color',c));
-  });
-  applyPreviewCosmetic();
-  return NF.notify('BODY COLOUR: '+n.toUpperCase());
- }
- if(a.startsWith('colour-')){
-  let c={blue:'#258cff',red:'#e34a4a',green:'#38b96b'}[a.split('-')[1]]||'#258cff';
-  document.querySelectorAll('.hand-ball').forEach(h=>h.setAttribute('color',c));
-  return;
- }
  if(a.startsWith('vote-map-')){
   let n=a.replace('vote-map-','').replaceAll('_',' ');
   mapVotes[n]=(mapVotes[n]||0)+1;
@@ -1514,30 +1125,23 @@ window.gameAction=function(a){
 
 /* BUILD EVERYTHING */
 buildLobby();
-buildCosmetics();
-mountCosmeticsButtonsOnWalls();
 buildMapMenu();
 buildChallengeRoom();
 buildMonsterRoom();
 buildMapVoteRoom();
 buildTypeVoteRoom();
 buildWaitingRoom();
-buildMirrorRoom();
 buildSettingsRoom();
 
 showScreen(lobby);
-updateShopText();
 updateSelectedPlayerText();
 
 setTimeout(()=>{
  if(!localStorage.getItem('nfWelcomeReward')){
   localStorage.setItem('nfWelcomeReward','yes');
   addCoins(50);
-  NF.notify('WELCOME TO NIGHTFALL!\n50 STARTER COINS!');
  }
 },1200);
-
-setInterval(updateMirror,100);
 
 /* OWNER TAG */
 const ownerTag=document.createElement('a-entity');
@@ -1583,7 +1187,6 @@ player.appendChild(ownerTag);
    raycaster="objects:.clickable;far:20;showLine:true"
    line="color:#ffffff;opacity:.6">
    <a-sphere class="hand-ball" radius=".05" color="#258cff"></a-sphere>
-   <a-entity id="modePanel" mode-panel visible="false"></a-entity>
 
    <a-entity id="ownerPanel" visible="false"
     position="0 .10 -.22"
@@ -1684,6 +1287,9 @@ player.appendChild(ownerTag);
   </a-entity>
  </a-entity>
 
+ <!-- TELEPORT MENU: floats in front of you when opened with X -->
+ <a-entity id="modePanel" mode-panel visible="false"></a-entity>
+
  <a-entity id="lobby" visible="true"></a-entity>
  <a-entity id="mapMenu" visible="false"></a-entity>
  <a-entity id="challengeRoom" visible="false"></a-entity>
@@ -1691,7 +1297,6 @@ player.appendChild(ownerTag);
  <a-entity id="mapVoteRoom" visible="false"></a-entity>
  <a-entity id="typeVoteRoom" visible="false"></a-entity>
  <a-entity id="waitingRoom" visible="false"></a-entity>
- <a-entity id="mirrorRoom" visible="false"></a-entity>
  <a-entity id="settingsRoom" visible="false"></a-entity>
 
  <a-entity id="mapWorld" visible="false">
