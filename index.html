@@ -181,11 +181,17 @@ AFRAME.registerComponent('game-button',{
  schema:{action:{default:''}},
  init(){
   this.el.classList.add('clickable');
-  this.el.addEventListener('click',()=>{
+
+  this.handleClick=()=>{
    if(chainVisible(this.el.object3D)&&window.gameAction){
     window.gameAction(this.data.action);
    }
-  });
+  };
+
+  this.el.addEventListener('click',this.handleClick);
+ },
+ remove(){
+  this.el.removeEventListener('click',this.handleClick);
  }
 });
 
@@ -703,9 +709,9 @@ function buildLobby(){
  box(g,0,4,14,34,8,.4,'#e8edf2');
  box(g,-17,4,0,.4,8,28,'#e8edf2');
 
- /* EAST WALL WITH ONE HALLWAY DOORWAY */
- box(g,17,4,-5,.4,8,18,'#e8edf2');
- box(g,17,4,12,.4,8,4,'#e8edf2');
+ /* EAST WALL WITH ALIGNED HALLWAY ENTRANCE */
+ box(g,17,4,-5.5,.4,8,17,'#e8edf2');
+ box(g,17,4,10.5,.4,8,7,'#e8edf2');
 
  box(g,0,8,0,34,.35,28,'#f5f8fb');
 
@@ -814,9 +820,9 @@ function buildCosmetics(){
  box(g,39,4,17,24,8,.3,'#e8edf2');
  box(g,51,4,5,.3,8,24,'#e8edf2');
 
- /* WEST WALL WITH A HALLWAY DOORWAY */
- box(g,27,4,-4,.3,8,6,'#e8edf2');
- box(g,27,4,14,.3,8,6,'#e8edf2');
+ /* WEST WALL WITH ALIGNED HALLWAY ENTRANCE */
+ box(g,27,4,-2,.3,8,10,'#e8edf2');
+ box(g,27,4,12,.3,8,10,'#e8edf2');
 
  for(let x=30;x<=48;x+=6){
   ceilingLight(g,x,7.7,5);
@@ -883,6 +889,101 @@ function buildCosmetics(){
 
  applyPreviewCosmetic();
  updateShopText();
+}
+
+/* WALL-MOUNTED COSMETICS BUTTONS */
+function mountCosmeticsButtonsOnWalls(){
+ const g=lobby;
+
+ /* REMOVE THE OLD FLOATING SHOP BUTTONS */
+ [...g.querySelectorAll('[game-button]')].forEach(b=>{
+  const action=b.getAttribute('game-button')||'';
+
+  if(
+   action.includes('shop-select-')||
+   action.includes('shop-colour-')||
+   action==='shop-buy'
+  ){
+   const label=b.nextElementSibling;
+   if(label&&label.tagName.toLowerCase()==='a-text'){
+    label.remove();
+   }
+   b.remove();
+  }
+ });
+
+ /* WALL-MOUNTED BUTTON CREATOR */
+ function wallButton(y,z,label,action,color='#287bb4',w=3.4){
+  const b=document.createElement('a-box');
+
+  b.setAttribute('position',`50.76 ${y} ${z}`);
+  b.setAttribute('rotation','0 90 0');
+  b.setAttribute('width',w);
+  b.setAttribute('height','.65');
+  b.setAttribute('depth','.22');
+  b.setAttribute('color',color);
+  b.setAttribute('material','metalness:.25;roughness:.32');
+  b.setAttribute('game-button',`action:${action}`);
+  g.appendChild(b);
+
+  const t=document.createElement('a-text');
+  t.setAttribute('value',label);
+  t.setAttribute('position','0 0 -.13');
+  t.setAttribute('align','center');
+  t.setAttribute('color','#ffffff');
+  t.setAttribute('width','5');
+  t.setAttribute('scale','.65 .65 .65');
+  b.appendChild(t);
+ }
+
+ /* WALL TITLE */
+ const title=document.createElement('a-text');
+ title.setAttribute('value','COSMETICS SHOP');
+ title.setAttribute('position','50.62 7.35 5');
+ title.setAttribute('rotation','0 90 0');
+ title.setAttribute('align','center');
+ title.setAttribute('color','#245b86');
+ title.setAttribute('width','8');
+ title.setAttribute('scale','.65 .65 .65');
+ g.appendChild(title);
+
+ /* EIGHT COSMETIC BUTTONS */
+ const items=[
+  {y:6.35,z:-3,name:'TOP HAT',id:'top-hat'},
+  {y:6.35,z:2,name:'CROWN',id:'crown'},
+  {y:6.35,z:7,name:'BEANIE',id:'beanie'},
+  {y:6.35,z:12,name:'BLUE GLASSES',id:'blue-glasses'},
+  {y:5.25,z:-3,name:'DARK SHADES',id:'shades'},
+  {y:5.25,z:2,name:'HEADPHONES',id:'headphones'},
+  {y:5.25,z:7,name:'SHOULDER PET',id:'shoulder-pet'},
+  {y:5.25,z:12,name:'GOLD BADGE',id:'gold-badge'}
+ ];
+
+ items.forEach(it=>{
+  wallButton(
+   it.y,it.z,it.name,
+   'shop-select-'+it.id
+  );
+ });
+
+ /* BODY COLOUR BUTTONS */
+ wallButton(3.9,-3,'BLUE','shop-colour-blue','#258cff');
+ wallButton(3.9,2,'RED','shop-colour-red','#e34a4a');
+ wallButton(3.9,7,'GREEN','shop-colour-green','#38b96b');
+ wallButton(3.9,12,'PURPLE','shop-colour-purple','#9b4ac7');
+
+ /* BUY BUTTON */
+ wallButton(2.5,5,'BUY / EQUIP','shop-buy','#d18a2e',5);
+
+ const heading=document.createElement('a-text');
+ heading.setAttribute('value','SELECT COSMETIC  |  BODY COLOUR  |  BUY');
+ heading.setAttribute('position','50.62 4.65 5');
+ heading.setAttribute('rotation','0 90 0');
+ heading.setAttribute('align','center');
+ heading.setAttribute('color','#245b86');
+ heading.setAttribute('width','6');
+ heading.setAttribute('scale','.35 .35 .35');
+ g.appendChild(heading);
 }
 
 function buildMapMenu(){
@@ -1414,6 +1515,7 @@ window.gameAction=function(a){
 /* BUILD EVERYTHING */
 buildLobby();
 buildCosmetics();
+mountCosmeticsButtonsOnWalls();
 buildMapMenu();
 buildChallengeRoom();
 buildMonsterRoom();
@@ -1477,6 +1579,7 @@ player.appendChild(ownerTag);
   <a-entity id="leftController"
    laser-controls="hand:left"
    oculus-touch-controls="hand:left"
+   cursor="rayOrigin:entity;fuse:false"
    raycaster="objects:.clickable;far:20;showLine:true"
    line="color:#ffffff;opacity:.6">
    <a-sphere class="hand-ball" radius=".05" color="#258cff"></a-sphere>
@@ -1574,6 +1677,7 @@ player.appendChild(ownerTag);
   <a-entity id="rightController"
    laser-controls="hand:right"
    oculus-touch-controls="hand:right"
+   cursor="rayOrigin:entity;fuse:false"
    raycaster="objects:.clickable;far:20;showLine:true"
    line="color:#ffffff;opacity:.6">
    <a-sphere class="hand-ball" radius=".05" color="#258cff"></a-sphere>
