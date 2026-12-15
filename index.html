@@ -17,7 +17,7 @@ let noiseTex;
 function getNoise(){
  if(noiseTex)return noiseTex;
  const c=document.createElement('canvas');c.width=c.height=128;
- const x=c.getContext('2d');
+ const x=c.getContext('2d);
  x.fillStyle='#e6e6e6';x.fillRect(0,0,128,128);
  for(let i=0;i<4000;i++){
   let s=170+Math.random()*80|0;
@@ -216,6 +216,34 @@ const mirrorRoom=$('#mirrorRoom');
 const secretRoom=$('#secretRoom');
 const settingsRoom=$('#settingsRoom');
 const hud=$('#hud');
+
+/* CONTROLLER GAME MODE PANEL */
+const modePanel=$('#modePanel');
+let modePanelOpen=false;
+let lastMenuPress=0;
+
+function toggleModePanel(){
+ const now=performance.now();
+ if(now-lastMenuPress<350)return;
+ lastMenuPress=now;
+ modePanelOpen=!modePanelOpen;
+ modePanel.setAttribute('visible',modePanelOpen);
+}
+
+const leftController=$('#leftController');
+const rightController=$('#rightController');
+
+[leftController,rightController].forEach(controller=>{
+ if(!controller)return;
+ controller.addEventListener('menudown',toggleModePanel);
+ controller.addEventListener('systemdown',toggleModePanel);
+});
+
+window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'||e.key.toLowerCase()==='m'){
+  toggleModePanel();
+ }
+});
 
 let selectedMap='Backrooms';
 let selectedType='Infection';
@@ -429,6 +457,8 @@ const screens=[
 NF.solids=()=>current===mapWorld?(worldRoot.__solids||[]):(current.__solids||[]);
 
 function showScreen(s){
+ modePanelOpen=false;
+ modePanel.setAttribute('visible',false);
  screens.forEach(x=>x.setAttribute('visible',false));
  s.setAttribute('visible',true);
  current=s;
@@ -545,16 +575,14 @@ function buildLobby(){
  box(g,-12,.65,-10.5,2.8,.18,1.5,'#465767');
  box(g,-12,1.15,-10.5,2.5,.85,1.25,'#344454');
 
- /* Smaller monitor */
  box(g,-12,1.85,-11.05,1.8,1.3,.16,'#172633');
  box(g,-12,1.85,-10.94,1.6,1.1,.04,'#163e59',
   'emissive:#0b4168;emissiveIntensity:.4');
  text(g,-12,2.05,-10.9,'NIGHTFALL',.22,'#8ed7ff');
  text(g,-12,1.72,-10.9,'BE THE MONSTER',.17);
 
- /* Picture cards with little scene illustrations */
  function mapPicture(x,y,z,label,color,kind){
-  let card=box(g,x,y,z,1.05,.78,.12,'#263b4d');
+  box(g,x,y,z,1.05,.78,.12,'#263b4d');
   box(g,x,y,z-.075,.94,.67,.025,color);
 
   if(kind==='backrooms'){
@@ -577,7 +605,6 @@ function buildLobby(){
   text(g,x,y-.43,z-.09,label,.13,'#ffffff');
  }
 
- /* Four map photos above the monitor */
  mapPicture(-13.8,3.55,-11.2,'BACKROOMS','#c7b66f','backrooms');
  mapPicture(-12.6,3.55,-11.2,'SCHOOL','#5795c4','school');
  mapPicture(-11.4,3.55,-11.2,'MALL','#55a879','mall');
@@ -585,7 +612,6 @@ function buildLobby(){
 
  text(g,-12,4.25,-11.2,'BE THE MONSTER MAPS',.24,'#245b86');
 
- /* Small round buttons above the computer */
  function roundButton(x,y,z,label,action,color){
   let b=document.createElement('a-cylinder');
   b.setAttribute('position',`${x} ${y} ${z}`);
@@ -602,7 +628,6 @@ function buildLobby(){
  roundButton(-12,2.55,-10.8,'VOTE','start-voting','#9b4ac7');
  roundButton(-10.8,2.55,-10.8,'PLAY','monster','#38b96b');
 
- /* Other lobby stations */
  box(g,12,1.2,5,2,2.2,2,'#8aa8c0');
  box(g,12,2.4,5,2.2,.2,2.2,'#d7e5f0');
  text(g,12,3,5,'COSMETICS',.3,'#245b86');
@@ -1084,6 +1109,11 @@ function changeColour(){
 
 /* BUTTON ACTIONS */
 window.gameAction=function(a){
+ if(a==='casual'||a==='monster'||a==='challenge'){
+  modePanelOpen=false;
+  modePanel.setAttribute('visible',false);
+ }
+
  if(a==='casual')return showScreen(mapMenu);
  if(a==='monster'||a==='start-voting'||a==='choose-map')return beginVoting();
 
@@ -1257,6 +1287,98 @@ setInterval(updateMirror,100);
     geometry="primitive:plane;width:2.3;height:.55"
     material="color:#10202e;opacity:.8">
    </a-text>
+
+   <!-- CONTROLLER GAME MODE PANEL -->
+   <a-entity id="modePanel" visible="false" position="0 0 -2.5">
+
+    <a-plane width="2.7" height="2.5"
+     color="#10283b" material="opacity:.94;transparent:true"
+     position="0 0 0">
+    </a-plane>
+
+    <a-text value="NIGHTFALL"
+     position="0 1.02 .02" align="center"
+     color="#8ed7ff" width="3.5" scale=".7 .7 .7">
+    </a-text>
+
+    <a-text value="CHOOSE GAME MODE"
+     position="0 .72 .02" align="center"
+     color="#ffffff" width="3.5" scale=".48 .48 .48">
+    </a-text>
+
+    <!-- CASUAL ESCAPE MODEL -->
+    <a-entity position="-.85 .18 .02">
+     <a-capsule position="0 .12 0"
+      radius=".18" height=".48" color="#258cff">
+     </a-capsule>
+     <a-sphere position="0 .48 0"
+      radius=".2" color="#367fbd">
+     </a-sphere>
+     <a-text value="CASUAL ESCAPE"
+      position="0 -.02 .02" align="center"
+      color="#ffffff" width="2.1" scale=".35 .35 .35">
+     </a-text>
+     <a-box position="0 -.34 .05"
+      width=".8" height=".27" depth=".08"
+      color="#247bd0" game-button="action:casual">
+     </a-box>
+     <a-text value="PLAY"
+      position="0 -.34 .1" align="center"
+      color="#ffffff" width="1.5" scale=".35 .35 .35">
+     </a-text>
+    </a-entity>
+
+    <!-- BE THE MONSTER MODEL -->
+    <a-entity position="0 .18 .02">
+     <a-capsule position="0 .12 0"
+      radius=".18" height=".48" color="#9b4ac7">
+     </a-capsule>
+     <a-sphere position="0 .48 0"
+      radius=".2" color="#7950a0">
+     </a-sphere>
+     <a-text value="BE THE MONSTER"
+      position="0 -.02 .02" align="center"
+      color="#ffffff" width="2.1" scale=".35 .35 .35">
+     </a-text>
+     <a-box position="0 -.34 .05"
+      width=".8" height=".27" depth=".08"
+      color="#8142aa" game-button="action:monster">
+     </a-box>
+     <a-text value="PLAY"
+      position="0 -.34 .1" align="center"
+      color="#ffffff" width="1.5" scale=".35 .35 .35">
+     </a-text>
+    </a-entity>
+
+    <!-- RANDOM CHALLENGES MODEL -->
+    <a-entity position=".85 .18 .02">
+     <a-sphere position="0 .3 0"
+      radius=".28" color="#df9b35">
+     </a-sphere>
+     <a-cone position="0 .3 .02"
+      radius-bottom=".18" radius-top=".02"
+      height=".35" color="#f6ca68">
+     </a-cone>
+     <a-text value="CHALLENGES"
+      position="0 -.02 .02" align="center"
+      color="#ffffff" width="2.1" scale=".35 .35 .35">
+     </a-text>
+     <a-box position="0 -.34 .05"
+      width=".8" height=".27" depth=".08"
+      color="#b87924" game-button="action:challenge">
+     </a-box>
+     <a-text value="PLAY"
+      position="0 -.34 .1" align="center"
+      color="#ffffff" width="1.5" scale=".35 .35 .35">
+     </a-text>
+    </a-entity>
+
+    <a-text value="PRESS MENU TO CLOSE"
+     position="0 -.98 .02" align="center"
+     color="#b9d9ee" width="3" scale=".35 .35 .35">
+    </a-text>
+
+   </a-entity>
   </a-camera>
 
   <a-entity id="leftController"
