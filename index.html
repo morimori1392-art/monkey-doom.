@@ -26,17 +26,14 @@ AFRAME.registerComponent('joystick-only',{
   schema:{speed:{default:3.5}},
   tick:function(time,delta){
     const scene=this.el.sceneEl;
-    if(!scene.renderer || !scene.renderer.xr) return;
-
+    if(!scene.renderer || !scene.renderer.xr)return;
     const session=scene.renderer.xr.getSession();
-    if(!session || !scene.camera) return;
+    if(!session || !scene.camera)return;
 
     let x=0,y=0;
-
     for(const source of session.inputSources){
-      if(!source.gamepad || source.handedness!=='left') continue;
+      if(!source.gamepad || source.handedness!=='left')continue;
       const axes=source.gamepad.axes;
-
       if(axes.length>=4){
         x=axes[2]||0;
         y=axes[3]||0;
@@ -73,16 +70,14 @@ AFRAME.registerComponent('joystick-only',{
 
 
 /* =====================================
-   BUTTON SYSTEM
+   GAME BUTTONS
 ===================================== */
 AFRAME.registerComponent('game-button',{
   schema:{action:{default:''}},
   init:function(){
     this.el.classList.add('clickable');
     this.el.addEventListener('click',()=>{
-      if(window.gameAction){
-        window.gameAction(this.data.action);
-      }
+      if(window.gameAction)window.gameAction(this.data.action);
     });
   }
 });
@@ -94,23 +89,27 @@ AFRAME.registerComponent('game-button',{
 AFRAME.registerComponent('monster-ai',{
   schema:{speed:{default:1.5}},
   tick:function(time,delta){
+    if(!window.roundActive || window.playerRole==='monster')return;
+
     const player=document.querySelector('#playerRig');
     if(!player || !this.el.object3D.visible)return;
 
     const monster=this.el.object3D;
     const target=player.object3D.position;
-
     const dx=target.x-monster.position.x;
     const dz=target.z-monster.position.z;
     const distance=Math.sqrt(dx*dx+dz*dz);
 
-    if(distance>2 && distance<25){
+    if(distance>1.5 && distance<30){
       const direction=new THREE.Vector3(dx,0,dz).normalize();
       const dt=Math.min(delta/1000,0.05);
-
       monster.position.x+=direction.x*this.data.speed*dt;
       monster.position.z+=direction.z*this.data.speed*dt;
       monster.rotation.y=Math.atan2(direction.x,direction.z);
+    }
+
+    if(distance<1.5 && window.eliminatePlayer){
+      window.eliminatePlayer();
     }
   }
 });
@@ -126,14 +125,28 @@ const monsterRoom=document.querySelector('#monsterRoom');
 const mapWorld=document.querySelector('#mapWorld');
 const cosmeticsRoom=document.querySelector('#cosmeticsRoom');
 const worldRoot=document.querySelector('#worldObjects');
+const mapVoteRoom=document.querySelector('#mapVoteRoom');
+const typeVoteRoom=document.querySelector('#typeVoteRoom');
+const waitingRoom=document.querySelector('#waitingRoom');
 
 let selectedMode='casual';
 let selectedMap='Backrooms';
+let selectedType='Infection';
 let handColour='#258cff';
+
+let mapVotes={};
+let typeVotes={};
+let voteSeconds=10;
+let roundSeconds=90;
+let voteTimer=null;
+let roundTimer=null;
+
+window.roundActive=false;
+window.playerRole='survivor';
 
 
 /* =====================================
-   HELPER FUNCTIONS
+   HELPERS
 ===================================== */
 function box(parent,x,y,z,w,h,d,color,extra=''){
   const el=document.createElement('a-box');
@@ -179,7 +192,6 @@ function button(parent,x,y,z,label,action,color='#247bd0',w=3,h=0.8){
   t.setAttribute('width',5);
   t.setAttribute('scale','0.65 0.65 0.65');
   parent.appendChild(t);
-
   return b;
 }
 
@@ -189,19 +201,17 @@ function light(parent,x,y,z,intensity=1.1,distance=18){
   l.setAttribute('light',{
     type:'point',
     color:'#ffffff',
-    intensity:intensity,
-    distance:distance
+    intensity,
+    distance
   });
   parent.appendChild(l);
 }
 
 function hideAll(){
-  lobby.setAttribute('visible',false);
-  mapMenu.setAttribute('visible',false);
-  challengeRoom.setAttribute('visible',false);
-  monsterRoom.setAttribute('visible',false);
-  mapWorld.setAttribute('visible',false);
-  cosmeticsRoom.setAttribute('visible',false);
+  [
+    lobby,mapMenu,challengeRoom,monsterRoom,mapWorld,
+    cosmeticsRoom,mapVoteRoom,typeVoteRoom,waitingRoom
+  ].forEach(s=>s.setAttribute('visible',false));
 }
 
 function showScreen(screen){
@@ -216,8 +226,17 @@ function clearWorld(){
 }
 
 function returnToLobby(){
+  stopTimers();
+  window.roundActive=false;
   player.object3D.position.set(0,0,9);
   showScreen(lobby);
+}
+
+function stopTimers(){
+  if(voteTimer)clearInterval(voteTimer);
+  if(roundTimer)clearInterval(roundTimer);
+  voteTimer=null;
+  roundTimer=null;
 }
 
 
@@ -241,10 +260,8 @@ function buildLobby(){
   box(g,10,4,14,14,8,0.4,'#e8edf2');
   box(g,-17,4,0,0.4,8,28,'#e8edf2');
 
-  /* Right wall leaves the hallway entrance open */
   box(g,17,4,-5,0.4,8,18,'#e8edf2');
   box(g,17,4,12,0.4,8,4,'#e8edf2');
-
   box(g,0,8,0,34,0.35,28,'#f5f8fb');
 
   for(let x=-14;x<=14;x+=7){
@@ -263,7 +280,6 @@ function buildLobby(){
   box(g,0,6.3,-13.65,9,1.7,0.25,'#276da8');
   text(g,0,6.15,-13.45,'NIGHTFALL',0.85);
   text(g,0,5.55,-13.4,'VR GAME LOBBY',0.3,'#dceeff');
-
   text(g,0,5.7,-7.2,'CHOOSE YOUR GAME MODE',0.48,'#245b86');
 
   const modes=[
@@ -280,7 +296,6 @@ function buildLobby(){
     button(g,m.x,2,-6.6,'PLAY',m.action,'#174d83',3.8,0.8);
   });
 
-  /* Room code computer */
   box(g,-12,1.5,5,4.2,2.8,2.5,'#5d6875');
   box(g,-12,3.2,3.85,3.3,2,0.25,'#222e3a');
   box(g,-12,3.2,3.68,3,1.7,0.08,'#5ba8d8');
@@ -292,7 +307,6 @@ function buildLobby(){
   box(g,12,2.4,5,2.2,0.2,2.2,'#d7e5f0');
   text(g,12,3,5,'NIGHTFALL',0.3,'#245b86');
 
-  /* Cosmetics hallway */
   box(g,22,-0.2,5,10,0.4,7,'#cbd5df');
   box(g,22,8,5,10,0.3,7,'#f5f8fb');
   box(g,22,4,1.5,10,8,0.3,'#e8edf2');
@@ -317,7 +331,6 @@ function buildCosmetics(){
 
   box(g,31,-0.2,5,8,0.4,12,'#cbd5df');
   box(g,31,8,5,8,0.3,12,'#f5f8fb');
-
   box(g,27,4,5,0.3,8,12,'#e8edf2');
   box(g,35,4,5,0.3,8,12,'#e8edf2');
   box(g,31,4,-1,8,8,0.3,'#e8edf2');
@@ -356,7 +369,7 @@ function buildCosmetics(){
 
 
 /* =====================================
-   MAP MENU
+   CASUAL MAP MENU
 ===================================== */
 function buildMapMenu(){
   const g=mapMenu;
@@ -382,6 +395,136 @@ function buildMapMenu(){
 
 
 /* =====================================
+   MAP VOTING ROOM
+===================================== */
+let mapVoteDisplay;
+
+function buildMapVoteRoom(){
+  const g=mapVoteRoom;
+
+  box(g,0,-0.2,0,20,0.4,18,'#cbd5df');
+  box(g,0,8,0,20,0.3,18,'#f5f8fb');
+  box(g,0,4,-9,20,8,0.3,'#e8edf2');
+  box(g,-10,4,0,0.3,8,18,'#e8edf2');
+  box(g,10,4,0,0.3,8,18,'#e8edf2');
+
+  light(g,0,7,0,1.5,20);
+  text(g,0,6,-8.6,'VOTE FOR THE MAP',0.7,'#245b86');
+
+  mapVoteDisplay=text(g,0,5,-8.5,'TIME LEFT: 10',0.4,'#247bd0');
+
+  const maps=[
+    {x:-6,z:-2,name:'BACKROOMS',id:'Backrooms',color:'#d7c98a'},
+    {x:0,z:-2,name:'SCHOOL',id:'School',color:'#73a7d5'},
+    {x:6,z:-2,name:'GROCERY MALL',id:'Grocery Mall',color:'#65b98a'},
+    {x:0,z:4,name:'FACTORY',id:'Factory',color:'#8a9cac'}
+  ];
+
+  maps.forEach(m=>{
+    text(g,m.x,4.7,m.z-0.7,m.name,0.32,'#245b86');
+
+    /* Picture-style map preview */
+    const preview=box(g,m.x,3.5,m.z,3.7,1.9,0.15,m.color);
+    preview.setAttribute('material','roughness:1');
+
+    if(m.id==='Backrooms'){
+      for(let i=-1;i<=1;i++){
+        box(g,m.x+i*0.8,3.5,m.z-0.1,0.12,1.2,0.1,'#a99a60');
+      }
+    }else if(m.id==='School'){
+      box(g,m.x,3.5,m.z-0.12,1.3,0.9,0.1,'#537da2');
+    }else if(m.id==='Grocery Mall'){
+      for(let i=-1;i<=1;i++){
+        box(g,m.x+i*0.9,3.4,m.z-0.12,0.5,0.9,0.1,'#438767');
+      }
+    }else{
+      for(let i=-1;i<=1;i++){
+        box(g,m.x+i*0.9,3.5,m.z-0.12,0.25,1.1,0.1,'#667887');
+      }
+    }
+
+    button(g,m.x,2.2,m.z+1.25,'VOTE',
+      'vote-map-'+m.id.replaceAll(' ','_'),
+      '#287bb4',2.5,0.65);
+  });
+}
+
+
+/* =====================================
+   GAME TYPE VOTING ROOM
+===================================== */
+let typeVoteDisplay;
+
+function buildTypeVoteRoom(){
+  const g=typeVoteRoom;
+
+  box(g,0,-0.2,0,20,0.4,18,'#cbd5df');
+  box(g,0,8,0,20,0.3,18,'#f5f8fb');
+  box(g,0,4,-9,20,8,0.3,'#e8edf2');
+  box(g,-10,4,0,0.3,8,18,'#e8edf2');
+  box(g,10,4,0,0.3,8,18,'#e8edf2');
+
+  light(g,0,7,0,1.5,20);
+  text(g,0,6,-8.6,'VOTE FOR GAME TYPE',0.65,'#245b86');
+  typeVoteDisplay=text(g,0,5,-8.5,'TIME LEFT: 10',0.4,'#247bd0');
+
+  const types=[
+    {x:-6,z:-2,name:'INFECTION',id:'Infection',color:'#4a9b75'},
+    {x:0,z:-2,name:'1 MONSTER',id:'1 Monster',color:'#9b4ac7'},
+    {x:6,z:-2,name:'2 MONSTERS',id:'2 Monsters',color:'#bd6b55'},
+    {x:0,z:4,name:'SHAPESHIFTER',id:'Shapeshifter',color:'#547cbd'}
+  ];
+
+  types.forEach(m=>{
+    box(g,m.x,3.4,m.z,3.7,2,0.2,m.color);
+    text(g,m.x,3.7,m.z-0.15,m.name,0.34);
+    text(g,m.x,3.1,m.z-0.15,
+      m.id==='Infection'?'Players become infected':
+      m.id==='Shapeshifter'?'Monster can change form':
+      'Choose your side',0.2);
+
+    button(g,m.x,2.1,m.z+1.3,'VOTE',
+      'vote-type-'+m.id.replaceAll(' ','_'),
+      '#287bb4',2.5,0.65);
+  });
+}
+
+
+/* =====================================
+   WAITING LOBBY
+===================================== */
+let waitingText;
+
+function buildWaitingRoom(){
+  const g=waitingRoom;
+
+  box(g,0,-0.2,0,14,0.4,14,'#cbd5df');
+  box(g,0,7,0,14,0.3,14,'#f5f8fb');
+  box(g,0,3.5,-7,14,7,0.3,'#e8edf2');
+  box(g,-7,3.5,0,0.3,7,14,'#e8edf2');
+  box(g,7,3.5,0,0.3,7,14,'#e8edf2');
+
+  for(let x=-4;x<=4;x+=4){
+    light(g,x,6,0,1.3,15);
+    box(g,x,6.7,0,2,0.1,1.2,'#ffffff',
+      'emissive:#ffffff;emissiveIntensity:0.7');
+  }
+
+  text(g,0,5.5,-6.65,'WAITING LOBBY',0.7,'#245b86');
+  text(g,0,4.6,-6.6,'YOU ARE WAITING FOR THE NEXT ROUND',0.25,'#245b86');
+
+  box(g,-3,1,0,2.5,1.5,1.2,'#668cae');
+  box(g,0,1,0,2.5,1.5,1.2,'#668cae');
+  box(g,3,1,0,2.5,1.5,1.2,'#668cae');
+
+  waitingText=text(g,0,3.4,-6.5,'ROUND IN PROGRESS',0.35,'#247bd0');
+
+  text(g,0,2.5,-6.5,'You can watch and wait for the next round.',0.23,'#245b86');
+  button(g,0,0.8,5,'RETURN TO MAIN LOBBY','back-lobby','#287bb4',4,0.8);
+}
+
+
+/* =====================================
    RANDOM CHALLENGES
 ===================================== */
 function buildChallengeRoom(){
@@ -394,7 +537,6 @@ function buildChallengeRoom(){
   box(g,9,4,0,0.3,8,18,'#e8edf2');
 
   text(g,0,6,-8.6,'RANDOM CHALLENGES',0.65,'#245b86');
-
   box(g,0,1.5,0,4,0.5,4,'#697d8e');
   box(g,0,1.1,0,0.5,2,0.5,'#697d8e');
 
@@ -407,16 +549,14 @@ function buildChallengeRoom(){
   }
 
   text(g,0,2.1,0,'CHALLENGE TABLE',0.3);
-  button(g,0,3,-2.5,'PICK A CHALLENGE','random-challenge',
-    '#d18a2e',4,0.8);
-  text(g,0,4,-2.5,'Press to get a harmless random challenge',
-    0.25,'#245b86');
+  button(g,0,3,-2.5,'PICK A CHALLENGE','random-challenge','#d18a2e',4,0.8);
+  text(g,0,4,-2.5,'Press to get a harmless random challenge',0.25,'#245b86');
   button(g,0,0.8,7,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
 }
 
 
 /* =====================================
-   MONSTER ROOM
+   MONSTER SELECTION ROOM
 ===================================== */
 function buildMonsterRoom(){
   const g=monsterRoom;
@@ -428,8 +568,7 @@ function buildMonsterRoom(){
   box(g,9,4,0,0.3,8,18,'#e8edf2');
 
   for(let x=-6;x<=6;x+=6)light(g,x,7,0,1.3,15);
-
-  text(g,0,6,-8.6,'MONSTER SELECTION',0.65,'#245b86');
+  text(g,0,6,-8.6,'BE THE MONSTER',0.65,'#245b86');
 
   const body=document.createElement('a-capsule');
   body.setAttribute('position','0 2.1 -3');
@@ -452,8 +591,8 @@ function buildMonsterRoom(){
     g.appendChild(eye);
   }
 
-  text(g,0,4.8,-2.7,'THE NIGHT MONSTER',0.35,'#245b86');
-  button(g,0,1,2,'CHOOSE MAP','choose-map','#287bb4',3.5,0.8);
+  text(g,0,4.8,-2.7,'PLAY AS MONSTER OR SURVIVOR',0.3,'#245b86');
+  button(g,0,1,2,'START VOTING','start-voting','#287bb4',3.5,0.8);
   button(g,0,0.8,7,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
 }
 
@@ -473,7 +612,6 @@ function makeMap(name){
   };
 
   box(g,0,-0.2,0,60,0.4,60,mapColors[name]||'#cbd5df');
-
   box(g,0,5,-20,60,10,0.4,'#e5e8e7');
   box(g,0,5,20,60,10,0.4,'#e5e8e7');
   box(g,-30,5,0,0.4,10,40,'#e5e8e7');
@@ -534,28 +672,200 @@ function makeMap(name){
     }
   }
 
-  const monster=document.createElement('a-entity');
-  monster.setAttribute('position','0 0 -10');
-  monster.setAttribute('monster-ai','speed:1.5');
-  g.appendChild(monster);
+  /* AI MONSTERS */
+  const monsterCount=selectedType==='2 Monsters'?2:1;
 
-  const monsterBody=document.createElement('a-capsule');
-  monsterBody.setAttribute('position','0 1.4 0');
-  monsterBody.setAttribute('radius','0.55');
-  monsterBody.setAttribute('height','2');
-  monsterBody.setAttribute('color','#55436f');
-  monster.appendChild(monsterBody);
+  for(let i=0;i<monsterCount;i++){
+    const monster=document.createElement('a-entity');
+    monster.setAttribute('position',`${i===0?0:12} 0 -10`);
+    monster.setAttribute('monster-ai','speed:1.5');
+    monster.classList.add('round-monster');
+    g.appendChild(monster);
 
-  const monsterHead=document.createElement('a-sphere');
-  monsterHead.setAttribute('position','0 2.8 0');
-  monsterHead.setAttribute('radius','0.55');
-  monsterHead.setAttribute('color','#71568c');
-  monster.appendChild(monsterHead);
+    const monsterBody=document.createElement('a-capsule');
+    monsterBody.setAttribute('position','0 1.4 0');
+    monsterBody.setAttribute('radius','0.55');
+    monsterBody.setAttribute('height','2');
+    monsterBody.setAttribute('color',i===0?'#55436f':'#8b4969');
+    monster.appendChild(monsterBody);
+
+    const monsterHead=document.createElement('a-sphere');
+    monsterHead.setAttribute('position','0 2.8 0');
+    monsterHead.setAttribute('radius','0.55');
+    monsterHead.setAttribute('color','#71568c');
+    monster.appendChild(monsterHead);
+
+    for(const x of [-0.2,0.2]){
+      const eye=document.createElement('a-sphere');
+      eye.setAttribute('position',`${x} 2.9 0.48`);
+      eye.setAttribute('radius','0.09');
+      eye.setAttribute('color','#ffffff');
+      monster.appendChild(eye);
+    }
+  }
 
   button(g,0,2,17,'BACK TO LOBBY','back-lobby','#287bb4',4,1);
 
   player.object3D.position.set(0,0,12);
   showScreen(mapWorld);
+}
+
+
+/* =====================================
+   VOTING SYSTEM
+===================================== */
+function beginVoting(){
+  stopTimers();
+  window.roundActive=false;
+  mapVotes={};
+  typeVotes={};
+
+  voteSeconds=10;
+  showScreen(mapVoteRoom);
+  player.object3D.position.set(0,0,7);
+  updateMapVoteText();
+
+  voteTimer=setInterval(()=>{
+    voteSeconds--;
+    updateMapVoteText();
+
+    if(voteSeconds<=0){
+      clearInterval(voteTimer);
+      voteTimer=null;
+      finishMapVote();
+    }
+  },1000);
+}
+
+function updateMapVoteText(){
+  mapVoteDisplay.setAttribute('value',
+    'TIME LEFT: '+voteSeconds+' SECONDS');
+}
+
+function voteMap(name){
+  mapVotes[name]=(mapVotes[name]||0)+1;
+  mapVoteDisplay.setAttribute('value',
+    'YOUR VOTE: '+name.toUpperCase()+' | '+voteSeconds+' SECONDS LEFT');
+}
+
+function finishMapVote(){
+  const entries=Object.entries(mapVotes);
+  if(entries.length){
+    const highest=Math.max(...entries.map(e=>e[1]));
+    const winners=entries.filter(e=>e[1]===highest);
+    selectedMap=winners[Math.floor(Math.random()*winners.length)][0];
+  }else{
+    const choices=['Backrooms','School','Grocery Mall','Factory'];
+    selectedMap=choices[Math.floor(Math.random()*choices.length)];
+  }
+
+  beginTypeVote();
+}
+
+function beginTypeVote(){
+  voteSeconds=10;
+  typeVotes={};
+  showScreen(typeVoteRoom);
+  player.object3D.position.set(0,0,7);
+  updateTypeVoteText();
+
+  voteTimer=setInterval(()=>{
+    voteSeconds--;
+    updateTypeVoteText();
+
+    if(voteSeconds<=0){
+      clearInterval(voteTimer);
+      voteTimer=null;
+      finishTypeVote();
+    }
+  },1000);
+}
+
+function updateTypeVoteText(){
+  typeVoteDisplay.setAttribute('value',
+    'TIME LEFT: '+voteSeconds+' SECONDS');
+}
+
+function voteType(name){
+  typeVotes[name]=(typeVotes[name]||0)+1;
+  typeVoteDisplay.setAttribute('value',
+    'YOUR VOTE: '+name.toUpperCase()+' | '+voteSeconds+' SECONDS LEFT');
+}
+
+function finishTypeVote(){
+  const entries=Object.entries(typeVotes);
+  if(entries.length){
+    const highest=Math.max(...entries.map(e=>e[1]));
+    const winners=entries.filter(e=>e[1]===highest);
+    selectedType=winners[Math.floor(Math.random()*winners.length)][0];
+  }else{
+    const choices=['Infection','1 Monster','2 Monsters','Shapeshifter'];
+    selectedType=choices[Math.floor(Math.random()*choices.length)];
+  }
+
+  startRound();
+}
+
+
+/* =====================================
+   ROUND SYSTEM
+===================================== */
+function startRound(){
+  stopTimers();
+  window.roundActive=true;
+
+  /* This prototype randomly assigns the player a side.
+     Online role assignment will need multiplayer support. */
+  window.playerRole=Math.random()<0.5?'monster':'survivor';
+
+  makeMap(selectedMap);
+
+  if(window.playerRole==='monster'){
+    alert('YOU ARE THE MONSTER!\n\nGame type: '+selectedType+
+      '\nMap: '+selectedMap+
+      '\n\nYou are playing the monster side in this prototype.');
+  }else{
+    alert('YOU ARE A SURVIVOR!\n\nGame type: '+selectedType+
+      '\nMap: '+selectedMap+
+      '\n\nAvoid the monster and explore the map!');
+  }
+
+  roundSeconds=90;
+  startRoundTimer();
+}
+
+function startRoundTimer(){
+  roundTimer=setInterval(()=>{
+    roundSeconds--;
+
+    if(roundSeconds<=0){
+      finishRound();
+    }
+  },1000);
+}
+
+window.eliminatePlayer=function(){
+  if(!window.roundActive || window.playerRole==='monster')return;
+
+  window.roundActive=false;
+  player.object3D.position.set(0,0,4);
+  showScreen(waitingRoom);
+  waitingText.setAttribute('value','WAITING FOR THE ROUND TO FINISH');
+};
+
+function finishRound(){
+  stopTimers();
+  window.roundActive=false;
+
+  if(waitingRoom.getAttribute('visible')){
+    waitingText.setAttribute('value','NEXT ROUND STARTING...');
+  }else{
+    alert('ROUND FINISHED!\n\nThe next map voting will begin.');
+  }
+
+  setTimeout(()=>{
+    beginVoting();
+  },2500);
 }
 
 
@@ -602,6 +912,11 @@ window.gameAction=function(action){
     return;
   }
 
+  if(action==='start-voting'){
+    beginVoting();
+    return;
+  }
+
   if(action==='cosmetics'){
     player.object3D.position.set(31,0,8);
     showScreen(cosmeticsRoom);
@@ -609,7 +924,7 @@ window.gameAction=function(action){
   }
 
   if(action==='choose-map'){
-    showScreen(mapMenu);
+    beginVoting();
     return;
   }
 
@@ -645,6 +960,30 @@ window.gameAction=function(action){
     return;
   }
 
+  if(action.startsWith('vote-map-')){
+    const name=action.replace('vote-map-','').replaceAll('_',' ');
+    const names={
+      'BACKROOMS':'Backrooms',
+      'SCHOOL':'School',
+      'GROCERY MALL':'Grocery Mall',
+      'FACTORY':'Factory'
+    };
+    voteMap(names[name]||'Backrooms');
+    return;
+  }
+
+  if(action.startsWith('vote-type-')){
+    const name=action.replace('vote-type-','').replaceAll('_',' ');
+    const names={
+      'INFECTION':'Infection',
+      '1 MONSTER':'1 Monster',
+      '2 MONSTERS':'2 Monsters',
+      'SHAPESHIFTER':'Shapeshifter'
+    };
+    voteType(names[name]||'Infection');
+    return;
+  }
+
   if(action.startsWith('map-')){
     const mapNames={
       'map-backrooms':'Backrooms',
@@ -666,6 +1005,9 @@ buildCosmetics();
 buildMapMenu();
 buildChallengeRoom();
 buildMonsterRoom();
+buildMapVoteRoom();
+buildTypeVoteRoom();
+buildWaitingRoom();
 
 showScreen(lobby);
 
@@ -674,7 +1016,6 @@ showScreen(lobby);
 </head>
 
 <body>
-
 <a-scene
   renderer="antialias:true; colorManagement:true"
   background="color:#b9d9ee"
@@ -683,7 +1024,6 @@ showScreen(lobby);
 
   <a-assets></a-assets>
 
-  <!-- PLAYER -->
   <a-entity id="playerRig"
     position="0 0 9"
     joystick-only="speed:3.5">
@@ -693,7 +1033,6 @@ showScreen(lobby);
       look-controls="enabled:true">
     </a-camera>
 
-    <!-- LEFT CONTROLLER POINTER -->
     <a-entity
       laser-controls="hand: left"
       cursor="rayOrigin: entity; fuse: false"
@@ -701,7 +1040,6 @@ showScreen(lobby);
       line="color: #ffffff; opacity: 1">
     </a-entity>
 
-    <!-- RIGHT CONTROLLER POINTER -->
     <a-entity
       laser-controls="hand: right"
       cursor="rayOrigin: entity; fuse: false"
@@ -711,19 +1049,19 @@ showScreen(lobby);
 
   </a-entity>
 
-  <!-- SCREENS -->
   <a-entity id="lobby" visible="true"></a-entity>
   <a-entity id="mapMenu" visible="false"></a-entity>
   <a-entity id="challengeRoom" visible="false"></a-entity>
   <a-entity id="monsterRoom" visible="false"></a-entity>
   <a-entity id="cosmeticsRoom" visible="false"></a-entity>
+  <a-entity id="mapVoteRoom" visible="false"></a-entity>
+  <a-entity id="typeVoteRoom" visible="false"></a-entity>
+  <a-entity id="waitingRoom" visible="false"></a-entity>
 
-  <!-- MAP -->
   <a-entity id="mapWorld" visible="false">
     <a-entity id="worldObjects"></a-entity>
   </a-entity>
 
-  <!-- LIGHTING -->
   <a-entity light="type:ambient; color:#ffffff; intensity:1.2"></a-entity>
   <a-entity light="type:directional; color:#ffffff; intensity:0.6"
     position="-2 8 4">
