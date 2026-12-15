@@ -1,4 +1,4 @@
-
+f
 <!DOCTYPE html>
 <html>
 <head>
@@ -13,7 +13,7 @@ const FLOOR_TOP = 0;
 const PLAYER_GROUND_Y = 0;
 const ARM_LENGTH = 1.5;
 
-// GORILLA TAG MOVEMENT USING THE ARM TIPS
+// GORILLA TAG MOVEMENT
 AFRAME.registerComponent('gtag-movement',{
   schema:{
     pushMultiplier:{default:3.2},
@@ -36,7 +36,6 @@ AFRAME.registerComponent('gtag-movement',{
     this.verticalVelocity=0;
   },
 
-  // Find the exact bottom end of the visible arm
   getArmTip:function(hand){
     const tip=new THREE.Vector3(0,-ARM_LENGTH,0);
     return hand.object3D.localToWorld(tip);
@@ -51,20 +50,17 @@ AFRAME.registerComponent('gtag-movement',{
 
     const cameraQuaternion=new THREE.Quaternion();
     this.camera.object3D.getWorldQuaternion(cameraQuaternion);
-
     const cameraEuler=new THREE.Euler().setFromQuaternion(
       cameraQuaternion,'YXZ'
     );
-
     const yaw=cameraEuler.y;
 
     hands.forEach((hand,index)=>{
       if(!hand || !hand.object3D)return;
 
-      // Use the end of the arm for floor contact
+      // Check the bottom tip of the arm
       const tip=this.getArmTip(hand);
 
-      // Controller movement is used for pushing
       const current=hand.object3D.position.clone();
 
       if(!this.previousHands[index]){
@@ -77,14 +73,14 @@ AFRAME.registerComponent('gtag-movement',{
 
       if(movement.length()>0.25)return;
 
-      // The ARM TIP must reach the floor
-      const touchingFloor=
-        tip.y<=FLOOR_TOP+0.32 &&
-        tip.y>=FLOOR_TOP-0.45;
+      // EXTRA-LARGE FLOOR TOUCH RANGE
+      const touchingFloor =
+        tip.y <= FLOOR_TOP + 0.75 &&
+        tip.y >= FLOOR_TOP - 0.65;
 
       if(!touchingFloor)return;
 
-      // Push opposite to the controller movement
+      // Push opposite to hand movement
       const push=new THREE.Vector3(
         -movement.x,
         0,
@@ -113,7 +109,6 @@ AFRAME.registerComponent('gtag-movement',{
       if(movement.y < -0.055 && this.grounded){
         this.verticalVelocity=this.data.jumpStrength+
           Math.min(Math.abs(movement.y)*5,2);
-
         this.grounded=false;
       }
     });
@@ -135,7 +130,6 @@ AFRAME.registerComponent('gtag-movement',{
     player.position.x=THREE.MathUtils.clamp(
       player.position.x,-58,58
     );
-
     player.position.z=THREE.MathUtils.clamp(
       player.position.z,-58,58
     );
@@ -615,7 +609,7 @@ window.addEventListener('DOMContentLoaded',()=>{
       </a-cursor>
     </a-camera>
 
-    <!-- LEFT ARM: 1.5 METRES -->
+    <!-- LEFT ARM -->
     <a-entity id="leftHand"
       laser-controls="hand:left"
       raycaster="objects:.clickable; far:12"
@@ -627,7 +621,7 @@ window.addEventListener('DOMContentLoaded',()=>{
       </a-entity>
     </a-entity>
 
-    <!-- RIGHT ARM: 1.5 METRES -->
+    <!-- RIGHT ARM -->
     <a-entity id="rightHand"
       laser-controls="hand:right"
       raycaster="objects:.clickable; far:12"
@@ -642,7 +636,6 @@ window.addEventListener('DOMContentLoaded',()=>{
 
   <a-light type="ambient" intensity="0.35"></a-light>
   <a-light type="directional" position="2 8 3" intensity="0.45"></a-light>
-
 </a-scene>
 </body>
 </html>
