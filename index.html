@@ -25,7 +25,6 @@ AFRAME.registerComponent('gtag-movement',{
     this.leftHand=document.querySelector('#leftHand');
     this.rightHand=document.querySelector('#rightHand');
     this.camera=document.querySelector('#camera');
-
     this.previousHands=[null,null];
     this.verticalVelocity=0;
     this.grounded=true;
@@ -45,11 +44,9 @@ AFRAME.registerComponent('gtag-movement',{
 
     const cameraQuaternion=new THREE.Quaternion();
     this.camera.object3D.getWorldQuaternion(cameraQuaternion);
-
     const cameraEuler=new THREE.Euler().setFromQuaternion(
       cameraQuaternion,'YXZ'
     );
-
     const yaw=cameraEuler.y;
 
     hands.forEach((hand,index)=>{
@@ -57,8 +54,6 @@ AFRAME.registerComponent('gtag-movement',{
 
       const world=new THREE.Vector3();
       hand.object3D.getWorldPosition(world);
-
-      // Use local controller movement to avoid movement feedback
       const current=hand.object3D.position.clone();
 
       if(!this.previousHands[index]){
@@ -77,19 +72,11 @@ AFRAME.registerComponent('gtag-movement',{
 
       if(!touchingFloor)return;
 
-      // Push the player opposite to the hand movement
-      const push=new THREE.Vector3(
-        -movement.x,
-        0,
-        -movement.z
-      );
-
+      const push=new THREE.Vector3(-movement.x,0,-movement.z);
       push.applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
       push.multiplyScalar(this.data.pushMultiplier);
 
-      // Limit each movement step, but allow fast arm pushes
       const distance=push.length();
-
       if(distance>this.data.maxPushPerFrame){
         push.multiplyScalar(this.data.maxPushPerFrame/distance);
       }
@@ -97,16 +84,13 @@ AFRAME.registerComponent('gtag-movement',{
       player.position.x+=push.x;
       player.position.z+=push.z;
 
-      // Push down on the floor to jump
       if(movement.y < -0.055 && this.grounded){
         this.verticalVelocity=this.data.jumpStrength+
           Math.min(Math.abs(movement.y)*5,2);
-
         this.grounded=false;
       }
     });
 
-    // Vertical movement only: gravity and jumping
     if(!this.grounded){
       this.verticalVelocity-=this.data.gravity*dt;
       player.position.y+=this.verticalVelocity*dt;
@@ -158,7 +142,6 @@ AFRAME.registerComponent('monster-ai',{
 
     const p=this.el.object3D.position;
     const player=this.player.object3D.position;
-
     const dx=player.x-p.x;
     const dz=player.z-p.z;
     const distance=Math.sqrt(dx*dx+dz*dz);
@@ -366,7 +349,6 @@ function makeMonster(parent,x,z,scale=1){
 function buildFactory(){
   const f=document.getElementById('factory');
 
-  // FLOOR TOP IS NOW EXACTLY Y=0
   box(f,0,-0.25,0,120,0.5,120,'#292d30');
 
   box(f,0,4,-60,120,8,0.6,'#44494b');
@@ -490,7 +472,6 @@ function buildMystery(){
   box(m,0,3,12,24,6,0.3,'#080808');
 
   text(m,'MYSTERY ROOM',0,4,-11.7,6);
-
   cylinder(m,0,1,-1.5,1.7,0.2,'#51382b');
 
   for(let i=0;i<8;i++){
@@ -524,9 +505,7 @@ function buildMystery(){
 function buildOtherMap(id,name,floorColor,wallColor,objectColor){
   const m=document.getElementById(id);
 
-  // Other map floor tops are also Y=0
   box(m,0,-0.2,0,100,0.4,100,floorColor);
-
   box(m,0,4,-50,100,8,0.5,wallColor);
   box(m,0,4,50,100,8,0.5,wallColor);
   box(m,-50,4,0,0.5,8,100,wallColor);
@@ -600,16 +579,26 @@ window.addEventListener('DOMContentLoaded',()=>{
       </a-cursor>
     </a-camera>
 
+    <!-- LONGER LEFT ARM -->
     <a-entity id="leftHand"
       laser-controls="hand:left"
       raycaster="objects:.clickable; far:12"
       controller-click>
+      <a-entity geometry="primitive:cylinder; radius:0.07; height:0.65"
+        material="color:#2478ff; roughness:0.8"
+        position="0 -0.32 0">
+      </a-entity>
     </a-entity>
 
+    <!-- LONGER RIGHT ARM -->
     <a-entity id="rightHand"
       laser-controls="hand:right"
       raycaster="objects:.clickable; far:12"
       controller-click>
+      <a-entity geometry="primitive:cylinder; radius:0.07; height:0.65"
+        material="color:#e84b4b; roughness:0.8"
+        position="0 -0.32 0">
+      </a-entity>
     </a-entity>
   </a-entity>
 
