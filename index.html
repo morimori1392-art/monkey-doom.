@@ -11,10 +11,9 @@
 <script>
 const FLOOR_HEIGHT=1.2;
 
-// NO-SLIDE GORILLA TAG MOVEMENT
+// NO-SLIDE FLOOR-CONTACT MOVEMENT
 AFRAME.registerComponent('gtag-movement',{
   schema:{
-    armExtension:{default:0.85},
     pushStrength:{default:1.5}
   },
 
@@ -22,47 +21,64 @@ AFRAME.registerComponent('gtag-movement',{
     this.leftHand=document.querySelector('#leftHand');
     this.rightHand=document.querySelector('#rightHand');
     this.previousHands=[null,null];
+    this.wasTouching=[false,false];
   },
 
-  tick:function(time,delta){
+  tick:function(){
     const player=this.el.object3D;
     const hands=[this.leftHand,this.rightHand];
 
     hands.forEach((hand,index)=>{
       if(!hand || !hand.object3D)return;
 
-      const local=hand.object3D.position.clone();
       const world=new THREE.Vector3();
       hand.object3D.getWorldPosition(world);
 
+      // The hand must be close to the floor to push
+      const touching =
+        world.y <= FLOOR_HEIGHT+0.12 &&
+        world.y >= FLOOR_HEIGHT-0.35;
+
+      const local=hand.object3D.position.clone();
+
+      // Stop movement immediately when the hand leaves the floor
+      if(!touching){
+        this.wasTouching[index]=false;
+        this.previousHands[index]=local;
+        return;
+      }
+
+      // Start tracking from the moment the hand touches
+      if(!this.wasTouching[index]){
+        this.wasTouching[index]=true;
+        this.previousHands[index]=local;
+        return;
+      }
+
       if(!this.previousHands[index]){
-        this.previousHands[index]=local.clone();
+        this.previousHands[index]=local;
         return;
       }
 
       const movement=local.clone().sub(this.previousHands[index]);
       this.previousHands[index].copy(local);
 
-      // Ignore tracking jumps and controller jitter
-      if(movement.length()>0.18)return;
+      // Ignore sudden tracking jumps
+      if(movement.length()>0.15)return;
 
-      // Only move when the hand is near the floor
-      if(world.y>FLOOR_HEIGHT+0.3)return;
-
-      // Ignore vertical hand movement completely
+      // Never use vertical hand movement
       movement.y=0;
 
-      // Ignore tiny movements
-      if(movement.length()<0.015)return;
+      if(movement.length()<0.01)return;
 
-      // Move opposite to the hand movement
+      // Push opposite to the hand movement
       movement.applyQuaternion(player.quaternion);
 
       player.position.x-=movement.x*this.data.pushStrength;
       player.position.z-=movement.z*this.data.pushStrength;
     });
 
-    // Keep the player grounded
+    // Lock player height: no flying or bouncing
     player.position.y=0.2;
 
     // Keep player inside the map
@@ -238,7 +254,10 @@ function showScreen(id){
   player.setAttribute('position','0 0.2 12');
 
   const movement=player.components['gtag-movement'];
-  if(movement)movement.previousHands=[null,null];
+  if(movement){
+    movement.previousHands=[null,null];
+    movement.wasTouching=[false,false];
+  }
 }
 
 // SAFE ZONE
