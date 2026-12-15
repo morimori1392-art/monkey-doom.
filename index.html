@@ -243,13 +243,10 @@ function toggleModePanel(){
 const leftController=$('#leftController');
 const rightController=$('#rightController');
 
-[leftController,rightController].forEach(controller=>{
- if(!controller)return;
- controller.addEventListener('menudown',toggleModePanel);
- controller.addEventListener('systemdown',toggleModePanel);
-});
+/* GAME MODE PANEL: LEFT CONTROLLER MENU BUTTON */
+leftController.addEventListener('menudown',toggleModePanel);
 
-/* OWNER PANEL - ATTACHED TO LEFT HAND */
+/* OWNER PANEL: LEFT CONTROLLER X BUTTON */
 const ownerPanel=$('#ownerPanel');
 let ownerPanelOpen=false;
 let lastOwnerPress=0;
@@ -1369,40 +1366,6 @@ player.appendChild(ownerTag);
     geometry="primitive:plane;width:2.3;height:.55"
     material="color:#10202e;opacity:.8">
    </a-text>
-
-   <a-entity id="modePanel" visible="false" position="0 0 -2.5">
-    <a-plane width="2.7" height="2.5" color="#10283b"
-     material="opacity:.94;transparent:true" position="0 0 0"></a-plane>
-    <a-text value="NIGHTFALL" position="0 1.02 .02" align="center"
-     color="#8ed7ff" width="3.5" scale=".7 .7 .7"></a-text>
-    <a-text value="CHOOSE GAME MODE" position="0 .72 .02" align="center"
-     color="#ffffff" width="3.5" scale=".48 .48 .48"></a-text>
-
-    <a-entity position="-.85 .18 .02">
-     <a-capsule position="0 .12 0" radius=".18" height=".48" color="#258cff"></a-capsule>
-     <a-sphere position="0 .48 0" radius=".2" color="#367fbd"></a-sphere>
-     <a-text value="CASUAL ESCAPE" position="0 -.02 .02" align="center" color="#ffffff" width="2.1" scale=".35 .35 .35"></a-text>
-     <a-box position="0 -.34 .05" width=".8" height=".27" depth=".08" color="#247bd0" game-button="action:casual"></a-box>
-     <a-text value="PLAY" position="0 -.34 .1" align="center" color="#ffffff" width="1.5" scale=".35 .35 .35"></a-text>
-    </a-entity>
-
-    <a-entity position="0 .18 .02">
-     <a-capsule position="0 .12 0" radius=".18" height=".48" color="#9b4ac7"></a-capsule>
-     <a-sphere position="0 .48 0" radius=".2" color="#7950a0"></a-sphere>
-     <a-text value="BE THE MONSTER" position="0 -.02 .02" align="center" color="#ffffff" width="2.1" scale=".35 .35 .35"></a-text>
-     <a-box position="0 -.34 .05" width=".8" height=".27" depth=".08" color="#8142aa" game-button="action:monster"></a-box>
-     <a-text value="PLAY" position="0 -.34 .1" align="center" color="#ffffff" width="1.5" scale=".35 .35 .35"></a-text>
-    </a-entity>
-
-    <a-entity position=".85 .18 .02">
-     <a-sphere position="0 .3 0" radius=".28" color="#df9b35"></a-sphere>
-     <a-cone position="0 .3 .02" radius-bottom=".18" radius-top=".02" height=".35" color="#f6ca68"></a-cone>
-     <a-text value="CHALLENGES" position="0 -.02 .02" align="center" color="#ffffff" width="2.1" scale=".35 .35 .35"></a-text>
-     <a-box position="0 -.34 .05" width=".8" height=".27" depth=".08" color="#b87924" game-button="action:challenge"></a-box>
-     <a-text value="PLAY" position="0 -.34 .1" align="center" color="#ffffff" width="1.5" scale=".35 .35 .35"></a-text>
-    </a-entity>
-    <a-text value="PRESS MENU TO CLOSE" position="0 -.98 .02" align="center" color="#b9d9ee" width="3" scale=".35 .35 .35"></a-text>
-   </a-entity>
   </a-camera>
 
   <a-entity id="leftController"
@@ -1412,7 +1375,49 @@ player.appendChild(ownerTag);
    line="color:#ffffff;opacity:.6">
    <a-sphere class="hand-ball" radius=".05" color="#258cff"></a-sphere>
 
-   <!-- OWNER PANEL IS NOW ON THE LEFT HAND -->
+   <!-- TINY GAME MODE PANEL ATTACHED TO LEFT HAND -->
+   <a-entity id="modePanel" visible="false"
+    position="0 .34 -.25"
+    rotation="0 0 0"
+    scale=".16 .16 .16">
+
+    <a-plane width="2.7" height="2.5" color="#10283b"
+     material="opacity:.96;transparent:true" position="0 0 0"></a-plane>
+
+    <a-text value="NIGHTFALL" position="0 1.02 .02" align="center"
+     color="#8ed7ff" width="3.5" scale=".7 .7 .7"></a-text>
+    <a-text value="GAME MODES" position="0 .72 .02" align="center"
+     color="#ffffff" width="3.5" scale=".48 .48 .48"></a-text>
+
+    <a-entity position="-.85 .18 .02">
+     <a-capsule position="0 .12 0" radius=".18" height=".48" color="#258cff"></a-capsule>
+     <a-sphere position="0 .48 0" radius=".2" color="#367fbd"></a-sphere>
+     <a-text value="CASUAL" position="0 -.02 .02" align="center" color="#ffffff" width="2.1" scale=".35 .35 .35"></a-text>
+     <a-box position="0 -.34 .05" width=".8" height=".27" depth=".08" color="#247bd0" game-button="action:casual"></a-box>
+     <a-text value="PLAY" position="0 -.34 .1" align="center" color="#ffffff" width="1.5" scale=".35 .35 .35"></a-text>
+    </a-entity>
+
+    <a-entity position="0 .18 .02">
+     <a-capsule position="0 .12 0" radius=".18" height=".48" color="#9b4ac7"></a-capsule>
+     <a-sphere position="0 .48 0" radius=".2" color="#7950a0"></a-sphere>
+     <a-text value="MONSTER" position="0 -.02 .02" align="center" color="#ffffff" width="2.1" scale=".35 .35 .35"></a-text>
+     <a-box position="0 -.34 .05" width=".8" height=".27" depth=".08" color="#8142aa" game-button="action:monster"></a-box>
+     <a-text value="PLAY" position="0 -.34 .1" align="center" color="#ffffff" width="1.5" scale=".35 .35 .35"></a-text>
+    </a-entity>
+
+    <a-entity position=".85 .18 .02">
+     <a-sphere position="0 .3 0" radius=".28" color="#df9b35"></a-sphere>
+     <a-cone position="0 .3 .02" radius-bottom=".18" radius-top=".02" height=".35" color="#f6ca68"></a-cone>
+     <a-text value="CHALLENGE" position="0 -.02 .02" align="center" color="#ffffff" width="2.1" scale=".35 .35 .35"></a-text>
+     <a-box position="0 -.34 .05" width=".8" height=".27" depth=".08" color="#b87924" game-button="action:challenge"></a-box>
+     <a-text value="PLAY" position="0 -.34 .1" align="center" color="#ffffff" width="1.5" scale=".35 .35 .35"></a-text>
+    </a-entity>
+
+    <a-text value="MENU TO CLOSE" position="0 -.98 .02" align="center"
+     color="#b9d9ee" width="3" scale=".35 .35 .35"></a-text>
+   </a-entity>
+
+   <!-- OWNER PANEL -->
    <a-entity id="ownerPanel" visible="false"
     position="0 .10 -.22"
     rotation="0 0 0"
