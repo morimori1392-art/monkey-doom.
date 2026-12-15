@@ -7,241 +7,394 @@
 <title>NIGHTFALL VR</title>
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
 <style>
-body { margin: 0; }
+body { margin:0; overflow:hidden; font-family:Arial,sans-serif; }
+#menu {
+  position:fixed; z-index:10; top:12px; left:50%;
+  transform:translateX(-50%); display:flex; flex-wrap:wrap;
+  justify-content:center; gap:7px; width:95%;
+}
+#menu button {
+  background:#17191d; color:white; border:1px solid #a22;
+  border-radius:7px; padding:11px 14px; font-weight:bold;
+}
+#title {
+  position:fixed; z-index:10; bottom:15px; left:0; width:100%;
+  text-align:center; color:#ddd; font-size:12px;
+  text-shadow:0 0 8px red; pointer-events:none;
+}
 </style>
 
 <script>
 AFRAME.registerComponent('joystick-only', {
-  schema: { speed: { default: 3.5 } },
+  schema:{speed:{default:3.5}},
+  tick:function(time,delta) {
+    const scene=this.el.sceneEl;
+    const session=scene.renderer.xr.getSession();
+    if(!session || !scene.camera) return;
 
-  tick: function(time, delta) {
-    const scene = this.el.sceneEl;
-    const session = scene.renderer.xr.getSession();
+    let x=0, y=0;
 
-    if (!session || !scene.camera) return;
-
-    let x = 0;
-    let y = 0;
-
-    for (const source of session.inputSources) {
-      if (!source.gamepad || source.handedness !== 'left') continue;
-
-      const axes = source.gamepad.axes;
-      if (axes.length >= 4) {
-        x = axes[2] || 0;
-        y = axes[3] || 0;
-      } else if (axes.length >= 2) {
-        x = axes[0] || 0;
-        y = axes[1] || 0;
-      }
+    for(const source of session.inputSources) {
+      if(!source.gamepad || source.handedness!=='left') continue;
+      const axes=source.gamepad.axes;
+      if(axes.length>=4) { x=axes[2]||0; y=axes[3]||0; }
+      else if(axes.length>=2) { x=axes[0]||0; y=axes[1]||0; }
     }
 
-    if (Math.abs(x) < 0.15) x = 0;
-    if (Math.abs(y) < 0.15) y = 0;
+    if(Math.abs(x)<0.15)x=0;
+    if(Math.abs(y)<0.15)y=0;
 
-    const camera = scene.camera;
-    const forward = new THREE.Vector3();
-    camera.getWorldDirection(forward);
-    forward.y = 0;
+    const forward=new THREE.Vector3();
+    scene.camera.getWorldDirection(forward);
+    forward.y=0;
     forward.normalize();
 
-    const right = new THREE.Vector3()
-      .crossVectors(forward, new THREE.Vector3(0, 1, 0))
+    const right=new THREE.Vector3()
+      .crossVectors(forward,new THREE.Vector3(0,1,0))
       .normalize();
 
-    const movement = new THREE.Vector3()
-      .addScaledVector(right, x)
-      .addScaledVector(forward, -y);
+    const movement=new THREE.Vector3()
+      .addScaledVector(right,x)
+      .addScaledVector(forward,-y);
 
-    if (movement.length() > 1) movement.normalize();
+    if(movement.length()>1)movement.normalize();
 
-    const dt = Math.min(delta / 1000, 0.05);
-
-    // Direct movement: no momentum or arm physics.
-    this.el.object3D.position.x += movement.x * this.data.speed * dt;
-    this.el.object3D.position.z += movement.z * this.data.speed * dt;
+    const dt=Math.min(delta/1000,0.05);
+    this.el.object3D.position.x+=movement.x*this.data.speed*dt;
+    this.el.object3D.position.z+=movement.z*this.data.speed*dt;
   }
 });
 
-AFRAME.registerComponent('monster-ai', {
-  schema: {
-    speed: { default: 1.8 },
-    range: { default: 25 }
+AFRAME.registerComponent('monster-ai',{
+  schema:{speed:{default:1.8},range:{default:25}},
+  init:function(){
+    this.phase=Math.random()*6;
+    this.leftLeg=this.el.querySelector('.left-leg');
+    this.rightLeg=this.el.querySelector('.right-leg');
+    this.leftArm=this.el.querySelector('.left-arm');
+    this.rightArm=this.el.querySelector('.right-arm');
+    this.body=this.el.querySelector('.monster-body');
   },
+  tick:function(time,delta){
+    const player=document.querySelector('#player');
+    if(!player)return;
 
-  init: function() {
-    this.phase = Math.random() * 6;
-    this.leftLeg = this.el.querySelector('.left-leg');
-    this.rightLeg = this.el.querySelector('.right-leg');
-    this.leftArm = this.el.querySelector('.left-arm');
-    this.rightArm = this.el.querySelector('.right-arm');
-  },
+    const p=player.object3D.position;
+    const m=this.el.object3D.position;
+    const dx=p.x-m.x, dz=p.z-m.z;
+    const distance=Math.sqrt(dx*dx+dz*dz);
+    const dt=Math.min(delta/1000,0.05);
+    const chasing=distance<this.data.range && distance>1.5;
 
-  tick: function(time, delta) {
-    const player = document.querySelector('#player');
-    if (!player) return;
-
-    const p = player.object3D.position;
-    const m = this.el.object3D.position;
-
-    const dx = p.x - m.x;
-    const dz = p.z - m.z;
-    const distance = Math.sqrt(dx * dx + dz * dz);
-    const dt = Math.min(delta / 1000, 0.05);
-
-    const chasing = distance < this.data.range && distance > 1.5;
-
-    if (chasing) {
-      this.el.object3D.rotation.y = Math.atan2(dx, dz);
-      m.x += dx / distance * this.data.speed * dt;
-      m.z += dz / distance * this.data.speed * dt;
+    if(chasing){
+      this.el.object3D.rotation.y=Math.atan2(dx,dz);
+      m.x+=dx/distance*this.data.speed*dt;
+      m.z+=dz/distance*this.data.speed*dt;
     }
 
-    const swing = chasing
-      ? Math.sin(time * 0.012 + this.phase)
-      : 0;
+    const swing=chasing?Math.sin(time*0.012+this.phase):0;
 
-    if (this.leftLeg) this.leftLeg.object3D.rotation.x = swing * 0.8;
-    if (this.rightLeg) this.rightLeg.object3D.rotation.x = -swing * 0.8;
-    if (this.leftArm) this.leftArm.object3D.rotation.x = -swing * 0.65;
-    if (this.rightArm) this.rightArm.object3D.rotation.x = swing * 0.65;
+    if(this.leftLeg)this.leftLeg.object3D.rotation.x=swing*0.85;
+    if(this.rightLeg)this.rightLeg.object3D.rotation.x=-swing*0.85;
+    if(this.leftArm)this.leftArm.object3D.rotation.x=-swing*0.7;
+    if(this.rightArm)this.rightArm.object3D.rotation.x=swing*0.7;
+
+    if(this.body)this.body.object3D.position.y=1.1+
+      (chasing?Math.abs(swing)*0.06:0);
   }
+});
+
+function el(tag,attrs,parent){
+  const e=document.createElement(tag);
+  for(const k in attrs)e.setAttribute(k,attrs[k]);
+  parent.appendChild(e);
+  return e;
+}
+
+function box(parent,x,y,z,w,h,d,color,roughness=0.9){
+  return el('a-box',{
+    position:`${x} ${y} ${z}`,
+    width:w,height:h,depth:d,
+    material:`color:${color};roughness:${roughness}`
+  },parent);
+}
+
+function light(parent,x,y,z,color,intensity=0.7,distance=12){
+  el('a-entity',{
+    position:`${x} ${y} ${z}`,
+    light:`type:point;color:${color};intensity:${intensity};distance:${distance}`
+  },parent);
+}
+
+function makeMonster(parent,x,z,type){
+  const ape=type==='ape';
+  const fur=ape?'#17191a':'#39241f';
+  const face=ape?'#37302c':'#63352e';
+
+  const m=el('a-entity',{
+    position:`${x} 0 ${z}`,
+    'monster-ai':`speed:${ape?2:2.2};range:28`
+  },parent);
+
+  const body=el('a-entity',{
+    class:'monster-body',position:'0 1.1 0'
+  },m);
+  el('a-sphere',{
+    radius:0.46,scale:'1 1.25 0.7',
+    material:`color:${fur};roughness:1`
+  },body);
+
+  const head=el('a-entity',{position:'0 2.05 0.08'},m);
+  el('a-sphere',{
+    radius:0.36,scale:'1 1.1 0.9',
+    material:`color:${fur};roughness:1`
+  },head);
+  el('a-sphere',{
+    position:'0 -0.1 0.28',radius:0.21,
+    scale:'1 0.85 0.7',color:face
+  },head);
+
+  const eyeColor=ape?'#ff1600':'#ff9b00';
+  for(const side of [-1,1]){
+    el('a-sphere',{
+      position:`${side*0.14} 0.04 0.34`,
+      radius:0.055,
+      material:`color:${eyeColor};emissive:${eyeColor};emissiveIntensity:2`
+    },head);
+  }
+
+  if(!ape){
+    el('a-sphere',{
+      position:'0 -0.23 0.36',radius:0.13,
+      color:'#130e0e'
+    },head);
+  }
+
+  for(const side of [-1,1]){
+    const arm=el('a-entity',{
+      class:side===-1?'left-arm':'right-arm',
+      position:`${side*0.5} 1.5 0`
+    },m);
+    el('a-cylinder',{
+      radius:0.15,height:0.9,
+      position:`${side*0.08} -0.35 0`,
+      rotation:`0 0 ${side*12}`,
+      color:fur
+    },arm);
+    el('a-sphere',{
+      position:`${side*0.1} -0.78 0.06`,
+      radius:0.15,color:face
+    },arm);
+
+    const leg=el('a-entity',{
+      class:side===-1?'left-leg':'right-leg',
+      position:`${side*0.21} 0.58 0`
+    },m);
+    el('a-cylinder',{
+      radius:0.15,height:0.8,
+      position:'0 -0.2 0',color:fur
+    },leg);
+    el('a-sphere',{
+      position:'0 -0.62 0.12',
+      radius:0.17,scale:'1 0.55 1.4',color:fur
+    },leg);
+  }
+}
+
+function makeBackrooms(g){
+  box(g,0,-0.15,0,42,0.3,42,'#827b40');
+  box(g,0,3,-21,42,6,0.4,'#c5bd68');
+  box(g,0,3,21,42,6,0.4,'#c5bd68');
+  box(g,-21,3,0,0.4,6,42,'#c5bd68');
+  box(g,21,3,0,0.4,6,42,'#c5bd68');
+
+  // Dividing walls create winding corridors.
+  for(let z=-15;z<=15;z+=10){
+    box(g,-8,2.8,z,0.35,5.6,10,'#b9b05c');
+    box(g,8,2.8,z+5,0.35,5.6,10,'#b9b05c');
+  }
+
+  for(let x=-15;x<=15;x+=10){
+    for(let z=-15;z<=15;z+=10){
+      box(g,x,5.9,z,2.5,0.12,2.5,'#d3c977');
+      light(g,x,5,z,'#fff1a6',0.45,9);
+    }
+  }
+
+  makeMonster(g,-12,-12,'ape');
+  makeMonster(g,13,13,'ape');
+  makeMonster(g,10,-13,'baboon');
+}
+
+function makeSchool(g){
+  box(g,0,-0.15,0,42,0.3,42,'#77736b');
+  box(g,0,3,-21,42,6,0.4,'#9b9991');
+  box(g,0,3,21,42,6,0.4,'#9b9991');
+  box(g,-21,3,0,0.4,6,42,'#9b9991');
+  box(g,21,3,0,0.4,6,42,'#9b9991');
+
+  // Hallway
+  for(let z=-15;z<=15;z+=8){
+    box(g,-10,2,z,0.3,4,7,'#aaa69d');
+    box(g,10,2,z,0.3,4,7,'#aaa69d');
+  }
+
+  // Classroom dividers and doors
+  for(const side of [-1,1]){
+    for(let z=-14;z<=14;z+=9){
+      box(g,side*15,1.8,z,9,3.6,0.3,'#a59c88');
+      box(g,side*15,0.9,z+2.5,1.5,1.8,0.12,'#654b35');
+      box(g,side*15,0.5,z-2,2.8,1,1.1,'#694b30');
+    }
+  }
+
+  // Lockers
+  for(let z=-15;z<=15;z+=3){
+    box(g,-5,1.2,z,0.8,2.4,0.5,'#344a57');
+    box(g,5,1.2,z,0.8,2.4,0.5,'#344a57');
+  }
+
+  for(let x=-15;x<=15;x+=10){
+    light(g,x,4,0,'#e4e1cf',0.55,14);
+  }
+
+  makeMonster(g,-13,-13,'baboon');
+  makeMonster(g,13,13,'ape');
+  makeMonster(g,0,-17,'baboon');
+}
+
+function makeMall(g){
+  box(g,0,-0.15,0,42,0.3,42,'#777a7b');
+  box(g,0,4,-21,42,8,0.4,'#b4b5b2');
+  box(g,0,4,21,42,8,0.4,'#b4b5b2');
+  box(g,-21,4,0,0.4,8,42,'#b4b5b2');
+  box(g,21,4,0,0.4,8,42,'#b4b5b2');
+
+  // Shop fronts
+  for(const side of [-1,1]){
+    for(let z=-14;z<=14;z+=9){
+      box(g,side*15,2.1,z,9,4.2,0.35,'#33383c');
+      box(g,side*15,1.3,z+0.3,7,2.4,0.12,'#6b777d');
+      box(g,side*15,3.7,z+0.3,7,0.5,0.15,'#252a30');
+      light(g,side*15,3.4,z,'#d9e6ff',0.5,9);
+    }
+  }
+
+  // Shop shelves
+  for(let z=-13;z<=13;z+=7){
+    box(g,-5,1,z,1.2,2,4,'#454b50');
+    box(g,5,1,z,1.2,2,4,'#454b50');
+    for(let h=0.6;h<=1.5;h+=0.45){
+      box(g,-5,h,z,1.35,0.08,4.1,'#9a9b96');
+      box(g,5,h,z,1.35,0.08,4.1,'#9a9b96');
+    }
+  }
+
+  // Food court tables
+  for(const x of [-3,3]){
+    for(const z of [-3,3]){
+      el('a-cylinder',{
+        position:`${x} 0.8 ${z}`,
+        radius:0.7,height:0.12,color:'#9a9a9a'
+      },g);
+      el('a-cylinder',{
+        position:`${x} 0.4 ${z}`,
+        radius:0.08,height:0.8,color:'#444'
+      },g);
+    }
+  }
+
+  light(g,0,6,0,'#e7e9ff',0.8,22);
+  light(g,-12,5,0,'#dce6ff',0.7,15);
+  light(g,12,5,0,'#dce6ff',0.7,15);
+
+  makeMonster(g,-13,-13,'ape');
+  makeMonster(g,13,13,'baboon');
+  makeMonster(g,0,-17,'ape');
+}
+
+function makeFactory(g){
+  box(g,0,-0.15,0,42,0.3,42,'#34383a');
+  box(g,0,3,-21,42,6,0.4,'#25282b');
+  box(g,0,3,21,42,6,0.4,'#25282b');
+  box(g,-21,3,0,0.4,6,42,'#25282b');
+  box(g,21,3,0,0.4,6,42,'#25282b');
+
+  box(g,-5,1,0,3,2,3,'#30363b');
+  box(g,5,1,-5,4,2,3,'#30363b');
+  el('a-cylinder',{
+    position:'0 1 7',radius:1.2,height:2,color:'#555b5e'
+  },g);
+
+  light(g,0,3,-5,'#ff1515',1.8,14);
+  light(g,8,3,8,'#536d8b',0.8,13);
+
+  makeMonster(g,-8,-7,'ape');
+  makeMonster(g,9,-10,'baboon');
+}
+
+function changeMap(name){
+  document.querySelectorAll('.map').forEach(m=>{
+    m.setAttribute('visible',m.id===name);
+  });
+
+  const player=document.querySelector('#player');
+  player.object3D.position.set(0,0,10);
+  player.object3D.rotation.set(0,0,0);
+}
+
+window.addEventListener('load',()=>{
+  const scene=document.querySelector('a-scene');
+
+  scene.addEventListener('loaded',()=>{
+    const maps=[
+      ['backrooms',makeBackrooms],
+      ['school',makeSchool],
+      ['mall',makeMall],
+      ['factory',makeFactory]
+    ];
+
+    maps.forEach(([id,build])=>{
+      const group=el('a-entity',{
+        id:id,class:'map',visible:id==='backrooms'
+      },scene);
+      build(group);
+    });
+
+    changeMap('backrooms');
+  });
 });
 </script>
 </head>
 
 <body>
-<a-scene
-  background="color: #080a0d"
-  fog="type: exponential; color: #101317; density: 0.035"
-  renderer="colorManagement: true; physicallyCorrectLights: true; shadows: true"
-  shadow="type: pcfsoft">
 
-  <a-entity light="type: ambient; intensity: 0.25"></a-entity>
-  <a-entity light="type: directional; intensity: 0.5; castShadow: true"
+<div id="menu">
+  <button onclick="changeMap('backrooms')">BACKROOMS</button>
+  <button onclick="changeMap('school')">SCHOOL</button>
+  <button onclick="changeMap('mall')">MALL</button>
+  <button onclick="changeMap('factory')">FACTORY</button>
+</div>
+
+<div id="title">NIGHTFALL VR • SURVIVE THE MONSTERS</div>
+
+<a-scene
+  background="color:#090b0e"
+  fog="type:exponential;color:#111419;density:0.018"
+  renderer="colorManagement:true;physicallyCorrectLights:true"
+  shadow="type:pcfsoft">
+
+  <a-entity light="type:ambient;intensity:0.28;color:#b9c3d0"></a-entity>
+  <a-entity light="type:directional;intensity:0.45"
             position="-4 9 5"></a-entity>
 
-  <!-- Factory floor -->
-  <a-box position="0 -0.15 0" width="35" height="0.3" depth="35"
-         color="#292d30"></a-box>
-
-  <!-- Walls -->
-  <a-box position="0 2 -17" width="35" height="4" depth="0.4"
-         color="#25282b"></a-box>
-  <a-box position="0 2 17" width="35" height="4" depth="0.4"
-         color="#25282b"></a-box>
-  <a-box position="-17 2 0" width="0.4" height="4" depth="35"
-         color="#25282b"></a-box>
-  <a-box position="17 2 0" width="0.4" height="4" depth="35"
-         color="#25282b"></a-box>
-
-  <!-- Machinery -->
-  <a-box position="-5 1 0" width="3" height="2" depth="3"
-         color="#30363b"></a-box>
-  <a-box position="5 1 -5" width="4" height="2" depth="3"
-         color="#30363b"></a-box>
-  <a-cylinder position="0 1 7" radius="1.2" height="2"
-              color="#555b5e"></a-cylinder>
-
-  <!-- Warning lights -->
-  <a-entity light="type: point; color: red; intensity: 2; distance: 13"
-            position="0 3 -5"></a-entity>
-  <a-sphere position="0 3 -5" radius="0.16"
-    material="color: red; emissive: red; emissiveIntensity: 2"></a-sphere>
-
-  <!-- APE MONSTER -->
-  <a-entity id="apeMonster" position="-8 0 -7"
-            monster-ai="speed: 1.9; range: 25">
-
-    <a-entity position="0 1.15 0">
-      <a-sphere radius="0.48" scale="1 1.25 0.65"
-                color="#17191a"></a-sphere>
-    </a-entity>
-
-    <a-entity position="0 2.12 0.05">
-      <a-sphere radius="0.36" scale="1 1.1 0.95"
-                color="#171819"></a-sphere>
-      <a-sphere position="-0.14 0.04 0.34" radius="0.055"
-        material="color: red; emissive: red"></a-sphere>
-      <a-sphere position="0.14 0.04 0.34" radius="0.055"
-        material="color: red; emissive: red"></a-sphere>
-      <a-sphere position="0 -0.12 0.3" radius="0.17"
-                color="#38302c"></a-sphere>
-    </a-entity>
-
-    <a-entity class="left-arm" position="-0.53 1.55 0">
-      <a-cylinder radius="0.17" height="0.95"
-        position="0 -0.38 0" color="#17191a"></a-cylinder>
-    </a-entity>
-    <a-entity class="right-arm" position="0.53 1.55 0">
-      <a-cylinder radius="0.17" height="0.95"
-        position="0 -0.38 0" color="#17191a"></a-cylinder>
-    </a-entity>
-
-    <a-entity class="left-leg" position="-0.22 0.58 0">
-      <a-cylinder radius="0.16" height="0.85"
-        position="0 -0.22 0" color="#17191a"></a-cylinder>
-    </a-entity>
-    <a-entity class="right-leg" position="0.22 0.58 0">
-      <a-cylinder radius="0.16" height="0.85"
-        position="0 -0.22 0" color="#17191a"></a-cylinder>
-    </a-entity>
-  </a-entity>
-
-  <!-- BABOON MONSTER -->
-  <a-entity id="baboonMonster" position="9 0 -10"
-            monster-ai="speed: 2.2; range: 28">
-
-    <a-entity position="0 1.05 0">
-      <a-sphere radius="0.44" scale="1 1.2 0.7"
-                color="#34221d"></a-sphere>
-    </a-entity>
-
-    <a-entity position="0 1.95 0.1">
-      <a-sphere radius="0.36" scale="1 1.1 0.9"
-                color="#39241f"></a-sphere>
-      <a-sphere position="0 -0.06 0.28" radius="0.23"
-                scale="0.85 1.1 0.7" color="#63352e"></a-sphere>
-      <a-sphere position="-0.14 0.06 0.32" radius="0.055"
-        material="color: orange; emissive: orange"></a-sphere>
-      <a-sphere position="0.14 0.06 0.32" radius="0.055"
-        material="color: orange; emissive: orange"></a-sphere>
-      <a-sphere position="0 -0.2 0.35" radius="0.16"
-                color="#171011"></a-sphere>
-    </a-entity>
-
-    <a-entity class="left-arm" position="-0.48 1.4 0">
-      <a-cylinder radius="0.14" height="0.82"
-        position="0 -0.34 0" color="#34221d"></a-cylinder>
-    </a-entity>
-    <a-entity class="right-arm" position="0.48 1.4 0">
-      <a-cylinder radius="0.14" height="0.82"
-        position="0 -0.34 0" color="#34221d"></a-cylinder>
-    </a-entity>
-
-    <a-entity class="left-leg" position="-0.2 0.55 0">
-      <a-cylinder radius="0.15" height="0.8"
-        position="0 -0.2 0" color="#34221d"></a-cylinder>
-    </a-entity>
-    <a-entity class="right-leg" position="0.2 0.55 0">
-      <a-cylinder radius="0.15" height="0.8"
-        position="0 -0.2 0" color="#34221d"></a-cylinder>
-    </a-entity>
-  </a-entity>
-
-  <!-- PLAYER: joystick movement only -->
   <a-entity id="player" position="0 0 10"
-            joystick-only="speed: 3.5">
+            joystick-only="speed:3.5">
     <a-camera position="0 1.6 0"
-              look-controls="pointerLockEnabled: false"></a-camera>
-    <a-entity laser-controls="hand: left"></a-entity>
-    <a-entity laser-controls="hand: right"></a-entity>
+              look-controls="pointerLockEnabled:false"></a-camera>
+    <a-entity laser-controls="hand:left"></a-entity>
+    <a-entity laser-controls="hand:right"></a-entity>
   </a-entity>
-
-  <a-text value="NIGHTFALL" position="0 3 -4"
-          align="center" color="#d71919" width="8"></a-text>
-  <a-text value="THE FACTORY" position="0 2.5 -4"
-          align="center" color="#aaaaaa" width="4"></a-text>
 
 </a-scene>
 </body>
