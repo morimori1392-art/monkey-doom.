@@ -190,33 +190,14 @@ AFRAME.registerComponent('game-button',{
  }
 });
 
-/* GAME MODES PANEL */
+/* GAME MODES HAND PANEL */
 AFRAME.registerComponent('mode-panel',{
- schema:{distance:{default:1.1},drop:{default:.15}},
  init(){
-  this.cam=document.querySelector('#cam');
-  this.p=new THREE.Vector3();
-  this.d=new THREE.Vector3();
-  this.was=false;
+  this.el.setAttribute('position','0 .12 -.22');
+  this.el.setAttribute('rotation','-25 0 0');
+  this.el.setAttribute('scale','.22 .22 .22');
+  this.el.setAttribute('visible',false);
   this.build();
- },
- tick(){
-  const v=this.el.object3D.visible;
-  if(v&&!this.was)this.place();
-  this.was=v;
- },
- place(){
-  if(!this.cam)return;
-  const o=this.cam.object3D;
-  o.getWorldPosition(this.p);
-  o.getWorldDirection(this.d);
-  this.d.y=0;
-  if(this.d.lengthSq()<1e-4)this.d.set(0,0,-1);
-  this.d.normalize();
-  const x=this.p.x+this.d.x*this.data.distance;
-  const z=this.p.z+this.d.z*this.data.distance;
-  this.el.object3D.position.set(x,this.p.y-this.data.drop,z);
-  this.el.object3D.rotation.set(0,Math.atan2(this.p.x-x,this.p.z-z),0);
  },
  build(){
   const el=this.el;
@@ -226,52 +207,43 @@ AFRAME.registerComponent('mode-panel',{
    (parent||el).appendChild(e);
    return e;
   };
-  const label=(value,x,y,z,w,wrap,color,parent)=>add('a-text',{
-   value,position:`${x} ${y} ${z}`,align:'center',color,width:w,'wrap-count':wrap
-  },parent);
-  const button=(x,y,z,w,h,color,text,action,parent)=>{
-   const b=add('a-box',{
-    position:`${x} ${y} ${z}`,width:w,height:h,depth:.04,color,
-    material:'metalness:.2;roughness:.4','game-button':'action:'+action
+  const label=(value,x,y,z,w,wrap,color,parent)=>{
+   return add('a-text',{
+    value,position:`${x} ${y} ${z}`,align:'center',
+    color,width:w,'wrap-count':wrap
    },parent);
-   label(text,0,0,.03,w*1.1,9,'#ffffff',b);
-   b.addEventListener('mouseenter',()=>b.setAttribute('scale','1.07 1.07 1.07'));
-   b.addEventListener('mouseleave',()=>b.setAttribute('scale','1 1 1'));
+  };
+  const button=(x,y,z,w,h,color,txt,action)=>{
+   const b=add('a-box',{
+    position:`${x} ${y} ${z}`,
+    width:w,height:h,depth:.06,color,
+    material:'metalness:.2;roughness:.4',
+    'game-button':'action:'+action
+   });
+   label(txt,0,0,.04,w*1.1,12,'#ffffff',b);
    return b;
   };
 
-  add('a-plane',{width:1.54,height:1.02,color:'#2d6a94',position:'0 0 -.006'});
-  add('a-plane',{width:1.5,height:.98,color:'#10283b',material:'opacity:.97;transparent:true'});
-  label('NIGHTFALL',0,.4,.01,1.2,20,'#8ed7ff');
-  label('CHOOSE A GAME MODE',0,.31,.01,1.1,26,'#ffffff');
-
-  [
-   {x:-.5,id:'casual',name:'CASUAL',desc:'Explore any map\nat your own pace',color:'#247bd0',dark:'#17476f'},
-   {x:0,id:'monster',name:'MONSTER',desc:'Vote on a map,\nthen run or hunt!',color:'#9b4ac7',dark:'#4a2a62'},
-   {x:.5,id:'challenge',name:'CHALLENGE',desc:'Take a seat and\nspin the pointer',color:'#df9b35',dark:'#6b4a1a'}
-  ].forEach(m=>{
-   const card=add('a-entity',{position:`${m.x} -.04 .012`});
-   add('a-plane',{width:.44,height:.56,color:m.dark},card);
-
-   if(m.id==='casual'){
-    add('a-capsule',{position:'0 .09 .04',radius:.045,height:.1,color:m.color},card);
-    add('a-sphere',{position:'0 .18 .04',radius:.055,color:m.color},card);
-   }else if(m.id==='monster'){
-    add('a-sphere',{position:'0 .14 .04',radius:.09,color:m.color},card);
-    [-.03,.03].forEach(x=>add('a-sphere',{position:`${x} .16 .12`,radius:.015,
-     color:'#ffffff',material:'emissive:#ffffff;emissiveIntensity:.8'},card));
-   }else{
-    add('a-cylinder',{position:'0 .12 .04',radius:.09,height:.03,color:m.color,rotation:'90 0 0'},card);
-    add('a-cone',{position:'0 .12 .07','radius-bottom':.03,'radius-top':.005,
-     height:.1,color:'#ffffff',rotation:'90 0 0'},card);
-   }
-
-   label(m.name,0,-.02,.02,.4,10,'#ffffff',card);
-   label(m.desc,0,-.1,.02,.4,20,'#c9dff0',card);
-   button(0,-.22,.035,.32,.09,m.color,'PLAY',m.id,card);
+  add('a-plane',{
+   width:2.1,height:2.7,color:'#10283b',
+   position:'0 0 -.04',
+   material:'opacity:.97;transparent:true;side:double'
+  });
+  add('a-plane',{
+   width:1.98,height:2.58,color:'#1b405c',
+   position:'0 0 -.015',
+   material:'opacity:.98;transparent:true;side:double'
   });
 
-  button(0,-.42,.03,.4,.08,'#526b86','CLOSE','close-mode-panel');
+  label('NIGHTFALL',0,1.08,.02,1.8,20,'#8ed7ff');
+  label('GAME MODES',0,.82,.02,1.8,22,'#ffffff');
+
+  button(0,.42,.04,1.55,.32,'#247bd0','CASUAL','casual');
+  button(0,.02,.04,1.55,.32,'#9b4ac7','MONSTER','monster');
+  button(0,-.38,.04,1.55,.32,'#df9b35','CHALLENGE','challenge');
+
+  label('SELECT A MODE',0,-.72,.02,1.6,20,'#c9dff0');
+  button(0,-1.04,.04,1.1,.25,'#526b86','CLOSE','close-mode-panel');
  }
 });
 
@@ -328,9 +300,6 @@ function toggleModePanel(){
 const leftController=$('#leftController');
 const rightController=$('#rightController');
 
-leftController.addEventListener('menudown',toggleModePanel);
-leftController.addEventListener('ybuttondown',toggleModePanel);
-
 const ownerPanel=$('#ownerPanel');
 let ownerPanelOpen=false;
 let lastOwnerPress=0;
@@ -348,7 +317,8 @@ function toggleOwnerPanel(){
  ownerPanel.setAttribute('visible',ownerPanelOpen);
 }
 
-leftController.addEventListener('xbuttondown',toggleOwnerPanel);
+leftController.addEventListener('xbuttondown',toggleModePanel);
+leftController.addEventListener('ybuttondown',toggleOwnerPanel);
 
 window.addEventListener('keydown',e=>{
  if(e.key==='Escape'||e.key.toLowerCase()==='m')toggleModePanel();
@@ -775,7 +745,6 @@ function buildLobby(){
  text(g,-12,2.16,-10.9,'NIGHTFALL',.19,'#8ed7ff');
  text(g,-12,1.91,-10.9,'PLAYER COMPUTER',.12,'#ffffff');
 
- /* Daily reward and player settings are on the computer screen */
  button(g,-12.5,1.55,-10.78,'DAILY','daily','#d18a2e',.62,.25);
  button(g,-11.83,1.55,-10.78,'NAME','settings-name','#287bb4',.62,.25);
  button(g,-12.5,1.22,-10.78,'COLOUR','settings-colour','#287bb4',.62,.25);
@@ -835,7 +804,6 @@ function buildLobby(){
  text(g,22,3.4,4.7,'COSMETICS ROOM',.28,'#245b86');
  text(g,22,2.9,4.7,'WALK THIS WAY',.2,'#287bb4');
 
- /* Secret room entrance remains in the lobby */
  box(g,16.7,2.2,5,.12,3,2.2,'#9daebc');
  text(g,16.2,3.9,5,'?',.6,'#245b86');
  button(g,14.7,1.4,7,'SECRET','secret','#586b7d',1.7,.55);
@@ -845,7 +813,6 @@ function buildLobby(){
 function buildCosmetics(){
  let g=cosmeticsRoom;
 
- /* Custom room walls leave an open doorway at x=27 */
  box(g,31,-.2,5,8,.4,12,'#cbd5df');
  box(g,31,8,5,8,.3,12,'#f5f8fb');
  box(g,31,4,-1,8,8,.3,'#e8edf2');
@@ -879,7 +846,6 @@ function buildCosmetics(){
  });
  button(g,31,1.5,3.3,'BUY / EQUIP','shop-buy','#d18a2e',3,.7);
 
- /* MIRROR IS NOW INSIDE THE COSMETICS ROOM */
  box(g,32.8,3.2,9.8,3.5,4.8,.18,'#526d83',
   'metalness:.85;roughness:.08');
  box(g,32.8,3.2,9.67,3.15,4.4,.08,'#a9d9ec',
@@ -1024,7 +990,6 @@ function buildMonsterRoom(){
  button(g,0,.8,7,'BACK TO MAIN LOBBY','back-lobby','#287bb4',3.5,.8);
 }
 
-/* Old separate mirror room builder is no longer used */
 function buildMirrorRoom(){}
 
 function buildSecretRoom(){
@@ -1336,7 +1301,6 @@ window.gameAction=function(a){
   return;
  }
 
- /* No teleport: show the connected cosmetics room and leave the player in the lobby */
  if(a==='cosmetics'){
   showScreen(cosmeticsRoom);
   updateShopText();
@@ -1431,7 +1395,7 @@ setTimeout(()=>{
 
 setInterval(updateMirror,100);
 
-/* OWNER TAG FOLLOWS YOUR HEAD */
+/* OWNER TAG */
 const ownerTag=document.createElement('a-entity');
 ownerTag.setAttribute('position','0 3.15 0');
 ownerTag.setAttribute('look-at','#cam');
@@ -1475,7 +1439,10 @@ player.appendChild(ownerTag);
    line="color:#ffffff;opacity:.6">
    <a-sphere class="hand-ball" radius=".05" color="#258cff"></a-sphere>
 
-   <!-- OWNER PANEL -->
+   <!-- GAME MODE PANEL: X BUTTON -->
+   <a-entity id="modePanel" mode-panel visible="false"></a-entity>
+
+   <!-- OWNER PANEL: Y BUTTON -->
    <a-entity id="ownerPanel" visible="false"
     position="0 .10 -.22"
     rotation="0 0 0"
@@ -1560,7 +1527,7 @@ player.appendChild(ownerTag);
     <a-text value="TELEPORT TO LOBBY" position="0 -1.48 .12"
      align="center" color="#ffffff" width="2.5" scale=".35 .35 .35"></a-text>
 
-    <a-text value="PRESS X TO CLOSE" position="0 -1.83 .05"
+    <a-text value="PRESS Y TO CLOSE" position="0 -1.83 .05"
      align="center" color="#ffd43b" width="2.5" scale=".32 .32 .32"></a-text>
    </a-entity>
   </a-entity>
@@ -1573,8 +1540,6 @@ player.appendChild(ownerTag);
    <a-sphere class="hand-ball" radius=".05" color="#258cff"></a-sphere>
   </a-entity>
  </a-entity>
-
- <a-entity id="modePanel" mode-panel visible="false"></a-entity>
 
  <a-entity id="lobby" visible="true"></a-entity>
  <a-entity id="mapMenu" visible="false"></a-entity>
