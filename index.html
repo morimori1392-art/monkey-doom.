@@ -12,7 +12,7 @@
 const FLOOR_HEIGHT=1.2;
 const PLAYER_GROUND_Y=0.2;
 
-// MOMENTUM-BASED GORILLA TAG MOVEMENT
+// GORILLA TAG MOVEMENT - NO SLIDING
 AFRAME.registerComponent('gtag-movement',{
   schema:{
     pushStrength:{default:14},
@@ -24,7 +24,6 @@ AFRAME.registerComponent('gtag-movement',{
   init:function(){
     this.leftHand=document.querySelector('#leftHand');
     this.rightHand=document.querySelector('#rightHand');
-
     this.previousHands=[null,null];
     this.velocity=new THREE.Vector3();
     this.grounded=false;
@@ -37,7 +36,7 @@ AFRAME.registerComponent('gtag-movement',{
 
     if(dt<=0)return;
 
-    let pushed=false;
+    let pushedThisFrame=false;
 
     hands.forEach((hand,index)=>{
       if(!hand || !hand.object3D)return;
@@ -65,8 +64,6 @@ AFRAME.registerComponent('gtag-movement',{
 
       if(!touchingFloor)return;
 
-      pushed=true;
-
       // Push down to jump
       if(this.grounded && movement.y < -0.045){
         this.velocity.y=this.data.jumpStrength;
@@ -80,22 +77,20 @@ AFRAME.registerComponent('gtag-movement',{
         -movement.z
       );
 
+      if(horizontal.length()<0.01)return;
+
       horizontal.applyQuaternion(player.quaternion);
 
       this.velocity.x+=horizontal.x*this.data.pushStrength;
       this.velocity.z+=horizontal.z*this.data.pushStrength;
+
+      pushedThisFrame=true;
     });
 
-    // Gravity
-    this.velocity.y-=this.data.gravity*dt;
-
-    // Air resistance and ground friction
-    if(pushed){
-      this.velocity.x*=0.995;
-      this.velocity.z*=0.995;
-    }else{
-      this.velocity.x*=0.998;
-      this.velocity.z*=0.998;
+    // NO SLIDING: stop horizontal movement when hands stop pushing
+    if(!pushedThisFrame){
+      this.velocity.x=0;
+      this.velocity.z=0;
     }
 
     // Speed limit
@@ -109,6 +104,9 @@ AFRAME.registerComponent('gtag-movement',{
       this.velocity.x*=scale;
       this.velocity.z*=scale;
     }
+
+    // Gravity
+    this.velocity.y-=this.data.gravity*dt;
 
     // Apply movement
     player.position.x+=this.velocity.x*dt;
