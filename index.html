@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1251,18 +1250,46 @@ window.gameAction=function(a){
   modePanel.setAttribute('visible',false);
   return;
  }
- if(a==='casual'||a==='monster'||a==='challenge'){
-  modePanelOpen=false;
-  modePanel.setAttribute('visible',false);
+
+ /*
+  GAME MODE TELEPORTS
+  CASUAL: teleport to the map selection room.
+  MONSTER: teleport to the monster room.
+  CHALLENGE: teleport to the challenge room.
+ */
+ if(a==='casual'){
+  stopTimers();
+  window.roundActive=false;
+  resetPlayer(0,0,6);
+  showScreen(mapMenu);
+  resetPlayer(0,0,6);
+  NF.notify('CASUAL MODE');
+  return;
  }
- if(a==='casual'){resetPlayer(0,0,6);return showScreen(mapMenu);}
- if(a==='monster'||a==='start-voting'||a==='choose-map')return beginVoting();
+
+ if(a==='monster'){
+  stopTimers();
+  window.roundActive=false;
+  resetPlayer(0,0,7);
+  showScreen(monsterRoom);
+  resetPlayer(0,0,7);
+  NF.notify('MONSTER MODE');
+  return;
+ }
 
  if(a==='challenge'){
-  window.challengeSeated=false;challengePlayerSeated=false;
+  stopTimers();
+  window.challengeSeated=false;
+  challengePlayerSeated=false;
   $('#cam').setAttribute('position','0 1.6 0');
-  showScreen(challengeRoom);resetPlayer(0,0,7);return;
+  showScreen(challengeRoom);
+  resetPlayer(0,0,7);
+  NF.notify('CHALLENGE MODE');
+  return;
  }
+
+ if(a==='start-voting'||a==='choose-map')return beginVoting();
+
  if(a==='challenge-sit'){
   if(challengePlayerSeated)return NF.notify('YOU ARE ALREADY SITTING!');
   challengePlayerSeated=true;window.challengeSeated=true;
