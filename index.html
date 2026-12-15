@@ -6,265 +6,167 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NIGHTFALL VR</title>
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
+
 <style>
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#b9d9ee;font-family:Arial,sans-serif}
+html,body{
+  margin:0;
+  width:100%;
+  height:100%;
+  overflow:hidden;
+  background:#b9d9ee;
+  font-family:Arial,sans-serif;
+}
 </style>
+
 <script>
-/* ===== SHARED STATE ===== */
-window.NF={solids:()=>[],notify:()=>{}};
+/* =================================
+   NIGHTFALL SHARED STATE
+================================= */
+window.NF={
+  solids:()=>[],
+  notify:()=>{}
+};
+
 const THREE=AFRAME.THREE;
 
-/* ===== LIGHT SURFACE TEXTURE ===== */
+/* =================================
+   LIGHT SURFACE TEXTURE
+================================= */
 let noiseTex=null;
+
 function getNoise(){
   if(noiseTex)return noiseTex;
-  const c=document.createElement('canvas');c.width=c.height=128;
+
+  const c=document.createElement('canvas');
+  c.width=c.height=128;
+
   const x=c.getContext('2d');
-  x.fillStyle='#e6e6e6';x.fillRect(0,0,128,128);
+  x.fillStyle='#e6e6e6';
+  x.fillRect(0,0,128,128);
+
   for(let i=0;i<4000;i++){
     const s=170+Math.random()*80|0;
     x.fillStyle=`rgba(${s},${s},${s},0.15)`;
     x.fillRect(Math.random()*128,Math.random()*128,1.5,1.5);
   }
+
   noiseTex=new THREE.CanvasTexture(c);
   noiseTex.wrapS=noiseTex.wrapT=THREE.RepeatWrapping;
   noiseTex.colorSpace=THREE.SRGBColorSpace;
+
   return noiseTex;
 }
+
 AFRAME.registerComponent('realistic-surface',{
   init(){
     const apply=()=>{
       const m=this.el.getObject3D('mesh');
+
       if(m&&m.material&&!m.material.map){
         m.material.map=getNoise();
         m.material.needsUpdate=true;
       }
     };
+
     this.el.addEventListener('object3dset',apply);
   }
 });
 
-/* ===== GORILLA TAG MOVEMENT ===== */
-AFRAME.registerComponent('gorilla-movement',{
+/* =================================
+   SMOOTH JOYSTICK MOVEMENT
+================================= */
+AFRAME.registerComponent('smooth-joystick',{
   schema:{
-    maxSpeed:{default:9},
-    gravity:{default:9.8},
-    handRadius:{default:0.12},
-    jumpMultiplier:{default:1.1},
-    virtualGround:{default:true},
-    virtualGroundHeight:{default:0.7},
-    bodyRadius:{default:0.15}
+    speed:{default:4.5},
+    acceleration:{default:12}
   },
 
   init(){
-    this.vel=new THREE.Vector3();
-    this.move=new THREE.Vector3();
-    this.tmp=new THREE.Vector3();
-    this.hands=[
-      {prev:new THREE.Vector3(),has:false},
-      {prev:new THREE.Vector3(),has:false}
-    ];
-    this.history=[];
-    this.wasTouching=false;
+    this.axisX=0;
+    this.axisY=0;
+    this.velocity=new THREE.Vector3();
+    this.direction=new THREE.Vector3();
+    this.forward=new THREE.Vector3();
+    this.right=new THREE.Vector3();
+    this.target=new THREE.Vector3();
+
+    this.camera=document.querySelector('#cam');
     this.left=document.querySelector('#leftController');
-    this.right=document.querySelector('#rightController');
-    this.cam=document.querySelector('#cam');
-  },
 
-  reset(){
-    this.vel.set(0,0,0);
-    this.history.length=0;
-    this.wasTouching=false;
-    this.hands.forEach(h=>h.has=false);
-  },
+    this.onMove=e=>{
+      const a=e.detail||{};
+      this.axisX=a.x||0;
+      this.axisY=a.y||0;
+    };
 
-  touching(w,local){
-    const r=this.data.handRadius;
+    this.onEnd=()=>{
+      this.axisX=0;
+      this.axisY=0;
+    };
 
-    if(w.y<r)return 1;
-
-    const s=NF.solids();
-    for(let i=0;i<s.length;i++){
-      const b=s[i];
-      if(w.x>b.x0-r&&w.x<b.x1+r&&
-         w.y>b.y0-r&&w.y<b.y1+r&&
-         w.z>b.z0-r&&w.z<b.z1+r)return 1;
+    if(this.left){
+      this.left.addEventListener('thumbstickmoved',this.onMove);
+      this.left.addEventListener('thumbstickup',this.onEnd);
     }
-
-    if(this.data.virtualGround&&
-       local.y<this.data.virtualGroundHeight)return 2;
-
-    return 0;
   },
 
-  tick(t,delta){
+  tick(time,delta){
+    const dt=Math.min(delta/1000,0.05);
+    if(!dt)return;
+
     const scene=this.el.sceneEl;
-    if(!scene.renderer)return;
+    const rig=this.el.object3D;
 
-    const dt=Math.min(delta/1000,0.04);
-    if(dt<=0)return;
-
-    const pos=this.el.object3D.position;
-    const inVR=scene.is('vr-mode');
-
-    if(!inVR){
-      pos.y=0;
-      this.reset();
+    if(!scene.is('vr-mode')){
+      this.velocity.multiplyScalar(0.9);
       return;
     }
 
-    const d=this.data;
-    const m=this.move.set(0,0,0);
-    let count=0;
+    if(!this.camera)return;
 
-    [this.left,this.right].forEach((hand,i)=>{
-      if(!hand||!hand.object3D)return;
+    const deadzone=0.15;
 
-      const h=this.hands[i];
-      const local=hand.object3D.position;
+    let x=Math.abs(this.axisX)<deadzone?0:this.axisX;
+    let y=Math.abs(this.axisY)<deadzone?0:this.axisY;
 
-      if(!h.has){
-        h.prev.copy(local);
-        h.has=true;
-        return;
-      }
+    this.forward.set(0,0,-1);
+    this.camera.object3D.getWorldDirection(this.forward);
+    this.forward.y=0;
+    this.forward.normalize();
 
-      const dx=local.x-h.prev.x;
-      const dy=local.y-h.prev.y;
-      const dz=local.z-h.prev.z;
+    this.right.set(-this.forward.z,0,this.forward.x);
 
-      h.prev.copy(local);
+    this.target.set(0,0,0);
+    this.target.addScaledVector(this.right,x);
+    this.target.addScaledVector(this.forward,-y);
 
-      const movementAmount=Math.sqrt(dx*dx+dy*dy+dz*dz);
+    if(this.target.length()>1)this.target.normalize();
 
-      /* Ignore stationary hands so they cannot lock movement */
-      if(movementAmount<0.0015)return;
+    this.target.multiplyScalar(this.data.speed);
 
-      const hit=this.touching(
-        this.tmp.copy(local).add(pos),
-        local
-      );
+    this.velocity.lerp(
+      this.target,
+      Math.min(1,this.data.acceleration*dt)
+    );
 
-      if(hit){
-        m.x-=dx;
-        m.z-=dz;
+    rig.position.x+=this.velocity.x*dt;
+    rig.position.z+=this.velocity.z*dt;
 
-        if(hit===1)m.y-=dy;
+    /* Keep the player on the floor */
+    rig.position.y=0;
+  },
 
-        count++;
-      }
-    });
-
-    if(count){
-      m.divideScalar(count);
-
-      /* Apply hand movement */
-      pos.add(m);
-
-      /* Store push movement for releasing the hands */
-      const v=m.clone().divideScalar(dt);
-
-      if(v.length()>d.maxSpeed*2){
-        v.setLength(d.maxSpeed*2);
-      }
-
-      this.history.push(v);
-
-      if(this.history.length>6){
-        this.history.shift();
-      }
-
-      /* Do not repeatedly erase movement when hands are touching */
-      this.vel.multiplyScalar(0.85);
-
-    }else{
-      /* Launch from the last hand movements */
-      if(this.wasTouching&&this.history.length){
-        const a=new THREE.Vector3();
-
-        this.history.forEach(v=>a.add(v));
-
-        a.divideScalar(this.history.length)
-         .multiplyScalar(d.jumpMultiplier);
-
-        if(a.length()>d.maxSpeed){
-          a.setLength(d.maxSpeed);
-        }
-
-        this.vel.copy(a);
-      }
-
-      this.history.length=0;
-
-      /* Gravity */
-      this.vel.y-=d.gravity*dt;
-
-      /* Gentle air friction */
-      const drag=Math.pow(0.85,dt);
-
-      this.vel.x*=drag;
-      this.vel.z*=drag;
-
-      pos.addScaledVector(this.vel,dt);
-    }
-
-    this.wasTouching=count>0;
-
-    /* Smooth floor collision without heavy friction */
-    if(pos.y<=0){
-      pos.y=0;
-
-      if(this.vel.y<0){
-        this.vel.y=0;
-      }
-
-      if(!count){
-        const floorDrag=Math.pow(0.75,dt);
-        this.vel.x*=floorDrag;
-        this.vel.z*=floorDrag;
-      }
-    }
-
-    /* Head collision */
-    if(this.cam){
-      const hp=this.tmp.copy(this.cam.object3D.position).add(pos);
-      const r=d.bodyRadius;
-      const s=NF.solids();
-
-      for(let i=0;i<s.length;i++){
-        const b=s[i];
-
-        if(hp.x>b.x0-r&&hp.x<b.x1+r&&
-           hp.y>b.y0-r&&hp.y<b.y1+r&&
-           hp.z>b.z0-r&&hp.z<b.z1+r){
-
-          const o=[
-            hp.x-(b.x0-r),
-            (b.x1+r)-hp.x,
-            hp.z-(b.z0-r),
-            (b.z1+r)-hp.z,
-            (b.y1+r)-hp.y
-          ];
-
-          let k=0;
-          for(let j=1;j<5;j++){
-            if(o[j]<o[k])k=j;
-          }
-
-          if(k===0){pos.x-=o[0];hp.x-=o[0];}
-          else if(k===1){pos.x+=o[1];hp.x+=o[1];}
-          else if(k===2){pos.z-=o[2];hp.z-=o[2];}
-          else if(k===3){pos.z+=o[3];hp.z+=o[3];}
-          else{pos.y+=o[4];hp.y+=o[4];}
-
-          this.vel.set(0,Math.max(0,this.vel.y),0);
-        }
-      }
+  remove(){
+    if(this.left){
+      this.left.removeEventListener('thumbstickmoved',this.onMove);
+      this.left.removeEventListener('thumbstickup',this.onEnd);
     }
   }
 });
 
-/* ===== BUTTONS ===== */
+/* =================================
+   BUTTONS
+================================= */
 function chainVisible(o){
   while(o){
     if(!o.visible)return false;
@@ -275,8 +177,10 @@ function chainVisible(o){
 
 AFRAME.registerComponent('game-button',{
   schema:{action:{default:''}},
+
   init(){
     this.el.classList.add('clickable');
+
     this.el.addEventListener('click',()=>{
       if(chainVisible(this.el.object3D)&&window.gameAction){
         window.gameAction(this.data.action);
@@ -285,9 +189,92 @@ AFRAME.registerComponent('game-button',{
   }
 });
 
-/* ===== MONSTER AI ===== */
+/* =================================
+   CHEESE PULL VISUAL
+================================= */
+AFRAME.registerComponent('cheese-pull',{
+  init(){
+    this.strands=[];
+    this.elapsed=0;
+    this.duration=1.1;
+
+    const player=document.querySelector('#playerRig');
+    const monster=this.data.monster;
+
+    const start=player.object3D.position.clone();
+    start.y+=1.3;
+
+    let end=start.clone();
+
+    if(monster&&monster.object3D){
+      end.copy(monster.object3D.position);
+      end.y+=1.8;
+    }else{
+      end.x+=0.8;
+      end.y+=0.3;
+    }
+
+    const distance=start.distanceTo(end);
+
+    for(let i=0;i<7;i++){
+      const strand=document.createElement('a-cylinder');
+
+      const offset=(i-3)*0.09;
+
+      const a=start.clone();
+      const b=end.clone();
+
+      a.x+=offset;
+      b.x+=offset;
+
+      const middle=a.clone().add(b).multiplyScalar(0.5);
+      const length=a.distanceTo(b);
+
+      strand.setAttribute('position',
+        `${middle.x} ${middle.y} ${middle.z}`);
+
+      strand.setAttribute('radius',0.025+Math.random()*0.018);
+      strand.setAttribute('height',Math.max(0.05,length));
+      strand.setAttribute('color','#fff3d2');
+
+      strand.setAttribute('material',
+        'color:#fff4d8;roughness:0.12;metalness:0.02;opacity:0.95');
+
+      strand.object3D.quaternion.setFromUnitVectors(
+        new THREE.Vector3(0,1,0),
+        b.clone().sub(a).normalize()
+      );
+
+      document.querySelector('#mapWorld').appendChild(strand);
+      this.strands.push(strand);
+    }
+  },
+
+  tick(time,delta){
+    this.elapsed+=delta/1000;
+
+    const p=Math.min(1,this.elapsed/this.duration);
+    const stretch=1+Math.sin(p*Math.PI)*0.35;
+
+    this.strands.forEach((s,i)=>{
+      s.object3D.scale.x=stretch;
+      s.object3D.scale.z=stretch;
+      s.object3D.scale.y=1-p*0.7;
+    });
+
+    if(p>=1){
+      this.strands.forEach(s=>s.remove());
+      this.el.removeAttribute('cheese-pull');
+    }
+  }
+});
+
+/* =================================
+   MONSTER AI
+================================= */
 AFRAME.registerComponent('monster-ai',{
   schema:{speed:{default:1.5}},
+
   tick(time,delta){
     if(!window.roundActive||window.playerRole==='monster')return;
 
@@ -295,69 +282,88 @@ AFRAME.registerComponent('monster-ai',{
     if(!player||!this.el.object3D.visible)return;
 
     const mo=this.el.object3D;
-    const t=player.object3D.position;
+    const target=player.object3D.position;
 
-    const dx=t.x-mo.position.x;
-    const dz=t.z-mo.position.z;
+    const dx=target.x-mo.position.x;
+    const dz=target.z-mo.position.z;
     const dist=Math.sqrt(dx*dx+dz*dz);
 
     if(dist>1.5&&dist<30){
       const dt=Math.min(delta/1000,0.05);
-      const dirX=dx/dist;
-      const dirZ=dz/dist;
 
-      mo.position.x+=dirX*this.data.speed*dt;
-      mo.position.z+=dirZ*this.data.speed*dt;
-      mo.rotation.y=Math.atan2(dirX,dirZ);
+      mo.position.x+=(dx/dist)*this.data.speed*dt;
+      mo.position.z+=(dz/dist)*this.data.speed*dt;
+
+      mo.rotation.y=Math.atan2(dx,dz);
     }
 
     if(dist<1.5&&window.eliminatePlayer){
-      window.eliminatePlayer();
+      window.eliminatePlayer(this.el);
     }
   }
 });
 
-/* ===== MAIN GAME ===== */
+/* =================================
+   MAIN GAME
+================================= */
 window.addEventListener('DOMContentLoaded',()=>{
+
 const $=s=>document.querySelector(s);
 
-const player=$('#playerRig'),
-lobby=$('#lobby'),
-mapMenu=$('#mapMenu'),
-challengeRoom=$('#challengeRoom'),
-monsterRoom=$('#monsterRoom'),
-mapWorld=$('#mapWorld'),
-cosmeticsRoom=$('#cosmeticsRoom'),
-worldRoot=$('#worldObjects'),
-mapVoteRoom=$('#mapVoteRoom'),
-typeVoteRoom=$('#typeVoteRoom'),
-waitingRoom=$('#waitingRoom'),
-hud=$('#hud');
+const player=$('#playerRig');
+const lobby=$('#lobby');
+const mapMenu=$('#mapMenu');
+const challengeRoom=$('#challengeRoom');
+const monsterRoom=$('#monsterRoom');
+const mapWorld=$('#mapWorld');
+const cosmeticsRoom=$('#cosmeticsRoom');
+const worldRoot=$('#worldObjects');
+const mapVoteRoom=$('#mapVoteRoom');
+const typeVoteRoom=$('#typeVoteRoom');
+const waitingRoom=$('#waitingRoom');
+const hud=$('#hud');
 
 let selectedMap='Backrooms';
 let selectedType='Infection';
 
 let mapVotes={};
 let typeVotes={};
+
 let voteSeconds=10;
 let roundSeconds=90;
+
 let voteTimer=null;
 let roundTimer=null;
 let hudTimer=null;
+let cheeseTimer=null;
+
+let current=lobby;
+let monsterChanceDisplay=null;
 
 window.roundActive=false;
 window.playerRole='survivor';
 
+/* Fairness history for this local demo */
+let monsterHistory=0;
+let roundNumber=0;
+
+/* =================================
+   NOTIFICATIONS
+================================= */
 NF.notify=function(msg,ms=4500){
   hud.setAttribute('value',msg);
   hud.setAttribute('visible',true);
+
   clearTimeout(hudTimer);
+
   hudTimer=setTimeout(()=>{
     hud.setAttribute('visible',false);
   },ms);
 };
 
-/* ===== HELPERS ===== */
+/* =================================
+   HELPERS
+================================= */
 function box(parent,x,y,z,w,h,d,color,extra){
   const el=document.createElement('a-box');
 
@@ -366,7 +372,8 @@ function box(parent,x,y,z,w,h,d,color,extra){
   el.setAttribute('height',h);
   el.setAttribute('depth',d);
   el.setAttribute('color',color);
-  el.setAttribute('material',extra||'roughness:0.82;metalness:0.04');
+  el.setAttribute('material',
+    extra||'roughness:0.82;metalness:0.04');
   el.setAttribute('realistic-surface','');
 
   parent.appendChild(el);
@@ -433,6 +440,7 @@ function wallTrim(parent,x,y,z,w,h,d,color='#9aaebe'){
 function room(g,cx,cz,w,d,hgt,ceilY){
   box(g,cx,-0.2,cz,w,0.4,d,'#cbd5df');
   box(g,cx,ceilY,cz,w,0.3,d,'#f5f8fb');
+
   box(g,cx,hgt/2,cz-d/2,w,hgt,0.3,'#e8edf2');
   box(g,cx-w/2,hgt/2,cz,0.3,hgt,d,'#e8edf2');
   box(g,cx+w/2,hgt/2,cz,0.3,hgt,d,'#e8edf2');
@@ -443,8 +451,6 @@ const screens=[
   lobby,mapMenu,challengeRoom,monsterRoom,mapWorld,
   cosmeticsRoom,mapVoteRoom,typeVoteRoom,waitingRoom
 ];
-
-let current=lobby;
 
 NF.solids=()=>current===mapWorld
   ?(worldRoot.__solids||[])
@@ -460,38 +466,49 @@ function clearWorld(){
   while(worldRoot.firstChild){
     worldRoot.removeChild(worldRoot.firstChild);
   }
+
   worldRoot.__solids=[];
 }
 
 function resetPlayer(x,y,z){
   player.object3D.position.set(x,y,z);
-  const mv=player.components['gorilla-movement'];
-  if(mv)mv.reset();
+
+  const movement=player.components['smooth-joystick'];
+  if(movement)movement.velocity.set(0,0,0);
 }
 
 function stopTimers(){
   clearInterval(voteTimer);
   clearInterval(roundTimer);
-  voteTimer=roundTimer=null;
+  clearTimeout(cheeseTimer);
+
+  voteTimer=null;
+  roundTimer=null;
+  cheeseTimer=null;
 }
 
 function returnToLobby(){
   stopTimers();
   window.roundActive=false;
+
   resetPlayer(0,0,9);
   showScreen(lobby);
 }
 
-/* ===== LOBBY ===== */
+/* =================================
+   MAIN LOBBY
+================================= */
 function buildLobby(){
   const g=lobby;
 
   box(g,0,-0.2,0,34,0.4,28,'#cbd5df');
 
-  for(let x=-15;x<=15;x+=3)
-    for(let z=-12;z<=12;z+=3)
+  for(let x=-15;x<=15;x+=3){
+    for(let z=-12;z<=12;z+=3){
       box(g,x,0.015,z,2.9,0.025,2.9,
         ((x+z)%2===0)?'#dce5ec':'#c8d5df');
+    }
+  }
 
   box(g,0,4,-14,34,8,0.4,'#e8edf2');
   box(g,-10,4,14,14,8,0.4,'#e8edf2');
@@ -509,14 +526,17 @@ function buildLobby(){
   for(let x=-14;x<=14;x+=7){
     box(g,x,4,-13.72,4,3,0.08,'#a9c9e4',
       'metalness:0.2;roughness:0.18');
+
     box(g,x,4,-13.65,0.1,3.2,0.12,'#718da5');
     box(g,x,4,-13.65,4.1,0.1,0.12,'#718da5');
     box(g,x,2.45,-13.65,4.1,0.1,0.12,'#718da5');
   }
 
-  for(let x=-12;x<=12;x+=6)
-    for(let z=-9;z<=9;z+=6)
+  for(let x=-12;x<=12;x+=6){
+    for(let z=-9;z<=9;z+=6){
       ceilingLight(g,x,7.75,z);
+    }
+  }
 
   box(g,0,6.3,-13.65,9,1.7,0.25,'#276da8',
     'metalness:0.25;roughness:0.35');
@@ -531,47 +551,70 @@ function buildLobby(){
     {x:9,label:'RANDOM CHALLENGES',action:'challenge',color:'#df9b35'}
   ].forEach(m=>{
     box(g,m.x,3.1,-7.1,6.5,4.5,0.45,'#b8cbdc');
+
     box(g,m.x,3.3,-6.83,5.9,3.8,0.2,m.color,
       'metalness:0.15;roughness:0.35');
+
     text(g,m.x,4.7,-6.68,m.label,0.43);
     text(g,m.x,3.9,-6.67,'ENTER',0.35);
+
     button(g,m.x,2,-6.6,'PLAY',m.action,'#174d83',3.8,0.8);
   });
 
-  /* Monster desk and computer */
+  /* BTM desk and computer */
   box(g,-12,1.25,5,5.5,0.35,3.2,'#465767');
   box(g,-12,0.75,6.35,5.2,0.8,0.2,'#344454');
 
-  [[-14.2,4],[-9.8,4],[-14.2,6],[-9.8,6]].forEach(p=>
-    box(g,p[0],0.55,p[1],0.25,1.1,0.25,'#283746')
-  );
+  [[-14.2,4],[-9.8,4],[-14.2,6],[-9.8,6]].forEach(p=>{
+    box(g,p[0],0.55,p[1],0.25,1.1,0.25,'#283746');
+  });
 
   box(g,-12,1.55,4,0.35,0.5,0.35,'#263746');
   box(g,-12,1.8,4,1.5,0.12,0.8,'#263746');
+
   box(g,-12,2.65,3.95,3.8,2.1,0.3,'#172633');
+
   box(g,-12,2.68,3.77,3.45,1.75,0.06,'#163e59',
     'emissive:#0b4168;emissiveIntensity:0.35;roughness:0.2');
 
   text(g,-12,3.25,3.72,'NIGHTFALL',0.35,'#8ed7ff');
   text(g,-12,2.9,3.72,'BE THE MONSTER',0.34);
-  text(g,-12,2.55,3.72,'ENTER THE MONSTER LOBBY',0.17,'#b5dfff');
+  text(g,-12,2.55,3.72,'ENTER THE MONSTER MODE',0.17,'#b5dfff');
 
-  button(g,-12,2.05,3.65,'ENTER MODE','monster','#913fbd',2.7,0.55);
+  button(g,-12,2.05,3.65,'ENTER MODE',
+    'monster','#913fbd',2.7,0.55);
 
+  /* Decorative camera */
+  box(g,-9.5,3.8,5,0.5,0.25,0.5,'#263746');
+  box(g,-9.5,4.1,5,0.75,0.45,0.75,'#344454');
+
+  const lens=document.createElement('a-sphere');
+  lens.setAttribute('position','-9.5 4.1 5.38');
+  lens.setAttribute('radius','0.17');
+  lens.setAttribute('color','#101820');
+  g.appendChild(lens);
+
+  /* Cosmetics stand */
   box(g,12,1.2,5,2,2.2,2,'#8aa8c0');
   box(g,12,2.4,5,2.2,0.2,2.2,'#d7e5f0');
+
   text(g,12,3,5,'NIGHTFALL',0.3,'#245b86');
-  button(g,12,1.5,8,'COSMETICS SHOP','cosmetics','#287bb4',3.5,0.8);
+
+  button(g,12,1.5,8,'COSMETICS SHOP',
+    'cosmetics','#287bb4',3.5,0.8);
 }
 
-/* ===== COSMETICS ===== */
+/* =================================
+   COSMETICS
+================================= */
 function buildCosmetics(){
   const g=cosmeticsRoom;
 
   room(g,31,5,8,12,8,8);
 
-  for(let x=29;x<=33;x+=2)
+  for(let x=29;x<=33;x+=2){
     ceilingLight(g,x,7.7,4);
+  }
 
   text(g,31,6,-0.65,'COSMETICS SHOP',0.55,'#245b86');
 
@@ -588,17 +631,22 @@ function buildCosmetics(){
     ball.setAttribute('radius','0.55');
     ball.setAttribute('color',c.color);
     ball.setAttribute('material','roughness:0.3;metalness:0.15');
+
     g.appendChild(ball);
 
     text(g,c.x,4.1,3,c.label,0.3,'#245b86');
+
     button(g,c.x,1.9,4.2,'SELECT',
       'colour-'+c.label.toLowerCase(),'#287bb4',1.5,0.6);
   });
 
-  button(g,31,0.8,9,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
+  button(g,31,0.8,9,'BACK TO LOBBY',
+    'back-lobby','#287bb4',3,0.8);
 }
 
-/* ===== MAP MENU ===== */
+/* =================================
+   MAP MENU
+================================= */
 function buildMapMenu(){
   const g=mapMenu;
 
@@ -613,25 +661,35 @@ function buildMapMenu(){
   ].forEach(m=>{
     box(g,m.x,3.3,m.z-3,4.5,2.6,0.3,m.color);
     text(g,m.x,3.7,m.z-2.8,m.label,0.35);
-    button(g,m.x,2.3,m.z-2.7,'PLAY',m.action,'#276fa8',2.5,0.65);
+
+    button(g,m.x,2.3,m.z-2.7,'PLAY',
+      m.action,'#276fa8',2.5,0.65);
   });
 
-  button(g,0,0.8,5,'BACK TO LOBBY','back-lobby','#287bb4',3,0.8);
+  button(g,0,0.8,5,'BACK TO LOBBY',
+    'back-lobby','#287bb4',3,0.8);
 }
 
-/* ===== VOTING ROOMS ===== */
-let mapVoteDisplay,typeVoteDisplay,waitingText;
+/* =================================
+   VOTING ROOMS
+================================= */
+let mapVoteDisplay;
+let typeVoteDisplay;
+let waitingText;
 
 function buildMapVoteRoom(){
   const g=mapVoteRoom;
 
   room(g,0,0,20,18,8,8);
 
-  for(let x=-6;x<=6;x+=6)
+  for(let x=-6;x<=6;x+=6){
     ceilingLight(g,x,7.7,0);
+  }
 
   text(g,0,6,-8.6,'VOTE FOR THE MAP',0.7,'#245b86');
-  mapVoteDisplay=text(g,0,5,-8.5,'TIME LEFT: 10',0.4,'#247bd0');
+
+  mapVoteDisplay=text(g,5,-6,-8.5,
+    'TIME LEFT: 10',0.4,'#247bd0');
 
   [
     {x:-6,z:-2,name:'BACKROOMS',id:'Backrooms',color:'#d7c98a'},
@@ -640,9 +698,12 @@ function buildMapVoteRoom(){
     {x:0,z:4,name:'FACTORY',id:'Factory',color:'#8a9cac'}
   ].forEach(m=>{
     text(g,m.x,4.7,m.z-0.7,m.name,0.32,'#245b86');
+
     box(g,m.x,3.5,m.z,3.7,1.9,0.15,m.color);
+
     button(g,m.x,2.2,m.z+1.25,'VOTE',
-      'vote-map-'+m.id.replaceAll(' ','_'),'#287bb4',2.5,0.65);
+      'vote-map-'+m.id.replaceAll(' ','_'),
+      '#287bb4',2.5,0.65);
   });
 }
 
@@ -651,11 +712,22 @@ function buildTypeVoteRoom(){
 
   room(g,0,0,20,18,8,8);
 
-  for(let x=-6;x<=6;x+=6)
+  for(let x=-6;x<=6;x+=6){
     ceilingLight(g,x,7.7,0);
+  }
 
-  text(g,0,6,-8.6,'VOTE FOR GAME TYPE',0.65,'#245b86');
-  typeVoteDisplay=text(g,0,5,-8.5,'TIME LEFT: 10',0.4,'#247bd0');
+  text(g,0,6.8,-8.6,'VOTE FOR GAME TYPE',0.65,'#245b86');
+
+  monsterChanceDisplay=text(
+    g,0,6.1,-8.5,
+    'YOUR MONSTER CHANCE: 50% | SOLO DEMO',
+    0.3,'#9b4ac7'
+  );
+
+  typeVoteDisplay=text(
+    g,0,5.5,-8.5,
+    'TIME LEFT: 10',0.35,'#247bd0'
+  );
 
   [
     {x:-6,z:-2,name:'INFECTION',id:'Infection',color:'#4a9b75',d:'Players become infected'},
@@ -664,45 +736,59 @@ function buildTypeVoteRoom(){
     {x:0,z:4,name:'SHAPESHIFTER',id:'Shapeshifter',color:'#547cbd',d:'Monster can change form'}
   ].forEach(m=>{
     box(g,m.x,3.4,m.z,3.7,2,0.2,m.color);
+
     text(g,m.x,3.7,m.z+0.15,m.name,0.34);
     text(g,m.x,3.1,m.z+0.15,m.d,0.2);
+
     button(g,m.x,2.1,m.z+1.3,'VOTE',
-      'vote-type-'+m.id.replaceAll(' ','_'),'#287bb4',2.5,0.65);
+      'vote-type-'+m.id.replaceAll(' ','_'),
+      '#287bb4',2.5,0.65);
   });
 }
 
+/* =================================
+   WAITING ROOM
+================================= */
 function buildWaitingRoom(){
   const g=waitingRoom;
 
   room(g,0,0,14,14,7,7);
 
-  for(let x=-4;x<=4;x+=4)
+  for(let x=-4;x<=4;x+=4){
     ceilingLight(g,x,6.7,0);
+  }
 
   text(g,0,5.5,-6.65,'WAITING LOBBY',0.7,'#245b86');
-  text(g,0,4.6,-6.6,'YOU ARE WAITING FOR THE NEXT ROUND',0.25,'#245b86');
+  text(g,0,4.6,-6.6,
+    'YOU ARE WAITING FOR THE NEXT ROUND',
+    0.25,'#245b86');
 
-  [-3,0,3].forEach(x=>
-    box(g,x,1,0,2.5,1.5,1.2,'#668cae')
-  );
+  [-3,0,3].forEach(x=>{
+    box(g,x,1,0,2.5,1.5,1.2,'#668cae');
+  });
 
-  waitingText=text(g,0,3.4,-6.5,'ROUND IN PROGRESS',0.35,'#247bd0');
+  waitingText=text(g,0,3.4,-6.5,
+    'ROUND IN PROGRESS',0.35,'#247bd0');
 
   text(g,0,2.5,-6.5,
-    'You can watch and wait for the next round.',0.23,'#245b86');
+    'You can watch and wait for the next round.',
+    0.23,'#245b86');
 
   button(g,0,0.8,5,'RETURN TO MAIN LOBBY',
     'back-lobby','#287bb4',4,0.8);
 }
 
-/* ===== CHALLENGES + MONSTER ROOM ===== */
+/* =================================
+   CHALLENGE ROOM
+================================= */
 function buildChallengeRoom(){
   const g=challengeRoom;
 
   room(g,0,0,18,18,8,8);
 
-  for(let x=-6;x<=6;x+=6)
+  for(let x=-6;x<=6;x+=6){
     ceilingLight(g,x,7.7,0);
+  }
 
   text(g,0,6,-8.6,'RANDOM CHALLENGES',0.65,'#245b86');
 
@@ -711,28 +797,35 @@ function buildChallengeRoom(){
 
   for(let i=0;i<8;i++){
     const a=i*Math.PI/4;
+
     box(g,Math.sin(a)*4.2,0.7,Math.cos(a)*4.2,
       1,1.2,1,'#4d8dbd');
   }
 
   text(g,0,2.1,0,'CHALLENGE TABLE',0.3);
+
   button(g,0,3,-2.5,'PICK A CHALLENGE',
     'random-challenge','#d18a2e',4,0.8);
 
   text(g,0,4,-2.5,
-    'Press to get a harmless random challenge',0.25,'#245b86');
+    'Press to get a harmless random challenge',
+    0.25,'#245b86');
 
   button(g,0,0.8,7,'BACK TO LOBBY',
     'back-lobby','#287bb4',3,0.8);
 }
 
+/* =================================
+   BTM ROOM
+================================= */
 function buildMonsterRoom(){
   const g=monsterRoom;
 
   room(g,0,0,18,18,8,8);
 
-  for(let x=-6;x<=6;x+=6)
+  for(let x=-6;x<=6;x+=6){
     ceilingLight(g,x,7.7,0);
+  }
 
   text(g,0,6,-8.6,'BE THE MONSTER',0.65,'#245b86');
 
@@ -756,19 +849,24 @@ function buildMonsterRoom(){
     e.setAttribute('color','#ffffff');
     e.setAttribute('material',
       'emissive:#ffffff;emissiveIntensity:0.5');
+
     g.appendChild(e);
   });
 
-  text(g,0,4.8,-2.7,'PLAY AS MONSTER OR SURVIVOR',0.3,'#245b86');
+  text(g,0,4.8,-2.7,
+    'PLAY AS MONSTER OR SURVIVOR',
+    0.3,'#245b86');
 
   button(g,0,1,2,'START VOTING',
     'start-voting','#287bb4',3.5,0.8);
 
-  button(g,0,0.8,7,'BACK TO LOBBY',
-    'back-lobby','#287bb4',3,0.8);
+  button(g,0,0.8,7,'BACK TO MAIN LOBBY',
+    'back-lobby','#287bb4',3.5,0.8);
 }
 
-/* ===== MAPS ===== */
+/* =================================
+   MAP GENERATION
+================================= */
 function makeMap(name){
   clearWorld();
 
@@ -782,31 +880,38 @@ function makeMap(name){
   };
 
   box(g,0,-0.2,0,60,0.4,60,cols[name]||'#cbd5df');
+
   box(g,0,5,-20,60,10,0.4,'#e5e8e7');
   box(g,0,5,20,60,10,0.4,'#e5e8e7');
   box(g,-30,5,0,0.4,10,40,'#e5e8e7');
   box(g,30,5,0,0.4,10,40,'#e5e8e7');
+
   box(g,0,10,0,60,0.3,60,'#f4f4ef');
 
-  for(let x=-24;x<=24;x+=12)
-    for(let z=-12;z<=12;z+=12)
+  for(let x=-24;x<=24;x+=12){
+    for(let z=-12;z<=12;z+=12){
       ceilingLight(g,x,9.7,z);
+    }
+  }
 
-  for(let x=-27;x<=27;x+=18)
+  for(let x=-27;x<=27;x+=18){
     for(let z=-15;z<=15;z+=15){
       box(g,x,4.8,z,0.65,9.6,0.65,'#aab5bd');
       box(g,x,9.4,z,1.1,0.2,1.1,'#8798a5');
       box(g,x,0.2,z,1.1,0.2,1.1,'#8798a5');
     }
+  }
 
   text(g,0,7,-18,name.toUpperCase(),0.7,'#315b7c');
 
   if(name==='Backrooms'){
-    for(let x=-24;x<=24;x+=8)
+    for(let x=-24;x<=24;x+=8){
       box(g,x,2,0,0.3,4,32,'#d0c18b');
+    }
 
-    for(let z=-12;z<=12;z+=8)
+    for(let z=-12;z<=12;z+=8){
       box(g,0,2,z,48,4,0.3,'#d0c18b');
+    }
   }
 
   if(name==='School'){
@@ -815,11 +920,12 @@ function makeMap(name){
       box(g,x,2,19.7,3,4,0.2,'#6689aa');
     }
 
-    for(let x=-20;x<=20;x+=8)
+    for(let x=-20;x<=20;x+=8){
       for(let z=-10;z<=10;z+=8){
         box(g,x,1,z,2.5,0.3,1.5,'#a17d57');
         box(g,x,0.5,z,0.2,1,0.2,'#65798a');
       }
+    }
   }
 
   if(name==='Grocery Mall'){
@@ -839,9 +945,11 @@ function makeMap(name){
   }
 
   if(name==='Factory'){
-    for(let x=-24;x<=24;x+=12)
-      for(let z=-12;z<=12;z+=12)
+    for(let x=-24;x<=24;x+=12){
+      for(let z=-12;z<=12;z+=12){
         box(g,x,4,z,1,8,1,'#748696');
+      }
+    }
 
     for(let x=-18;x<=18;x+=12){
       box(g,x,1.5,0,4,3,4,'#788d9d');
@@ -850,16 +958,18 @@ function makeMap(name){
 
     for(let x=-20;x<=20;x+=10){
       const p=document.createElement('a-cylinder');
+
       p.setAttribute('position',`${x} 7 -12`);
       p.setAttribute('radius','0.18');
       p.setAttribute('height','25');
       p.setAttribute('color','#82939e');
       p.setAttribute('material','metalness:0.7;roughness:0.3');
+
       g.appendChild(p);
     }
   }
 
-  /* AI monsters */
+  /* Create monsters */
   const count=selectedType==='2 Monsters'?2:1;
 
   for(let i=0;i<count;i++){
@@ -867,11 +977,16 @@ function makeMap(name){
 
     mo.setAttribute('position',`${i===0?0:12} 0 -10`);
     mo.setAttribute('monster-ai','speed:1.5');
+
     g.appendChild(mo);
 
     const add=(tag,attrs)=>{
       const e=document.createElement(tag);
-      for(const k in attrs)e.setAttribute(k,attrs[k]);
+
+      for(const k in attrs){
+        e.setAttribute(k,attrs[k]);
+      }
+
       mo.appendChild(e);
     };
 
@@ -888,33 +1003,33 @@ function makeMap(name){
       color:'#71568c'
     });
 
-    [-0.2,0.2].forEach(x=>
+    [-0.2,0.2].forEach(x=>{
       add('a-sphere',{
         position:`${x} 2.9 0.48`,
         radius:0.09,
         color:'#ffffff',
         material:'emissive:#ffffff;emissiveIntensity:0.8'
-      })
-    );
+      });
+    });
 
-    [-0.65,0.65].forEach(x=>
+    [-0.65,0.65].forEach(x=>{
       add('a-capsule',{
         position:`${x} 1.45 0`,
         radius:0.19,
         height:1.6,
         rotation:`0 0 ${x<0?12:-12}`,
         color:'#55436f'
-      })
-    );
+      });
+    });
 
-    [-0.25,0.25].forEach(x=>
+    [-0.25,0.25].forEach(x=>{
       add('a-capsule',{
         position:`${x} 0.35 0`,
         radius:0.2,
         height:0.9,
         color:'#49395f'
-      })
-    );
+      });
+    });
   }
 
   button(g,0,2,17,'BACK TO LOBBY',
@@ -924,9 +1039,12 @@ function makeMap(name){
   showScreen(mapWorld);
 }
 
-/* ===== VOTING + ROUNDS ===== */
+/* =================================
+   VOTING SYSTEM
+================================= */
 function runVote(display,onDone,screen){
   voteSeconds=10;
+
   showScreen(screen);
   resetPlayer(0,0,7);
 
@@ -942,27 +1060,45 @@ function runVote(display,onDone,screen){
       return;
     }
 
-    display.setAttribute('value',
-      'TIME LEFT: '+voteSeconds+' SECONDS');
+    display.setAttribute(
+      'value','TIME LEFT: '+voteSeconds+' SECONDS'
+    );
   },1000);
 }
 
 function pickWinner(votes,fallback){
-  const e=Object.entries(votes);
+  const entries=Object.entries(votes);
 
-  if(!e.length){
+  if(!entries.length){
     return fallback[Math.floor(Math.random()*fallback.length)];
   }
 
-  const top=Math.max(...e.map(x=>x[1]));
-  const w=e.filter(x=>x[1]===top);
+  const top=Math.max(...entries.map(x=>x[1]));
+  const winners=entries.filter(x=>x[1]===top);
 
-  return w[Math.floor(Math.random()*w.length)][0];
+  return winners[Math.floor(Math.random()*winners.length)][0];
+}
+
+/* Local demo chance */
+function getMonsterChance(){
+  return 50;
+}
+
+function updateMonsterChance(){
+  if(monsterChanceDisplay){
+    monsterChanceDisplay.setAttribute(
+      'value',
+      'YOUR MONSTER CHANCE: '+getMonsterChance()+
+      '% | SOLO DEMO'
+    );
+  }
 }
 
 function beginVoting(){
   stopTimers();
+
   window.roundActive=false;
+
   mapVotes={};
   typeVotes={};
 
@@ -973,6 +1109,8 @@ function beginVoting(){
     );
 
     typeVotes={};
+
+    updateMonsterChance();
 
     runVote(typeVoteDisplay,()=>{
       selectedType=pickWinner(
@@ -986,11 +1124,27 @@ function beginVoting(){
   },mapVoteRoom);
 }
 
+/* =================================
+   START ROUND
+================================= */
 function startRound(){
   stopTimers();
+
+  roundNumber++;
+
   window.roundActive=true;
 
-  window.playerRole=Math.random()<0.5?'monster':'survivor';
+  /* Local demo uses a 50/50 monster roll.
+     Multiplayer fairness needs a server and player list. */
+  const chance=getMonsterChance()/100;
+
+  window.playerRole=Math.random()<chance
+    ?'monster'
+    :'survivor';
+
+  if(window.playerRole==='monster'){
+    monsterHistory++;
+  }
 
   makeMap(selectedMap);
 
@@ -1000,7 +1154,7 @@ function startRound(){
       :'YOU ARE A SURVIVOR!')+
     '\n'+selectedType+' - '+selectedMap+
     (window.playerRole==='monster'
-      ?''
+      ?'\nCatch the survivors!'
       :'\nAvoid the monster!'),
     6000
   );
@@ -1008,28 +1162,54 @@ function startRound(){
   roundSeconds=90;
 
   roundTimer=setInterval(()=>{
-    if(--roundSeconds<=0)finishRound();
+    roundSeconds--;
+
+    if(roundSeconds<=0){
+      finishRound();
+    }
   },1000);
 }
 
-window.eliminatePlayer=function(){
+/* =================================
+   PLAYER CAUGHT
+================================= */
+window.eliminatePlayer=function(monster){
   if(!window.roundActive||window.playerRole==='monster')return;
 
   window.roundActive=false;
-  resetPlayer(0,0,4);
-  showScreen(waitingRoom);
 
-  waitingText.setAttribute(
-    'value','WAITING FOR THE ROUND TO FINISH'
-  );
+  /* Add the glossy cheese-pull visual */
+  const effect=document.createElement('a-entity');
+
+  effect.setAttribute('cheese-pull','');
+  effect.setAttribute('cheese-pull','monster',monster);
+
+  mapWorld.appendChild(effect);
+
+  NF.notify('CAUGHT!',1800);
+
+  cheeseTimer=setTimeout(()=>{
+    resetPlayer(0,0,4);
+    showScreen(waitingRoom);
+
+    waitingText.setAttribute(
+      'value','WAITING FOR THE ROUND TO FINISH'
+    );
+  },1100);
 };
 
+/* =================================
+   FINISH ROUND
+================================= */
 function finishRound(){
   stopTimers();
+
   window.roundActive=false;
 
   if(current===waitingRoom){
-    waitingText.setAttribute('value','NEXT ROUND STARTING...');
+    waitingText.setAttribute(
+      'value','NEXT ROUND STARTING...'
+    );
   }else{
     NF.notify('ROUND FINISHED!\nNext map voting begins soon.');
   }
@@ -1037,6 +1217,9 @@ function finishRound(){
   setTimeout(beginVoting,2500);
 }
 
+/* =================================
+   RANDOM CHALLENGES
+================================= */
 const challenges=[
   'Visit the blue room',
   'Find three objects',
@@ -1048,12 +1231,27 @@ const challenges=[
   'Find the monster display'
 ];
 
-/* ===== ACTIONS ===== */
+/* =================================
+   GAME ACTIONS
+================================= */
 window.gameAction=function(a){
-  if(a==='casual')return showScreen(mapMenu);
-  if(a==='monster')return showScreen(monsterRoom);
-  if(a==='challenge')return showScreen(challengeRoom);
-  if(a==='start-voting'||a==='choose-map')return beginVoting();
+
+  if(a==='casual'){
+    return showScreen(mapMenu);
+  }
+
+  /* BTM starts from the main lobby */
+  if(a==='monster'){
+    return beginVoting();
+  }
+
+  if(a==='challenge'){
+    return showScreen(challengeRoom);
+  }
+
+  if(a==='start-voting'||a==='choose-map'){
+    return beginVoting();
+  }
 
   if(a==='cosmetics'){
     resetPlayer(31,0,8);
@@ -1067,39 +1265,46 @@ window.gameAction=function(a){
     );
   }
 
-  if(a==='back-lobby')return returnToLobby();
+  if(a==='back-lobby'){
+    returnToLobby();
+    return;
+  }
 
   if(a.startsWith('colour-')){
     const c=a.split('-')[1];
 
-    const map={
+    const colours={
       blue:'#258cff',
       red:'#e34a4a',
       green:'#38b96b'
     };
 
-    document.querySelectorAll('.hand-ball').forEach(h=>
-      h.setAttribute('color',map[c]||'#258cff')
-    );
+    document.querySelectorAll('.hand-ball').forEach(h=>{
+      h.setAttribute('color',colours[c]||'#258cff');
+    });
 
     return NF.notify('Hand colour: '+c.toUpperCase());
   }
 
   if(a.startsWith('vote-map-')){
     const n=a.replace('vote-map-','').replaceAll('_',' ');
+
     mapVotes[n]=(mapVotes[n]||0)+1;
 
     return mapVoteDisplay.setAttribute(
-      'value','YOUR VOTE: '+n.toUpperCase()+' | '+voteSeconds+'s LEFT'
+      'value',
+      'YOUR VOTE: '+n.toUpperCase()+' | '+voteSeconds+'s LEFT'
     );
   }
 
   if(a.startsWith('vote-type-')){
     const n=a.replace('vote-type-','').replaceAll('_',' ');
+
     typeVotes[n]=(typeVotes[n]||0)+1;
 
     return typeVoteDisplay.setAttribute(
-      'value','YOUR VOTE: '+n.toUpperCase()+' | '+voteSeconds+'s LEFT'
+      'value',
+      'YOUR VOTE: '+n.toUpperCase()+' | '+voteSeconds+'s LEFT'
     );
   }
 
@@ -1115,7 +1320,9 @@ window.gameAction=function(a){
   }
 };
 
-/* ===== BUILD ALL ROOMS ===== */
+/* =================================
+   BUILD ALL ROOMS
+================================= */
 buildLobby();
 buildCosmetics();
 buildMapMenu();
@@ -1126,11 +1333,13 @@ buildTypeVoteRoom();
 buildWaitingRoom();
 
 showScreen(lobby);
+
 });
 </script>
 </head>
 
 <body>
+
 <a-scene
   renderer="antialias:true;toneMapping:ACESFilmic;exposure:1.15"
   background="color:#b9d9ee"
@@ -1139,12 +1348,15 @@ showScreen(lobby);
   raycaster="objects:.clickable;far:40">
 
   <!-- PLAYER -->
-  <a-entity id="playerRig" position="0 0 9"
-    gorilla-movement="maxSpeed:9;gravity:9.8;virtualGround:true;virtualGroundHeight:0.7"
+  <a-entity
+    id="playerRig"
+    position="0 0 9"
+    smooth-joystick="speed:4.5;acceleration:12"
     wasd-controls="acceleration:30">
 
     <a-camera id="cam" position="0 1.6 0">
-      <a-text id="hud"
+      <a-text
+        id="hud"
         value=""
         visible="false"
         align="center"
@@ -1157,25 +1369,34 @@ showScreen(lobby);
       </a-text>
     </a-camera>
 
-    <a-entity id="leftController"
+    <a-entity
+      id="leftController"
       laser-controls="hand:left"
+      oculus-touch-controls="hand:left"
       raycaster="objects:.clickable;far:20;showLine:true"
       line="color:#ffffff;opacity:0.6">
-      <a-sphere class="hand-ball"
+
+      <a-sphere
+        class="hand-ball"
         radius="0.05"
         color="#258cff">
       </a-sphere>
     </a-entity>
 
-    <a-entity id="rightController"
+    <a-entity
+      id="rightController"
       laser-controls="hand:right"
+      oculus-touch-controls="hand:right"
       raycaster="objects:.clickable;far:20;showLine:true"
       line="color:#ffffff;opacity:0.6">
-      <a-sphere class="hand-ball"
+
+      <a-sphere
+        class="hand-ball"
         radius="0.05"
         color="#258cff">
       </a-sphere>
     </a-entity>
+
   </a-entity>
 
   <!-- GAME ROOMS -->
@@ -1194,11 +1415,17 @@ showScreen(lobby);
 
   <!-- LIGHTING -->
   <a-entity light="type:ambient;color:#ffffff;intensity:0.9"></a-entity>
-  <a-entity light="type:directional;color:#ffffff;intensity:1.1"
+
+  <a-entity
+    light="type:directional;color:#ffffff;intensity:1.1"
     position="-5 12 8">
   </a-entity>
-  <a-entity light="type:hemisphere;color:#ffffff;groundColor:#9baab7;intensity:0.5"></a-entity>
+
+  <a-entity
+    light="type:hemisphere;color:#ffffff;groundColor:#9baab7;intensity:0.5">
+  </a-entity>
 
 </a-scene>
+
 </body>
 </html>
