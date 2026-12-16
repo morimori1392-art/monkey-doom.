@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -561,9 +562,10 @@ function claimDailyReward(){
  NF.notify('DAILY REWARD CLAIMED!\nCOME BACK TOMORROW.',4000);
 }
 
-/* MAIN LOBBY */
+/* MAIN LOBBY WITH GILLA-STYLE COMPUTER */
 function buildLobby(){
  let g=lobby;
+
  box(g,0,-.2,0,34,.4,28,'#cbd5df');
 
  for(let x=-15;x<=15;x+=3){
@@ -600,19 +602,127 @@ function buildLobby(){
   button(g,m.x,2,-6.6,'PLAY',m.action,'#174d83',3.8,.8);
  });
 
- /* MAIN LOBBY COMPUTER */
- box(g,-10,.65,8.5,3.8,.18,2,'#465767');
- box(g,-10,1.35,7.75,2.9,1.25,.18,'#344454');
- box(g,-10,1.35,7.63,2.65,1.02,.04,'#163e59',
-  'emissive:#0b4168;emissiveIntensity:.4');
- text(g,-10,1.65,7.68,'NIGHTFALL',.22,'#8ed7ff');
- text(g,-10,1.28,7.68,'PLAYER COMPUTER',.13,'#ffffff');
+ /* WIDE DESK */
+ box(g,-10,.65,8.5,11.8,.25,4.2,'#766052');
+ box(g,-10,.49,8.5,11.5,.12,4,'#4b382d');
 
- button(g,-10.85,.9,8.35,'DAILY REWARDS','daily','#d18a2e',1.55,.3);
- button(g,-9.15,.9,8.35,'SETTINGS','settings-menu','#287bb4',1.55,.3);
- button(g,-10.85,.9,9.05,'COLOUR','settings-colour','#287bb4',1.25,.3);
- button(g,-9.15,.9,9.05,'RESET','settings-reset','#8c6b83',1.25,.3);
+ /* DESK LEGS */
+ box(g,-15,.15,7.1,.35,.7,.35,'#49372d');
+ box(g,-5,.15,7.1,.35,.7,.35,'#49372d');
+ box(g,-15,.15,9.9,.35,.7,.35,'#49372d');
+ box(g,-5,.15,9.9,.35,.7,.35,'#49372d');
 
+ /* MAIN CRT MONITOR */
+ box(g,-9.5,2.25,7.15,4.1,2.9,.48,'#725747');
+ box(g,-9.5,2.25,6.89,3.75,2.58,.12,'#241a16');
+ box(g,-9.5,2.25,6.815,3.48,2.3,.035,'#030306',
+  'emissive:#08080c;emissiveIntensity:.15');
+
+ text(g,-9.5,3.12,6.78,'NIGHTFALL',.27,'#ffffff');
+ text(g,-9.5,2.82,6.78,'PLAYER COMPUTER',.15,'#ffffff');
+ text(g,-9.5,2.48,6.78,'CURRENT ROOM:',.12,'#e9a52d');
+ text(g,-9.5,2.25,6.78,'OFFLINE',.25,'#ffffff');
+ text(g,-9.5,1.96,6.78,'LOBBY: REGULAR',.13,'#42ed76');
+ text(g,-9.5,1.76,6.78,'ROOM: OFFLINE',.13,'#42ed76');
+
+ /* CLICKABLE COMPUTER CONTROLS */
+ button(g,-10.85,2.65,6.69,'DAILY','daily','#806044',.85,.24);
+ button(g,-10.85,2.32,6.69,'SETTINGS','settings-menu','#806044',.85,.24);
+ button(g,-10.85,1.99,6.69,'COLOUR','settings-colour','#806044',.85,.24);
+ button(g,-10.85,1.66,6.69,'RESET','settings-reset','#806044',.85,.24);
+
+ /* MONITOR BUTTONS */
+ for(let i=0;i<4;i++){
+  let b=document.createElement('a-cylinder');
+  b.setAttribute('position',`${-10.55+i*.65} .78 6.85`);
+  b.setAttribute('radius','.09');
+  b.setAttribute('height','.07');
+  b.setAttribute('rotation','90 0 0');
+  b.setAttribute('color','#171313');
+  g.appendChild(b);
+ }
+
+ let power=document.createElement('a-sphere');
+ power.setAttribute('position','-7.72 1.05 6.83');
+ power.setAttribute('radius','.07');
+ power.setAttribute('color','#00ff9d');
+ power.setAttribute('material','emissive:#00ff9d;emissiveIntensity:1.2');
+ g.appendChild(power);
+
+ /* MONITOR STAND */
+ box(g,-9.5,.94,7.3,1.5,.3,.75,'#725747');
+ box(g,-9.5,.82,7.3,2,.12,.9,'#594437');
+
+ /* SMALL LEFT MONITOR */
+ box(g,-14,1.75,7.8,2.7,1.85,.38,'#493d35');
+ box(g,-14,1.75,7.58,2.48,1.62,.08,'#111111');
+ box(g,-14,1.75,7.52,2.3,1.44,.025,'#09090b');
+
+ text(g,-14,2.05,7.49,'NIGHTFALL CAM',.2,'#ffffff');
+ text(g,-14,1.65,7.49,'PICK ME UP TO PLAY',.12,'#40ff78');
+ text(g,-14,1.4,7.49,'VIDEO AND PHOTOS',.10,'#e7a52d');
+
+ box(g,-12.52,1.8,7.8,.22,1.15,.35,'#332923');
+ box(g,-14,.78,7.8,1.5,.16,.7,'#30251f');
+
+ /* KEYBOARD BASE */
+ box(g,-9.5,.84,9.15,6.8,.18,2.35,'#080808');
+
+ /* KEYBOARD LETTERS */
+ const keyboardRows=[
+  ['Q','W','E','R','T','Y','U','I','O','P'],
+  ['A','S','D','F','G','H','J','K','L'],
+  ['Z','X','C','V','B','N','M']
+ ];
+
+ keyboardRows.forEach((row,r)=>{
+  let start=-9.5-(row.length-1)*.32;
+  row.forEach((letter,i)=>{
+   let x=start+i*.64;
+   let z=8.42+r*.48;
+   box(g,x,.99,z,.53,.24,.39,'#92745c');
+   box(g,x,1.115,z,.49,.035,.35,'#b08d70');
+   text(g,x,1.13,z-.12,letter,.13,'#ffffff');
+  });
+ });
+
+ /* SPACE BAR */
+ box(g,-9.5,.99,10.02,2.3,.24,.4,'#92745c');
+ box(g,-9.5,1.115,10.02,2.2,.035,.35,'#b08d70');
+
+ /* NUMBER PAD */
+ for(let r=0;r<3;r++){
+  for(let c=0;c<3;c++){
+   let x=-5.1+c*.52;
+   let z=8.5+r*.48;
+   box(g,x,.99,z,.43,.24,.38,'#92745c');
+   text(g,x,1.13,z-.12,String(r*3+c+1),.11,'#ffffff');
+  }
+ }
+
+ /* LANTERN */
+ box(g,-5.15,1.18,8.15,.85,.12,.85,'#30251b');
+ box(g,-5.15,1.75,8.15,.65,.85,.65,'#18120d');
+ box(g,-5.15,1.75,8.15,.45,.65,.45,'#ffc45a',
+  'emissive:#ff9e22;emissiveIntensity:1.2;opacity:.75;transparent:true');
+ box(g,-5.15,2.23,8.15,1.05,.18,1.05,'#302016');
+
+ let lanternTop=document.createElement('a-cone');
+ lanternTop.setAttribute('position','-5.15 2.37 8.15');
+ lanternTop.setAttribute('radius-bottom','.58');
+ lanternTop.setAttribute('radius-top','.05');
+ lanternTop.setAttribute('height','.35');
+ lanternTop.setAttribute('color','#302016');
+ g.appendChild(lanternTop);
+
+ let handle=document.createElement('a-torus');
+ handle.setAttribute('position','-5.15 2.65 8.15');
+ handle.setAttribute('radius','.16');
+ handle.setAttribute('radius-tubular','.025');
+ handle.setAttribute('color','#302016');
+ g.appendChild(handle);
+
+ /* MAP PICTURES */
  function mapPicture(x,y,z,label,color,kind){
   box(g,x,y,z,1.05,.78,.12,'#263b4d');
   box(g,x,y,z-.075,.94,.67,.025,color);
@@ -649,6 +759,7 @@ function buildLobby(){
   g.appendChild(b);
   text(g,x,y+.28,z,label,.13,'#245b86');
  }
+
  roundButton(-13.2,2.55,-10.8,'MAP','choose-map','#258cff');
  roundButton(-12,2.55,-10.8,'VOTE','start-voting','#9b4ac7');
  roundButton(-10.8,2.55,-10.8,'PLAY','monster','#38b96b');
@@ -1002,7 +1113,7 @@ function changeColour(){
  NF.notify('PLAYER COLOUR UPDATED');
 }
 
-/* TELEPORT: stop whatever is running and move to a room */
+/* TELEPORT */
 function teleportTo(screen,x,z,message){
  stopTimers();
  window.roundActive=false;
@@ -1252,7 +1363,6 @@ player.appendChild(ownerTag);
   </a-entity>
  </a-entity>
 
- <!-- TELEPORT MENU -->
  <a-entity id="modePanel" mode-panel visible="false"></a-entity>
 
  <a-entity id="lobby" visible="true"></a-entity>
