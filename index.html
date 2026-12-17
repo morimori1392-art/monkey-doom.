@@ -586,6 +586,7 @@ window.isClimbing=false;
 let playerColour=localStorage.getItem('nfColour')||'#258cff';
 let playerName=localStorage.getItem('nfName')||'MONKEY';
 let settingsNameText=null,settingsColourText=null;
+let pcStatus=null,pcName=null,pcClock=null,typedName=playerName;
 
 function saveShop(){
  localStorage.setItem('nfColour',playerColour);
@@ -675,6 +676,7 @@ function showScreen(s){
  screens.forEach(x=>x.setAttribute('visible',false));
  s.setAttribute('visible',true);
  current=s;
+ if(pcStatus)pcStatus.setAttribute('value','ROOM: '+s.id.replace(/([A-Z])/g,' $1').toUpperCase());
 }
 
 function clearWorld(){
@@ -713,6 +715,136 @@ function claimDailyReward(){
   return NF.notify('DAILY REWARD ALREADY CLAIMED!\nCOME BACK TOMORROW.');
  localStorage.setItem('nfDailyDate',today);
  NF.notify('DAILY REWARD CLAIMED!\nCOME BACK TOMORROW.',4000);
+}
+
+/* SMALL WORKING COMPUTER (against the back wall, screen faces the lobby) */
+function refreshPcName(){
+ if(pcName)pcName.setAttribute('value','NAME: '+typedName+'_');
+}
+
+function pcKey(k){
+ if(k==='DEL')typedName=typedName.slice(0,-1);
+ else if(k==='ENTER'){
+  if(!typedName.trim())return NF.notify('TYPE A NAME FIRST');
+  playerName=typedName.trim();saveShop();
+  if(settingsNameText)settingsNameText.setAttribute('value','NAME: '+playerName);
+  NF.notify('NAME SAVED: '+playerName);
+ }
+ else if(typedName.length<10)typedName+=(k==='SPACE'?' ':k);
+ refreshPcName();
+}
+
+function buildComputer(g){
+ const pc=document.createElement('a-entity');
+ pc.setAttribute('position','-10 0 13.25');
+ pc.setAttribute('rotation','0 180 0');
+ g.appendChild(pc);
+
+ const t=(x,y,z,v,w,col,wrap)=>{
+  const e=document.createElement('a-text');
+  e.setAttribute('value',v);e.setAttribute('position',`${x} ${y} ${z}`);
+  e.setAttribute('align','center');e.setAttribute('color',col||'#ffffff');
+  e.setAttribute('width',w);e.setAttribute('wrap-count',wrap||24);
+  pc.appendChild(e);return e;
+ };
+ const btn=(x,y,w,h,label,action,color)=>{
+  const b=box(pc,x,y,-.095,w,h,.03,color||'#2c6f9e','metalness:.2;roughness:.4');
+  b.setAttribute('game-button','action:'+action);
+  const e=document.createElement('a-text');
+  e.setAttribute('value',label);e.setAttribute('position','0 0 .02');
+  e.setAttribute('align','center');e.setAttribute('color','#ffffff');
+  e.setAttribute('width',w*1.35);e.setAttribute('wrap-count',14);
+  b.appendChild(e);
+ };
+
+ /* desk */
+ box(pc,0,.76,0,3.4,.06,1,'#766052');
+ box(pc,0,.69,0,3.3,.08,.9,'#4b382d');
+ [-1,1].forEach(sx=>[-1,1].forEach(sz=>box(pc,sx*1.6,.36,sz*.42,.08,.72,.08,'#49372d')));
+
+ /* monitor */
+ box(pc,0,1.38,-.3,1.3,.95,.3,'#725747');
+ box(pc,0,1.38,-.14,1.18,.85,.03,'#241a16');
+ box(pc,0,1.38,-.12,1.08,.75,.015,'#071018','emissive:#0b2a40;emissiveIntensity:.45');
+ box(pc,0,.87,-.3,.5,.1,.3,'#594437');
+ let led=document.createElement('a-sphere');
+ led.setAttribute('position','.5 .95 -.1');led.setAttribute('radius','.015');
+ led.setAttribute('color','#00ff9d');led.setAttribute('material','emissive:#00ff9d;emissiveIntensity:1.2');
+ pc.appendChild(led);
+
+ /* screen: live status, working menu buttons, name field */
+ t(-.15,1.70,-.105,'NIGHTFALL OS',.9,'#8ed7ff',20);
+ pcClock=t(.42,1.70,-.105,'00:00',.3,'#e9a52d',8);
+ pcStatus=t(0,1.62,-.105,'ROOM: LOBBY',.8,'#42ed76',24);
+ btn(-.265,1.49,.5,.105,'CASUAL','casual');
+ btn(.265,1.49,.5,.105,'MONSTER','monster','#8142aa');
+ btn(-.265,1.36,.5,.105,'CHALLENGE','challenge','#b87924');
+ btn(.265,1.36,.5,.105,'VOTE MAP','choose-map','#2c8a5f');
+ btn(-.265,1.23,.5,.105,'DAILY','daily','#806044');
+ btn(.265,1.23,.5,.105,'SETTINGS','settings-menu','#526b86');
+ pcName=t(0,1.10,-.105,'NAME: '+typedName+'_',.9,'#ffffff',22);
+ t(0,1.03,-.105,'TYPE ON THE KEYBOARD, THEN OK',.9,'#9bb0c0',36);
+
+ /* keyboard: every key works */
+ box(pc,0,.805,.32,1.5,.03,.52,'#101010');
+ const key=(x,z,w,label,act)=>{
+  const k=box(pc,x,.835,z,w,.03,.095,'#8a7a6a');
+  k.setAttribute('game-button','action:key-'+act);
+  const e=document.createElement('a-text');
+  e.setAttribute('value',label);e.setAttribute('position',`${x} .853 ${z}`);
+  e.setAttribute('rotation','-90 0 0');e.setAttribute('align','center');
+  e.setAttribute('color','#111111');e.setAttribute('width',.2);e.setAttribute('wrap-count',6);
+  pc.appendChild(e);
+ };
+ ['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].forEach((row,r)=>{
+  [...row].forEach((c,i)=>key((i-(row.length-1)/2)*.105,.17+r*.11,.095,c,c));
+ });
+ key(.64,.17,.15,'DEL','DEL');
+ key(.64,.28,.15,'OK','ENTER');
+ key(0,.5,.55,'SPACE','SPACE');
+
+ /* small side monitor + lantern */
+ box(pc,-1.3,.87,-.3,.2,.08,.2,'#30251f');
+ box(pc,-1.3,1.1,-.3,.55,.4,.12,'#493d35');
+ box(pc,-1.3,1.1,-.235,.48,.33,.01,'#09090b');
+ t(-1.3,1.1,-.225,'NIGHTFALL CAM',.45,'#ffffff',16);
+ box(pc,1.35,.81,-.2,.2,.03,.2,'#30251b');
+ box(pc,1.35,.93,-.2,.14,.2,.14,'#ffc45a','emissive:#ff9e22;emissiveIntensity:1.2;opacity:.75;transparent:true');
+ box(pc,1.35,1.06,-.2,.22,.03,.22,'#302016');
+
+ setInterval(()=>{
+  if(!pcClock)return;
+  const d=new Date();
+  pcClock.setAttribute('value',String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'));
+ },1000);
+}
+
+/* PICTURE OF HOW A MAP LOOKS (shown under its vote button) */
+function mapPreview(g,x,y,z,kind){
+ const W=3,H=1.7;
+ box(g,x,y,z,W+.2,H+.2,.1,'#263b4d');
+ const p=(dx,dy,w,h,c,l,e)=>box(g,x+dx,y+dy,z+.06+l*.008,w,h,.01,c,e);
+ if(kind==='backrooms'){
+  p(0,0,W,H,'#d8c98c',0);p(0,-.6,W,.5,'#9c8a4a',1);
+  p(0,.05,1.7,1.15,'#c2b270',1);p(0,.05,1.0,.7,'#a89a58',2);p(0,.05,.45,.32,'#4a4326',3);
+  p(0,.7,1.0,.08,'#fffbe0',2,'emissive:#fffbe0;emissiveIntensity:.8');
+  p(-1.3,.2,.1,1.2,'#b9a95f',1);p(1.3,.2,.1,1.2,'#b9a95f',1);
+ }else if(kind==='school'){
+  p(0,0,W,H,'#cfe0ec',0);p(0,-.65,W,.4,'#b89a74',1);
+  p(-.2,.35,1.6,.7,'#315b55',1);p(-.4,.42,.7,.03,'#e8f0ee',2);p(-.3,.28,.5,.03,'#e8f0ee',2);
+  p(1.15,.3,.5,.6,'#9fd0f0',1);
+  for(let r=0;r<2;r++)for(let c=0;c<4;c++)p(-1.05+c*.7,-.3-r*.3,.45,.14,'#a17d57',2);
+ }else{
+  p(0,0,W,H,'#d8efe0',0);p(0,-.65,W,.4,'#b9c9bd',1);p(0,.7,1.4,.2,'#2f8f5a',1);
+  const cols=['#e34a4a','#ffd43b','#4a8be3','#ff8c42'];
+  for(let c=0;c<4;c++){
+   p(-1.1+c*.73,-.1,.5,1.1,'#6b9d80',1);
+   for(let r=0;r<3;r++){
+    p(-1.1+c*.73,-.35+r*.35,.46,.04,'#e4e9df',2);
+    p(-1.1+c*.73,-.28+r*.35,.12,.12,cols[(c+r)%4],3);
+   }
+  }
+ }
 }
 
 /* MAIN LOBBY WITH GILLA-STYLE COMPUTER */
@@ -755,125 +887,7 @@ function buildLobby(){
   button(g,m.x,2,-6.6,'PLAY',m.action,'#174d83',3.8,.8);
  });
 
- /* WIDE DESK */
- box(g,-10,.65,8.5,11.8,.25,4.2,'#766052');
- box(g,-10,.49,8.5,11.5,.12,4,'#4b382d');
-
- /* DESK LEGS */
- box(g,-15,.15,7.1,.35,.7,.35,'#49372d');
- box(g,-5,.15,7.1,.35,.7,.35,'#49372d');
- box(g,-15,.15,9.9,.35,.7,.35,'#49372d');
- box(g,-5,.15,9.9,.35,.7,.35,'#49372d');
-
- /* MAIN CRT MONITOR */
- box(g,-9.5,2.25,7.15,4.1,2.9,.48,'#725747');
- box(g,-9.5,2.25,6.89,3.75,2.58,.12,'#241a16');
- box(g,-9.5,2.25,6.815,3.48,2.3,.035,'#030306',
-  'emissive:#08080c;emissiveIntensity:.15');
-
- text(g,-9.5,3.12,6.78,'NIGHTFALL',.27,'#ffffff');
- text(g,-9.5,2.82,6.78,'PLAYER COMPUTER',.15,'#ffffff');
- text(g,-9.5,2.48,6.78,'CURRENT ROOM:',.12,'#e9a52d');
- text(g,-9.5,2.25,6.78,'OFFLINE',.25,'#ffffff');
- text(g,-9.5,1.96,6.78,'LOBBY: REGULAR',.13,'#42ed76');
- text(g,-9.5,1.76,6.78,'ROOM: OFFLINE',.13,'#42ed76');
-
- /* CLICKABLE COMPUTER CONTROLS */
- button(g,-10.85,2.65,6.69,'DAILY','daily','#806044',.85,.24);
- button(g,-10.85,2.32,6.69,'SETTINGS','settings-menu','#806044',.85,.24);
- button(g,-10.85,1.99,6.69,'COLOUR','settings-colour','#806044',.85,.24);
- button(g,-10.85,1.66,6.69,'RESET','settings-reset','#806044',.85,.24);
-
- /* MONITOR BUTTONS */
- for(let i=0;i<4;i++){
-  let b=document.createElement('a-cylinder');
-  b.setAttribute('position',`${-10.55+i*.65} .78 6.85`);
-  b.setAttribute('radius','.09');
-  b.setAttribute('height','.07');
-  b.setAttribute('rotation','90 0 0');
-  b.setAttribute('color','#171313');
-  g.appendChild(b);
- }
-
- let power=document.createElement('a-sphere');
- power.setAttribute('position','-7.72 1.05 6.83');
- power.setAttribute('radius','.07');
- power.setAttribute('color','#00ff9d');
- power.setAttribute('material','emissive:#00ff9d;emissiveIntensity:1.2');
- g.appendChild(power);
-
- /* MONITOR STAND */
- box(g,-9.5,.94,7.3,1.5,.3,.75,'#725747');
- box(g,-9.5,.82,7.3,2,.12,.9,'#594437');
-
- /* SMALL LEFT MONITOR */
- box(g,-14,1.75,7.8,2.7,1.85,.38,'#493d35');
- box(g,-14,1.75,7.58,2.48,1.62,.08,'#111111');
- box(g,-14,1.75,7.52,2.3,1.44,.025,'#09090b');
-
- text(g,-14,2.05,7.49,'NIGHTFALL CAM',.2,'#ffffff');
- text(g,-14,1.65,7.49,'PICK ME UP TO PLAY',.12,'#40ff78');
- text(g,-14,1.4,7.49,'VIDEO AND PHOTOS',.10,'#e7a52d');
-
- box(g,-12.52,1.8,7.8,.22,1.15,.35,'#332923');
- box(g,-14,.78,7.8,1.5,.16,.7,'#30251f');
-
- /* KEYBOARD BASE */
- box(g,-9.5,.84,9.15,6.8,.18,2.35,'#080808');
-
- /* KEYBOARD LETTERS */
- const keyboardRows=[
-  ['Q','W','E','R','T','Y','U','I','O','P'],
-  ['A','S','D','F','G','H','J','K','L'],
-  ['Z','X','C','V','B','N','M']
- ];
-
- keyboardRows.forEach((row,r)=>{
-  let start=-9.5-(row.length-1)*.32;
-  row.forEach((letter,i)=>{
-   let x=start+i*.64;
-   let z=8.42+r*.48;
-   box(g,x,.99,z,.53,.24,.39,'#92745c');
-   box(g,x,1.115,z,.49,.035,.35,'#b08d70');
-   text(g,x,1.13,z-.12,letter,.13,'#ffffff');
-  });
- });
-
- /* SPACE BAR */
- box(g,-9.5,.99,10.02,2.3,.24,.4,'#92745c');
- box(g,-9.5,1.115,10.02,2.2,.035,.35,'#b08d70');
-
- /* NUMBER PAD */
- for(let r=0;r<3;r++){
-  for(let c=0;c<3;c++){
-   let x=-5.1+c*.52;
-   let z=8.5+r*.48;
-   box(g,x,.99,z,.43,.24,.38,'#92745c');
-   text(g,x,1.13,z-.12,String(r*3+c+1),.11,'#ffffff');
-  }
- }
-
- /* LANTERN */
- box(g,-5.15,1.18,8.15,.85,.12,.85,'#30251b');
- box(g,-5.15,1.75,8.15,.65,.85,.65,'#18120d');
- box(g,-5.15,1.75,8.15,.45,.65,.45,'#ffc45a',
-  'emissive:#ff9e22;emissiveIntensity:1.2;opacity:.75;transparent:true');
- box(g,-5.15,2.23,8.15,1.05,.18,1.05,'#302016');
-
- let lanternTop=document.createElement('a-cone');
- lanternTop.setAttribute('position','-5.15 2.37 8.15');
- lanternTop.setAttribute('radius-bottom','.58');
- lanternTop.setAttribute('radius-top','.05');
- lanternTop.setAttribute('height','.35');
- lanternTop.setAttribute('color','#302016');
- g.appendChild(lanternTop);
-
- let handle=document.createElement('a-torus');
- handle.setAttribute('position','-5.15 2.65 8.15');
- handle.setAttribute('radius','.16');
- handle.setAttribute('radius-tubular','.025');
- handle.setAttribute('color','#302016');
- g.appendChild(handle);
+ buildComputer(g);
 
  /* MAP PICTURES */
  function mapPicture(x,y,z,label,color,kind){
@@ -942,14 +956,13 @@ function buildMapVoteRoom(){
  text(g,0,6,-8.6,'VOTE FOR THE MAP',.7,'#245b86');
  mapVoteDisplay=text(g,0,5.3,-8.5,'TIME LEFT: 10',.35,'#247bd0');
  [
-  {x:-6,z:-2,name:'BACKROOMS',id:'Backrooms',color:'#d7c98a'},
-  {x:0,z:-2,name:'SCHOOL',id:'School',color:'#73a7d5'},
-  {x:6,z:-2,name:'GROCERY MALL',id:'Grocery Mall',color:'#65b98a'}
+  {x:-6,z:-2,name:'BACKROOMS',id:'Backrooms',kind:'backrooms'},
+  {x:0,z:-2,name:'SCHOOL',id:'School',kind:'school'},
+  {x:6,z:-2,name:'GROCERY MALL',id:'Grocery Mall',kind:'mall'}
  ].forEach(m=>{
-  text(g,m.x,4.7,m.z-.7,m.name,.32,'#245b86');
-  box(g,m.x,3.5,m.z,3.7,1.9,.15,m.color);
-  button(g,m.x,2.2,m.z+1.25,'VOTE',
-   'vote-map-'+m.id.replaceAll(' ','_'),'#287bb4',2.5,.65);
+  text(g,m.x,4.8,m.z,m.name,.3,'#245b86');
+  button(g,m.x,4.25,m.z,'VOTE','vote-map-'+m.id.replaceAll(' ','_'),'#287bb4',1.3,.4);
+  mapPreview(g,m.x,2.6,m.z,m.kind);
  });
 }
 
@@ -960,17 +973,33 @@ function buildTypeVoteRoom(){
  monsterChanceDisplay=text(g,0,6.1,-8.5,
   'YOUR MONSTER CHANCE: 50% | SOLO DEMO',.3,'#9b4ac7');
  typeVoteDisplay=text(g,0,5.5,-8.5,'TIME LEFT: 10',.35,'#247bd0');
+ const ic=(tag,attrs)=>{
+  const e=document.createElement(tag);
+  for(const k in attrs)e.setAttribute(k,attrs[k]);
+  g.appendChild(e);
+ };
  [
   {x:-6,z:-2,name:'INFECTION',id:'Infection',color:'#4a9b75',d:'Players become infected'},
-  {x:0,z:-2,name:'1 MONSTER',id:'1 Monster',color:'#9b4ac7',d:'Choose your side'},
-  {x:6,z:-2,name:'2 MONSTERS',id:'2 Monsters',color:'#bd6b55',d:'Choose your side'},
+  {x:0,z:-2,name:'1 MONSTER',id:'1 Monster',color:'#9b4ac7',d:'One hunter, many survivors'},
+  {x:6,z:-2,name:'2 MONSTERS',id:'2 Monsters',color:'#bd6b55',d:'Two hunters at once'},
   {x:0,z:4,name:'SHAPESHIFTER',id:'Shapeshifter',color:'#547cbd',d:'Monster can change form'}
  ].forEach(m=>{
-  box(g,m.x,3.4,m.z,3.7,2,.2,m.color);
-  text(g,m.x,3.7,m.z+.15,m.name,.34);
-  text(g,m.x,3.1,m.z+.15,m.d,.2);
-  button(g,m.x,2.1,m.z+1.3,'VOTE',
-   'vote-type-'+m.id.replaceAll(' ','_'),'#287bb4',2.5,.65);
+  text(g,m.x,4.8,m.z,m.name,.3,'#245b86');
+  button(g,m.x,4.25,m.z,'VOTE','vote-type-'+m.id.replaceAll(' ','_'),'#287bb4',1.3,.4);
+  box(g,m.x,2.6,m.z,3.2,1.8,.12,m.color);
+  const fz=m.z+.1;
+  if(m.id==='Infection'){
+   [[-.6,.1],[0,.3],[.6,.05]].forEach(o=>ic('a-sphere',{position:`${m.x+o[0]} ${2.9+o[1]} ${fz}`,radius:.2,color:'#c8ffd8'}));
+  }else if(m.id==='1 Monster'){
+   ic('a-capsule',{position:`${m.x} 2.95 ${fz}`,radius:.25,height:.5,color:'#6c4b91'});
+   [-.1,.1].forEach(o=>ic('a-sphere',{position:`${m.x+o} 3.1 ${fz+.22}`,radius:.04,color:'#ffffff'}));
+  }else if(m.id==='2 Monsters'){
+   [-.45,.45].forEach(o=>ic('a-capsule',{position:`${m.x+o} 2.95 ${fz}`,radius:.22,height:.45,color:'#8b4969'}));
+  }else{
+   ic('a-sphere',{position:`${m.x-.4} 2.95 ${fz}`,radius:.25,color:'#cfe0ff'});
+   ic('a-box',{position:`${m.x+.4} 2.95 ${fz}`,width:.45,height:.45,depth:.1,color:'#cfe0ff'});
+  }
+  text(g,m.x,2.1,fz,m.d,.17,'#ffffff');
  });
 }
 
@@ -1253,7 +1282,7 @@ let colourIndex=Math.max(0,colours.indexOf(playerColour));
 
 function changeName(){
  nameIndex=(nameIndex+1)%names.length;
- playerName=names[nameIndex];saveShop();
+ playerName=names[nameIndex];saveShop();typedName=playerName;refreshPcName();
  if(settingsNameText)settingsNameText.setAttribute('value','NAME: '+playerName);
  NF.notify('PLAYER NAME: '+playerName);
 }
@@ -1283,6 +1312,7 @@ window.gameAction=function(a){
  if(a.startsWith('owner-')||a.startsWith('ban-time-'))return ownerAction(a);
 
  if(a==='close-mode-panel')return closeModePanel();
+ if(a.startsWith('key-'))return pcKey(a.slice(4));
 
  if(a==='casual')return teleportTo(mapMenu,0,6,'TELEPORTED TO CASUAL ESCAPE');
  if(a==='monster')return teleportTo(monsterRoom,0,7,'TELEPORTED TO MONSTER MODE');
@@ -1334,7 +1364,7 @@ window.gameAction=function(a){
  if(a==='settings-name')return changeName();
  if(a==='settings-colour')return changeColour();
  if(a==='settings-reset'){
-  playerName='MONKEY';nameIndex=0;saveShop();
+  playerName='MONKEY';nameIndex=0;saveShop();typedName=playerName;refreshPcName();
   if(settingsNameText)settingsNameText.setAttribute('value','NAME: '+playerName);
   return NF.notify('NAME RESET');
  }
