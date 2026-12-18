@@ -135,79 +135,130 @@ AFRAME.registerComponent('mode-panel',{schema:{distance:{default:1.1},drop:{defa
 
 AFRAME.registerComponent('monster-ai',{schema:{speed:{default:1.5}},tick(t,d){if(!window.roundActive||window.playerRole==='monster')return;let p=document.querySelector('#playerRig');if(!p||!this.el.object3D.visible)return;let m=this.el.object3D,q=p.object3D.position,dx=q.x-m.position.x,dz=q.z-m.position.z,dist=Math.hypot(dx,dz);if(dist>1.5&&dist<30){let dt=Math.min(d/1000,.05);m.position.x+=dx/dist*this.data.speed*dt;m.position.z+=dz/dist*this.data.speed*dt;m.rotation.y=Math.atan2(dx,dz);}if(dist<1.5&&window.eliminatePlayer)window.eliminatePlayer(this.el);}});
 
-function makeNightfallAvatar(parent,color='#258cff',local=false){
+/* NEW NIGHTFALL AVATAR */
+function makeNightfallAvatar(parent,color='#8b45b5',local=false){
 const avatar=document.createElement('a-entity');
 avatar.setAttribute('class','nf-avatar');
 parent.appendChild(avatar);
 
-function part(tag,pos,scale,col,radius){
-const e=document.createElement(tag);
-e.setAttribute('position',pos);
-if(tag==='a-sphere')e.setAttribute('radius',radius||.5);
-e.setAttribute('scale',scale);
-e.setAttribute('color',col);
-e.setAttribute('material','roughness:.72;metalness:.02');
-e.classList.add('nf-skin');
-avatar.appendChild(e);
-return e;
+const PURPLE=color||'#8b45b5';
+
+function part(tag,pos,scale,col,radius,texture=false){
+ const e=document.createElement(tag);
+ e.setAttribute('position',pos);
+ if(tag==='a-sphere')e.setAttribute('radius',radius||.5);
+ e.setAttribute('scale',scale);
+ e.setAttribute('color',col);
+ e.setAttribute('material',texture?'roughness:.95;metalness:0':'roughness:.75;metalness:0');
+ if(texture)e.setAttribute('realistic-surface','');
+ e.classList.add('nf-skin');
+ avatar.appendChild(e);
+ return e;
 }
 
-/* FIX: hide local body so the camera can see clearly */
-const body=part('a-sphere','0 1.05 0','1.05 1.15 .72',color);
-if(local)body.setAttribute('visible',false);
+/* PURPLE BODY */
+const body=part('a-sphere','0 1.05 0','1.05 1.2 .72',PURPLE,.5,true);
 
-/* FIX: hide local chest badge too */
-const badge=part('a-sphere','0 1.12 .57','.48 .29 .12','#172b40');
-if(local)badge.setAttribute('visible',false);
+/* WHITE FLUFFY CHEST */
+const chest=part('a-sphere','0 1.12 .59','.49 .72 .15','#eeeeea',.5,true);
+chest.classList.remove('nf-skin');
+chest.classList.add('nf-chest');
 
-const logo=document.createElement('a-text');
-logo.setAttribute('value','NF');
-logo.setAttribute('align','center');
-logo.setAttribute('color','#ffffff');
-logo.setAttribute('width',1.5);
-logo.setAttribute('position','0 1.08 .70');
-logo.setAttribute('scale','.45 .45 .45');
-if(local)logo.setAttribute('visible',false);
-avatar.appendChild(logo);
+/* BIG ROUND PURPLE HEAD */
+const head=part('a-sphere','0 2.13 0','.79 .78 .72',PURPLE,.5,true);
 
-const head=part('a-sphere','0 2.05 0','.78 .76 .72',color);
-if(local)head.setAttribute('visible',false);
+/* GREY FACE */
+const face=part('a-sphere','0 2.08 .57','.68 .56 .19','#dededb',.5);
+face.classList.remove('nf-skin');
 
+/* EARS */
 [-1,1].forEach(side=>{
-const ear=part('a-sphere',`${side*.69} 2.12 0`,'.3 .34 .22',color);
-if(local)ear.setAttribute('visible',false);
+ part('a-sphere',`${side*.69} 2.16 .02`,'.22 .27 .20',PURPLE,.5,true);
 });
 
-if(!local){
-part('a-sphere','0 1.91 .58','.43 .3 .25','#d5b39b');
+/* HUGE WHITE EYES AND BLACK PUPILS */
 [-1,1].forEach(side=>{
-part('a-sphere',`${side*.25} 2.19 .61`,'.16 .19 .09','#ffffff');
-part('a-sphere',`${side*.25} 2.19 .69`,'.075 .105 .045','#151515');
+ part('a-sphere',`${side*.255} 2.23 .735`,'.255 .315 .105','#ffffff');
+ part('a-sphere',`${side*.255} 2.20 .829`,'.068 .105 .045','#171717');
 });
-part('a-sphere','0 1.98 .82','.09 .07 .06','#252525');
-}
 
+/* SMALL NOSE */
+part('a-sphere','0 2.005 .775','.075 .055 .045','#303030');
+
+/* CURVED SMILE */
+const mouthPoints=[
+ new THREE.Vector3(-.48,1.91,.735),
+ new THREE.Vector3(-.34,1.875,.765),
+ new THREE.Vector3(-.17,1.86,.785),
+ new THREE.Vector3(0,1.855,.79),
+ new THREE.Vector3(.17,1.86,.785),
+ new THREE.Vector3(.34,1.875,.765),
+ new THREE.Vector3(.48,1.91,.735)
+];
+const mouthCurve=new THREE.CatmullRomCurve3(mouthPoints);
+const mouthGeometry=new THREE.TubeGeometry(mouthCurve,32,.012,6,false);
+const mouthMaterial=new THREE.MeshStandardMaterial({color:'#242424',roughness:.8});
+const mouthMesh=new THREE.Mesh(mouthGeometry,mouthMaterial);
+avatar.object3D.add(mouthMesh);
+
+/* NOSE LINE */
+const nosePoints=[
+ new THREE.Vector3(0,2.00,.82),
+ new THREE.Vector3(0,1.94,.83),
+ new THREE.Vector3(-.045,1.91,.82)
+];
+const noseCurve=new THREE.CatmullRomCurve3(nosePoints);
+const noseMesh=new THREE.Mesh(
+ new THREE.TubeGeometry(noseCurve,12,.009,5,false),
+ new THREE.MeshStandardMaterial({color:'#252525'})
+);
+avatar.object3D.add(noseMesh);
+
+/* LONG PURPLE ARMS */
 [-1,1].forEach((side,i)=>{
-const arm=document.createElement('a-cylinder');
-arm.setAttribute('position',`${side*.42} 1.05 0`);
-arm.setAttribute('radiusTop','.17');
-arm.setAttribute('radiusBottom','.21');
-arm.setAttribute('height','1');
-arm.setAttribute('color',color);
-arm.setAttribute('material','roughness:.72');
-arm.classList.add('nf-skin');
-if(local)arm.id=i===0?'nfLeftArm':'nfRightArm';
-else arm.setAttribute('rotation',`0 0 ${side*22}`);
-avatar.appendChild(arm);
-if(!local)part('a-sphere',`${side*.78} .35 .08`,'.27 .25 .27',color);
+ const arm=document.createElement('a-cylinder');
+ arm.setAttribute('position',`${side*.48} 1.05 0`);
+ arm.setAttribute('radiusTop','.19');
+ arm.setAttribute('radiusBottom','.23');
+ arm.setAttribute('height','1.05');
+ arm.setAttribute('color',PURPLE);
+ arm.setAttribute('material','roughness:.95;metalness:0');
+ arm.setAttribute('realistic-surface','');
+ arm.classList.add('nf-skin');
+
+ if(local)arm.id=i===0?'nfLeftArm':'nfRightArm';
+ else arm.setAttribute('rotation',i===0?'0 0 35':'0 0 -35');
+
+ avatar.appendChild(arm);
+
+ const hand=part('a-sphere',`${side*.83} .48 .02`,'.29 .25 .25',PURPLE,.5,true);
+ if(local)hand.setAttribute('visible','false');
+
+ [-1,1].forEach(finger=>{
+  const f=part('a-sphere',`${side*.83+finger*.09} .67 .035`,'.105 .22 .11',PURPLE,.5,true);
+  if(local)f.setAttribute('visible','false');
+ });
 });
 
+/* FIRST-PERSON BODY VISIBILITY */
 if(local){
-avatar.setAttribute('nf-arm-follow','');
-document.querySelectorAll('.hand-ball').forEach(h=>{
-h.setAttribute('radius','.12');
-h.setAttribute('color',color);
-});
+ body.setAttribute('visible',false);
+ chest.setAttribute('visible',false);
+ head.setAttribute('visible',false);
+ face.setAttribute('visible',false);
+
+ avatar.querySelectorAll('a-sphere').forEach(e=>{
+  if(e!==body&&e!==chest&&e!==head&&e!==face){
+   if(!e.classList.contains('nf-skin'))e.setAttribute('visible',false);
+  }
+ });
+
+ avatar.setAttribute('nf-arm-follow','');
+
+ document.querySelectorAll('.hand-ball').forEach(h=>{
+  h.setAttribute('radius','.12');
+  h.setAttribute('color',PURPLE);
+ });
 }
 return avatar;
 }
