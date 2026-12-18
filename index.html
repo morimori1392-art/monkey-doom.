@@ -69,7 +69,7 @@ AFRAME.registerComponent('mode-panel',{schema:{distance:{default:1.1},drop:{defa
 AFRAME.registerComponent('monster-ai',{schema:{speed:{default:1.5}},tick(t,d){if(!window.roundActive||window.playerRole==='monster')return;let p=document.querySelector('#playerRig');if(!p||!this.el.object3D.visible)return;let m=this.el.object3D,q=p.object3D.position,dx=q.x-m.position.x,dz=q.z-m.position.z,dist=Math.hypot(dx,dz);if(dist>1.5&&dist<30){let dt=Math.min(d/1000,.05);m.position.x+=dx/dist*this.data.speed*dt;m.position.z+=dz/dist*this.data.speed*dt;m.rotation.y=Math.atan2(dx,dz);}if(dist<1.5&&window.eliminatePlayer)window.eliminatePlayer(this.el);}});
 
 window.addEventListener('DOMContentLoaded',()=>{
-const $=s=>document.querySelector(s),player=$('#playerRig'),lobby=$('#lobby'),mapMenu=$('#mapMenu'),challengeRoom=$('#challengeRoom'),monsterRoom=$('#monsterRoom'),mapWorld=$('#mapWorld'),worldRoot=$('#worldObjects'),mapVoteRoom=$('#mapVoteRoom'),typeVoteRoom=$('#typeVoteRoom'),waitingRoom=$('#waitingRoom'),settingsRoom=$('#settingsRoom'),joinCodeRoom=$('#joinCodeRoom'),hud=$('#hud'),modePanel=$('#modePanel');
+const $=s=>document.querySelector(s),player=$('#playerRig'),lobby=$('#lobby'),mapMenu=$('#mapMenu'),challengeRoom=$('#challengeRoom'),monsterRoom=$('#monsterRoom'),mapWorld=$('#mapWorld'),worldRoot=$('#worldObjects'),mapVoteRoom=$('#mapVoteRoom'),typeVoteRoom=$('#typeVoteRoom'),waitingRoom=$('#waitingRoom'),settingsRoom=$('#settingsRoom'),hud=$('#hud'),modePanel=$('#modePanel');
 let modePanelOpen=false,lastMenuPress=0;
 function closeModePanel(){modePanelOpen=false;modePanel.setAttribute('visible',false);}
 function toggleModePanel(){const now=performance.now();if(now-lastMenuPress<350)return;lastMenuPress=now;modePanelOpen=!modePanelOpen;modePanel.setAttribute('visible',modePanelOpen);}
@@ -101,14 +101,16 @@ let challengePlayerSeated=false,challengeTurn=0;
 window.challengeSeated=false;window.challengeSpinning=false;window.roundActive=false;window.playerRole='survivor';window.isClimbing=false;
 let playerColour=localStorage.getItem('nfColour')||'#258cff',playerName=localStorage.getItem('nfName')||'MONKEY',settingsNameText=null,settingsColourText=null,pcStatus=null,pcName=null,pcClock=null,typedName=playerName;
 
-/* ROOM CODES */
-let enteredJoinCode='',joinCodeDisplay=null,joinCreatedCodeText=null,localRoomCode=localStorage.getItem('nfRoomCode')||'';
+/* COMPUTER ROOM CODE SYSTEM */
+let enteredJoinCode='',joinCodeDisplay=null,joinCreatedCodeText=null,pcCodeMode=false;
+let localRoomCode=localStorage.getItem('nfRoomCode')||'';
 function updateJoinCodeDisplay(){if(joinCodeDisplay)joinCodeDisplay.setAttribute('value',enteredJoinCode.padEnd(6,'_').split('').join(' '));}
-function createJoinCode(){localRoomCode=String(Math.floor(100000+Math.random()*900000));localStorage.setItem('nfRoomCode',localRoomCode);enteredJoinCode='';updateJoinCodeDisplay();if(joinCreatedCodeText)joinCreatedCodeText.setAttribute('value','YOUR DEMO CODE: '+localRoomCode);NF.notify('DEMO ROOM CODE CREATED: '+localRoomCode+'\nSAME DEVICE ONLY',5000);}
+function createJoinCode(){localRoomCode=String(Math.floor(100000+Math.random()*900000));localStorage.setItem('nfRoomCode',localRoomCode);enteredJoinCode='';updateJoinCodeDisplay();if(joinCreatedCodeText)joinCreatedCodeText.setAttribute('value','ROOM CODE: '+localRoomCode);NF.notify('ROOM CODE CREATED: '+localRoomCode+'\nSHARE THIS CODE WITH YOUR FRIENDS.',6000);}
 function enterJoinDigit(digit){if(enteredJoinCode.length>=6)return;enteredJoinCode+=digit;updateJoinCodeDisplay();}
 function clearJoinCode(){enteredJoinCode='';updateJoinCodeDisplay();}
-function submitJoinCode(){if(enteredJoinCode.length!==6)return NF.notify('ENTER ALL 6 DIGITS FIRST');const saved=localStorage.getItem('nfRoomCode');if(saved&&enteredJoinCode===saved){NF.notify('DEMO CODE MATCHED!\nA MULTIPLAYER SERVER IS NEEDED TO JOIN OTHER PLAYERS.',5000);}else NF.notify('CODE NOT FOUND.\nCHECK THE CODE OR USE A MULTIPLAYER SERVER.',4500);}
-
+function submitJoinCode(){if(enteredJoinCode.length!==6)return NF.notify('ENTER ALL 6 DIGITS FIRST');const saved=localStorage.getItem('nfRoomCode');if(saved&&enteredJoinCode===saved){NF.notify('CODE MATCHED!\nA MULTIPLAYER SERVER IS NEEDED TO JOIN OTHER DEVICES.',5000);}else NF.notify('CODE NOT FOUND.\nCHECK THE CODE OR USE A MULTIPLAYER SERVER.',4500);}
+function openPcCodeMode(){pcCodeMode=true;enteredJoinCode='';updateJoinCodeDisplay();if(pcStatus)pcStatus.setAttribute('value','ROOM CODE: TYPE 6 DIGITS');if(pcName)pcName.setAttribute('value','CODE: _ _ _ _ _ _');if(joinCreatedCodeText)joinCreatedCodeText.setAttribute('value',localRoomCode?'ROOM CODE: '+localRoomCode:'NO CODE CREATED');NF.notify('ROOM CODE MODE\nTYPE THE SIX DIGITS ON THE COMPUTER KEYBOARD.',4000);}
+function closePcCodeMode(){pcCodeMode=false;if(pcStatus)pcStatus.setAttribute('value','ROOM: LOBBY');refreshPcName();}
 function saveShop(){localStorage.setItem('nfColour',playerColour);localStorage.setItem('nfName',playerName);}
 NF.notify=function(msg,ms=4500){hud.setAttribute('value',msg);hud.setAttribute('visible',true);clearTimeout(hudTimer);hudTimer=setTimeout(()=>hud.setAttribute('visible',false),ms);};
 function box(parent,x,y,z,w,h,d,color,extra){let el=document.createElement('a-box');el.setAttribute('position',`${x} ${y} ${z}`);el.setAttribute('width',w);el.setAttribute('height',h);el.setAttribute('depth',d);el.setAttribute('color',color);el.setAttribute('material',extra||'roughness:0.82;metalness:0.04');el.setAttribute('realistic-surface','');parent.appendChild(el);(parent.__solids=parent.__solids||[]).push({x0:x-w/2,x1:x+w/2,y0:y-h/2,y1:y+h/2,z0:z-d/2,z1:z+d/2});return el;}
@@ -116,18 +118,30 @@ function text(parent,x,y,z,value,size=.5,color='#ffffff'){let el=document.create
 function button(parent,x,y,z,label,action,color='#247bd0',w=3,h=.8){let b=document.createElement('a-box');b.setAttribute('position',`${x} ${y} ${z}`);b.setAttribute('width',w);b.setAttribute('height',h);b.setAttribute('depth',.22);b.setAttribute('color',color);b.setAttribute('material','metalness:0.25;roughness:0.32');b.setAttribute('game-button',`action:${action}`);parent.appendChild(b);let t=document.createElement('a-text');t.setAttribute('value',label);t.setAttribute('position',`${x} ${y} ${z+.13}`);t.setAttribute('align','center');t.setAttribute('color','#ffffff');t.setAttribute('width',5);t.setAttribute('scale','.65 .65 .65');parent.appendChild(t);return b;}
 function ceilingLight(g,x,y,z){box(g,x,y,z,2.5,.12,1.3,'#ffffff','emissive:#ffffff;emissiveIntensity:0.65;roughness:0.25');}
 function room(g,cx,cz,w,d,hgt,ceilY){box(g,cx,-.2,cz,w,.4,d,'#cbd5df');box(g,cx,ceilY,cz,w,.3,d,'#f5f8fb');box(g,cx,hgt/2,cz-d/2,w,hgt,.3,'#e8edf2');box(g,cx-w/2,hgt/2,cz,.3,hgt,d,'#e8edf2');box(g,cx+w/2,hgt/2,cz,.3,hgt,d,'#e8edf2');box(g,cx,hgt/2,cz+d/2,w,hgt,.3,'#e8edf2');}
-const screens=[lobby,mapMenu,challengeRoom,monsterRoom,mapWorld,mapVoteRoom,typeVoteRoom,waitingRoom,settingsRoom,joinCodeRoom];
+const screens=[lobby,mapMenu,challengeRoom,monsterRoom,mapWorld,mapVoteRoom,typeVoteRoom,waitingRoom,settingsRoom];
 NF.solids=()=>current===mapWorld?(worldRoot.__solids||[]):(current.__solids||[]);
 function showScreen(s){closeModePanel();screens.forEach(x=>x.setAttribute('visible',false));s.setAttribute('visible',true);current=s;if(pcStatus)pcStatus.setAttribute('value','ROOM: '+s.id.replace(/([A-Z])/g,' $1').toUpperCase());}
 function clearWorld(){while(worldRoot.firstChild)worldRoot.removeChild(worldRoot.firstChild);worldRoot.__solids=[];}
 function resetPlayer(x,y,z){player.object3D.position.set(x,y,z);let m=player.components['smooth-joystick'];if(m)m.velocity.set(0,0,0);window.isClimbing=false;}
 function stopTimers(){clearInterval(voteTimer);clearInterval(roundTimer);clearTimeout(cheeseTimer);if(challengeSpinTimer)clearInterval(challengeSpinTimer);voteTimer=roundTimer=cheeseTimer=challengeSpinTimer=null;window.challengeSpinning=false;}
-function returnToLobby(){stopTimers();window.roundActive=false;window.challengeSeated=false;challengePlayerSeated=false;$('#cam').setAttribute('position','0 1.6 0');resetPlayer(0,0,9);showScreen(lobby);}
+function returnToLobby(){stopTimers();window.roundActive=false;window.challengeSeated=false;challengePlayerSeated=false;$('#cam').setAttribute('position','0 1.6 0');resetPlayer(0,0,9);showScreen(lobby);closePcCodeMode();}
 function claimDailyReward(){let today=new Date().toLocaleDateString('en-CA');if(localStorage.getItem('nfDailyDate')===today)return NF.notify('DAILY REWARD ALREADY CLAIMED!\nCOME BACK TOMORROW.');localStorage.setItem('nfDailyDate',today);NF.notify('DAILY REWARD CLAIMED!\nCOME BACK TOMORROW.',4000);}
 
 /* COMPUTER */
-function refreshPcName(){if(pcName)pcName.setAttribute('value','NAME: '+typedName+'_');}
-function pcKey(k){if(k==='DEL')typedName=typedName.slice(0,-1);else if(k==='ENTER'){if(!typedName.trim())return NF.notify('TYPE A NAME FIRST');playerName=typedName.trim();saveShop();if(settingsNameText)settingsNameText.setAttribute('value','NAME: '+playerName);NF.notify('NAME SAVED: '+playerName);}else if(typedName.length<10)typedName+=(k==='SPACE'?' ':k);refreshPcName();}
+function refreshPcName(){if(pcName)pcName.setAttribute('value',pcCodeMode?'CODE: '+enteredJoinCode.padEnd(6,'_').split('').join(' '):'NAME: '+typedName+'_');}
+function pcKey(k){
+if(pcCodeMode){
+if(k==='DEL'){clearJoinCode();return;}
+if(k==='ENTER'){submitJoinCode();return;}
+if(k==='SPACE')return;
+if(/^\d$/.test(k)){enterJoinDigit(k);refreshPcName();return;}
+return;
+}
+if(k==='DEL')typedName=typedName.slice(0,-1);
+else if(k==='ENTER'){if(!typedName.trim())return NF.notify('TYPE A NAME FIRST');playerName=typedName.trim();saveShop();if(settingsNameText)settingsNameText.setAttribute('value','NAME: '+playerName);NF.notify('NAME SAVED: '+playerName);}
+else if(typedName.length<10)typedName+=(k==='SPACE'?' ':k);
+refreshPcName();
+}
 function buildComputer(g){
 const pc=document.createElement('a-entity');pc.setAttribute('position','-10 0 13.25');pc.setAttribute('rotation','0 180 0');g.appendChild(pc);
 const t=(x,y,z,v,w,col,wrap)=>{const e=document.createElement('a-text');e.setAttribute('value',v);e.setAttribute('position',`${x} ${y} ${z}`);e.setAttribute('align','center');e.setAttribute('color',col||'#ffffff');e.setAttribute('width',w);e.setAttribute('wrap-count',wrap||24);pc.appendChild(e);return e;};
@@ -135,25 +149,29 @@ const btn=(x,y,w,h,label,action,color)=>{const b=box(pc,x,y,-.095,w,h,.03,color|
 box(pc,0,.76,0,3.4,.06,1,'#766052');box(pc,0,.69,0,3.3,.08,.9,'#4b382d');[-1,1].forEach(sx=>[-1,1].forEach(sz=>box(pc,sx*1.6,.36,sz*.42,.08,.72,.08,'#49372d')));
 box(pc,0,1.38,-.3,1.3,.95,.3,'#725747');box(pc,0,1.38,-.14,1.18,.85,.03,'#241a16');box(pc,0,1.38,-.12,1.08,.75,.015,'#071018','emissive:#0b2a40;emissiveIntensity:.45');box(pc,0,.87,-.3,.5,.1,.3,'#594437');
 let led=document.createElement('a-sphere');led.setAttribute('position','.5 .95 -.1');led.setAttribute('radius','.015');led.setAttribute('color','#00ff9d');led.setAttribute('material','emissive:#00ff9d;emissiveIntensity:1.2');pc.appendChild(led);
-t(-.15,1.70,-.105,'NIGHTFALL OS',.9,'#8ed7ff',20);pcClock=t(.42,1.70,-.105,'00:00',.3,'#e9a52d',8);pcStatus=t(0,1.62,-.105,'ROOM: LOBBY',.8,'#42ed76',24);
-btn(-.265,1.49,.5,.105,'CASUAL','casual');btn(.265,1.49,.5,.105,'MONSTER','monster','#8142aa');btn(-.265,1.36,.5,.105,'CHALLENGE','challenge','#b87924');btn(.265,1.36,.5,.105,'VOTE MAP','choose-map','#2c8a5f');btn(-.265,1.23,.5,.105,'DAILY','daily','#806044');btn(.265,1.23,.5,.105,'SETTINGS','settings-menu','#526b86');
+t(-.15,1.70,-.105,'NIGHTFALL OS',.9,'#8ed7ff',20);
+pcClock=t(.42,1.70,-.105,'00:00',.3,'#e9a52d',8);
+pcStatus=t(0,1.62,-.105,'ROOM: LOBBY',.8,'#42ed76',24);
+joinCodeDisplay=t(0,1.43,-.105,'_ _ _ _ _ _',.85,'#ffffff',24);
+joinCreatedCodeText=t(0,1.28,-.105,'PRESS JOIN CODE TO START',.55,'#8ed7ff',26);
+btn(-.265,1.49,.5,.105,'CASUAL','casual');
+btn(.265,1.49,.5,.105,'MONSTER','monster','#8142aa');
+btn(-.265,1.36,.5,.105,'CHALLENGE','challenge','#b87924');
+btn(.265,1.36,.5,.105,'VOTE MAP','choose-map','#2c8a5f');
+btn(-.265,1.23,.5,.105,'DAILY','daily','#806044');
+btn(.265,1.23,.5,.105,'SETTINGS','settings-menu','#526b86');
 btn(0,1.10,.72,.075,'JOIN CODE','join-code','#258b83');
-pcName=t(0,1.005,-.105,'NAME: '+typedName+'_',.9,'#ffffff',22);t(0,.945,-.105,'TYPE ON THE KEYBOARD, THEN OK',.9,'#9bb0c0',36);
+pcName=t(0,1.005,-.105,'NAME: '+typedName+'_',.9,'#ffffff',22);
+t(0,.945,-.105,'TYPE ON THE KEYBOARD, THEN OK',.9,'#9bb0c0',36);
 box(pc,0,.805,.32,1.5,.03,.52,'#101010');
 const key=(x,z,w,label,act)=>{const k=box(pc,x,.835,z,w,.03,.095,'#8a7a6a');k.setAttribute('game-button','action:key-'+act);const e=document.createElement('a-text');e.setAttribute('value',label);e.setAttribute('position',`${x} .853 ${z}`);e.setAttribute('rotation','-90 0 0');e.setAttribute('align','center');e.setAttribute('color','#111111');e.setAttribute('width',.2);e.setAttribute('wrap-count',6);pc.appendChild(e);};
-['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].forEach((row,r)=>{[...row].forEach((c,i)=>key((i-(row.length-1)/2)*.105,.17+r*.11,.095,c,c));});key(.64,.17,.15,'DEL','DEL');key(.64,.28,.15,'OK','ENTER');key(0,.5,.55,'SPACE','SPACE');
+['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].forEach((row,r)=>{[...row].forEach((c,i)=>key((i-(row.length-1)/2)*.105,.17+r*.11,.095,c,c));});
+key(.64,.17,.15,'DEL','DEL');key(.64,.28,.15,'OK','ENTER');key(0,.5,.55,'SPACE','SPACE');
+/* NUMBER ROW FOR ROOM CODES */
+'1234567890'.split('').forEach((n,i)=>key((i-4.5)*.095,.075,.085,n,n));
 box(pc,-1.3,.87,-.3,.2,.08,.2,'#30251f');box(pc,-1.3,1.1,-.3,.55,.4,.12,'#493d35');box(pc,-1.3,1.1,-.235,.48,.33,.01,'#09090b');t(-1.3,1.1,-.225,'NIGHTFALL CAM',.45,'#ffffff',16);
 box(pc,1.35,.81,-.2,.2,.03,.2,'#30251b');box(pc,1.35,.93,-.2,.14,.2,.14,'#ffc45a','emissive:#ff9e22;emissiveIntensity:1.2;opacity:.75;transparent:true');box(pc,1.35,1.06,-.2,.22,.03,.22,'#302016');
 setInterval(()=>{if(!pcClock)return;const d=new Date();pcClock.setAttribute('value',String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'));},1000);
-}
-
-/* JOIN CODE ROOM */
-function buildJoinCodeRoom(){
-const g=joinCodeRoom;room(g,0,0,16,16,7,7.5);text(g,0,6.1,-7.7,'JOIN A ROOM',.75,'#245b86');text(g,0,5.45,-7.65,'ENTER A SIX-DIGIT CODE',.3,'#245b86');joinCodeDisplay=text(g,0,4.85,-7.6,'_ _ _ _ _ _',.65,'#247bd0');
-button(g,0,4.1,-5.8,'CREATE DEMO CODE','join-code-create','#258b83',4,.55);joinCreatedCodeText=text(g,3,4.1,-5.65,'NO CODE CREATED',.2,'#9b4ac7');
-const digits=[{n:1,x:-3,y:3.2},{n:2,x:0,y:3.2},{n:3,x:3,y:3.2},{n:4,x:-3,y:2.4},{n:5,x:0,y:2.4},{n:6,x:3,y:2.4},{n:7,x:-3,y:1.6},{n:8,x:0,y:1.6},{n:9,x:3,y:1.6}];
-digits.forEach(d=>button(g,d.x,d.y,-5.8,String(d.n),'join-code-digit-'+d.n,'#287bb4',1.5,.55));
-button(g,-3,.8,-5.8,'CLEAR','join-code-clear','#9b4a4a',1.5,.55);button(g,0,.8,-5.8,'0','join-code-digit-0','#287bb4',1.5,.55);button(g,3,.8,-5.8,'JOIN','join-code-submit','#258b60',1.5,.55);button(g,0,.8,5,'BACK TO LOBBY','back-lobby','#287bb4',3,.7);
 }
 
 /* MAP PREVIEW */
@@ -191,18 +209,11 @@ let g=mapVoteRoom;room(g,0,0,20,18,8,8);text(g,0,6,-8.6,'VOTE FOR THE MAP',.7,'#
 
 /* GAME TYPE VOTING - 2 MONSTERS REMOVED */
 function buildTypeVoteRoom(){
-let g=typeVoteRoom;
-room(g,0,0,20,18,8,8);
+let g=typeVoteRoom;room(g,0,0,20,18,8,8);
 text(g,0,6.8,-8.6,'VOTE FOR GAME TYPE',.65,'#245b86');
 monsterChanceDisplay=text(g,0,6.1,-8.5,'YOUR MONSTER CHANCE: 50% | SOLO DEMO',.3,'#9b4ac7');
 typeVoteDisplay=text(g,0,5.5,-8.5,'TIME LEFT: 10',.35,'#247bd0');
-
-const ic=(tag,attrs)=>{
-const e=document.createElement(tag);
-for(const k in attrs)e.setAttribute(k,attrs[k]);
-g.appendChild(e);
-};
-
+const ic=(tag,attrs)=>{const e=document.createElement(tag);for(const k in attrs)e.setAttribute(k,attrs[k]);g.appendChild(e);};
 [
 {x:-6,z:-2,name:'INFECTION',id:'Infection',color:'#4a9b75',d:'Players become infected'},
 {x:0,z:-2,name:'1 MONSTER',id:'1 Monster',color:'#9b4ac7',d:'One hunter, many survivors'},
@@ -213,48 +224,12 @@ typeVoteCountTexts[m.id]=text(g,m.x,4.58,m.z,'VOTES: 0',.19,'#258b60');
 button(g,m.x,4.25,m.z,'VOTE','vote-type-'+m.id.replaceAll(' ','_'),'#287bb4',1.3,.4);
 box(g,m.x,2.6,m.z,3.2,1.8,.12,m.color);
 const fz=m.z+.1;
-
-if(m.id==='Infection'){
-[[-.6,.1],[0,.3],[.6,.05]].forEach(o=>
-ic('a-sphere',{
-position:`${m.x+o[0]} ${2.9+o[1]} ${fz}`,
-radius:.2,
-color:'#c8ffd8'
-}));
-}
-else if(m.id==='1 Monster'){
-ic('a-capsule',{
-position:`${m.x} 2.95 ${fz}`,
-radius:.25,
-height:.5,
-color:'#6c4b91'
-});
-[-.1,.1].forEach(o=>
-ic('a-sphere',{
-position:`${m.x+o} 3.1 ${fz+.22}`,
-radius:.04,
-color:'#ffffff'
-}));
-}
-else{
-ic('a-sphere',{
-position:`${m.x-.4} 2.95 ${fz}`,
-radius:.25,
-color:'#cfe0ff'
-});
-ic('a-box',{
-position:`${m.x+.4} 2.95 ${fz}`,
-width:.45,
-height:.45,
-depth:.1,
-color:'#cfe0ff'
-});
-}
-
+if(m.id==='Infection'){[[-.6,.1],[0,.3],[.6,.05]].forEach(o=>ic('a-sphere',{position:`${m.x+o[0]} ${2.9+o[1]} ${fz}`,radius:.2,color:'#c8ffd8'}));}
+else if(m.id==='1 Monster'){ic('a-capsule',{position:`${m.x} 2.95 ${fz}`,radius:.25,height:.5,color:'#6c4b91'});[-.1,.1].forEach(o=>ic('a-sphere',{position:`${m.x+o} 3.1 ${fz+.22}`,radius:.04,color:'#ffffff'}));}
+else{ic('a-sphere',{position:`${m.x-.4} 2.95 ${fz}`,radius:.25,color:'#cfe0ff'});ic('a-box',{position:`${m.x+.4} 2.95 ${fz}`,width:.45,height:.45,depth:.1,color:'#cfe0ff'});}
 text(g,m.x,2.1,fz,m.d,.17,'#ffffff');
 });
 }
-
 function buildWaitingRoom(){let g=waitingRoom;room(g,0,0,14,14,7,7);text(g,0,5.5,-6.65,'WAITING LOBBY',.7,'#245b86');text(g,0,4.6,-6.6,'YOU ARE WAITING FOR THE NEXT ROUND',.25,'#245b86');waitingText=text(g,0,3.4,-6.5,'ROUND IN PROGRESS',.35,'#247bd0');button(g,0,.8,5,'RETURN TO MAIN LOBBY','back-lobby','#287bb4',4,.8);}
 function buildChallengeRoom(){let g=challengeRoom;room(g,0,0,22,22,8,8);text(g,0,6,-10.5,'NIGHTFALL: LAST SEAT',.65,'#245b86');text(g,0,5.3,-10.4,'THE SPINNING TABLE GAME',.3,'#9b4ac7');let table=document.createElement('a-cylinder');table.setAttribute('position','0 1.25 0');table.setAttribute('radius','3');table.setAttribute('height','.45');table.setAttribute('color','#303b49');g.appendChild(table);let top=document.createElement('a-cylinder');top.setAttribute('position','0 1.51 0');top.setAttribute('radius','2.85');top.setAttribute('height','.12');top.setAttribute('color','#53677b');g.appendChild(top);let pointer=document.createElement('a-entity');pointer.id='challengePointer';pointer.setAttribute('position','0 1.72 0');let cone=document.createElement('a-cone');cone.setAttribute('position','0 .05 -.9');cone.setAttribute('radius-bottom','.22');cone.setAttribute('radius-top','.02');cone.setAttribute('height','.65');cone.setAttribute('color','#f3bd45');cone.setAttribute('rotation','-90 0 0');pointer.appendChild(cone);g.appendChild(pointer);for(let i=0;i<8;i++){let a=i*Math.PI/4,x=Math.sin(a)*4.3,z=Math.cos(a)*4.3;let seat=document.createElement('a-box');seat.setAttribute('position',`${x} .65 ${z}`);seat.setAttribute('width','1.1');seat.setAttribute('height','1.1');seat.setAttribute('depth','1.1');seat.setAttribute('color','#40566d');g.appendChild(seat);text(g,x,1.85,z,'SEAT '+(i+1),.2,'#245b86');}text(g,0,3.5,-7.5,'SIT DOWN AND SPIN THE POINTER',.3,'#245b86');button(g,0,2.1,-7.5,'SIT DOWN','challenge-sit','#287bb4',3,.7);button(g,0,1.1,-7.5,'SPIN','challenge-spin','#d18a2e',3,.7);button(g,0,.8,8,'LEAVE GAME','back-lobby','#287bb4',3,.8);}
 function buildMonsterRoom(){let g=monsterRoom;room(g,0,0,18,18,8,8);text(g,0,6,-8.6,'BE THE MONSTER',.65,'#245b86');let b=document.createElement('a-capsule');b.setAttribute('position','0 2.1 -3');b.setAttribute('radius','.65');b.setAttribute('height','2.4');b.setAttribute('color','#6c4b91');g.appendChild(b);let h=document.createElement('a-sphere');h.setAttribute('position','0 3.7 -3');h.setAttribute('radius','.7');h.setAttribute('color','#7958a1');g.appendChild(h);text(g,0,4.8,-2.7,'PLAY AS MONSTER OR SURVIVOR',.3,'#245b86');button(g,0,1,2,'START VOTING','start-voting','#287bb4',3.5,.8);button(g,0,.8,7,'BACK TO MAIN LOBBY','back-lobby','#287bb4',3.5,.8);}
@@ -267,19 +242,8 @@ if(name==='Backrooms'){for(let x=-24;x<=24;x+=8)box(g,x,2,0,.3,4,32,'#d0c18b');f
 if(name==='School'){for(let x=-20;x<=20;x+=10){box(g,x,2,-19.7,3,4,.2,'#6689aa');box(g,x,2,19.7,3,4,.2,'#6689aa');}for(let x=-20;x<=20;x+=8)for(let z=-10;z<=10;z+=8){box(g,x,1,z,2.5,.3,1.5,'#a17d57');box(g,x,.5,z,.2,1,.2,'#65798a');}}
 if(name==='Grocery Mall'){for(let x=-20;x<=20;x+=8){box(g,x,1.7,0,2,3.4,15,'#6b9d80');box(g,x,3.5,0,2.2,.15,15,'#e4e9df');}for(let x=-12;x<=12;x+=8){box(g,x,1,15,4,2,2,'#6e9eae');box(g,x,2.1,15,4.2,.15,2.2,'#dce5e9');}}
 for(let x of [-24,24]){let wall=box(g,x,3,0,.35,6,12,'#75a5c4');wall.classList.add('climbable');}
-
-/* ONE MONSTER MAXIMUM */
 let count=1;
-for(let i=0;i<count;i++){
-let mo=document.createElement('a-entity');
-mo.setAttribute('position',`${i===0?0:12} 0 -10`);
-mo.setAttribute('monster-ai','speed:1.5');
-g.appendChild(mo);
-let add=(tag,attrs)=>{let e=document.createElement(tag);for(let k in attrs)e.setAttribute(k,attrs[k]);mo.appendChild(e);};
-add('a-capsule',{position:'0 1.4 0',radius:.55,height:2,color:i===0?'#55436f':'#8b4969'});
-add('a-sphere',{position:'0 2.8 0',radius:.55,color:'#71568c'});
-[-.2,.2].forEach(x=>add('a-sphere',{position:`${x} 2.9 .48`,radius:.09,color:'#ffffff'}));
-}
+for(let i=0;i<count;i++){let mo=document.createElement('a-entity');mo.setAttribute('position',`${i===0?0:12} 0 -10`);mo.setAttribute('monster-ai','speed:1.5');g.appendChild(mo);let add=(tag,attrs)=>{let e=document.createElement(tag);for(let k in attrs)e.setAttribute(k,attrs[k]);mo.appendChild(e);};add('a-capsule',{position:'0 1.4 0',radius:.55,height:2,color:i===0?'#55436f':'#8b4969'});add('a-sphere',{position:'0 2.8 0',radius:.55,color:'#71568c'});[-.2,.2].forEach(x=>add('a-sphere',{position:`${x} 2.9 .48`,radius:.09,color:'#ffffff'}));}
 button(g,0,2,17,'BACK TO LOBBY','back-lobby','#287bb4',4,1);resetPlayer(0,0,12);showScreen(mapWorld);
 }
 
@@ -315,7 +279,7 @@ window.gameAction=function(a){
 if(a.startsWith('owner-')||a.startsWith('ban-time-'))return ownerAction(a);
 if(a==='close-mode-panel')return closeModePanel();
 if(a.startsWith('key-'))return pcKey(a.slice(4));
-if(a==='join-code')return teleportTo(joinCodeRoom,0,7,'ROOM CODE MENU');
+if(a==='join-code'){if(!pcCodeMode)return openPcCodeMode();return closePcCodeMode();}
 if(a==='join-code-create')return createJoinCode();
 if(a==='join-code-clear')return clearJoinCode();
 if(a==='join-code-submit')return submitJoinCode();
@@ -332,23 +296,13 @@ if(a==='settings-menu')return teleportTo(settingsRoom,0,7,'PLAYER SETTINGS');
 if(a==='settings-name')return changeName();
 if(a==='settings-colour')return changeColour();
 if(a==='settings-reset'){playerName='MONKEY';nameIndex=0;saveShop();typedName=playerName;refreshPcName();if(settingsNameText)settingsNameText.setAttribute('value','NAME: '+playerName);return NF.notify('NAME RESET');}
-if(a.startsWith('vote-map-')){
-let n=a.replace('vote-map-','').replaceAll('_',' ');
-if(myMapVote)mapVotes[myMapVote]=Math.max(0,(mapVotes[myMapVote]||0)-1);
-myMapVote=n;mapVotes[n]=(mapVotes[n]||0)+1;updateVoteCounts();
-return mapVoteDisplay.setAttribute('value','YOUR VOTE: '+n.toUpperCase()+' | '+voteSeconds+'s LEFT');
-}
-if(a.startsWith('vote-type-')){
-let n=a.replace('vote-type-','').replaceAll('_',' ');
-if(myTypeVote)typeVotes[myTypeVote]=Math.max(0,(typeVotes[myTypeVote]||0)-1);
-myTypeVote=n;typeVotes[n]=(typeVotes[n]||0)+1;updateVoteCounts();
-return typeVoteDisplay.setAttribute('value','YOUR VOTE: '+n.toUpperCase()+' | '+voteSeconds+'s LEFT');
-}
+if(a.startsWith('vote-map-')){let n=a.replace('vote-map-','').replaceAll('_',' ');if(myMapVote)mapVotes[myMapVote]=Math.max(0,(mapVotes[myMapVote]||0)-1);myMapVote=n;mapVotes[n]=(mapVotes[n]||0)+1;updateVoteCounts();return mapVoteDisplay.setAttribute('value','YOUR VOTE: '+n.toUpperCase()+' | '+voteSeconds+'s LEFT');}
+if(a.startsWith('vote-type-')){let n=a.replace('vote-type-','').replaceAll('_',' ');if(myTypeVote)typeVotes[myTypeVote]=Math.max(0,(typeVotes[myTypeVote]||0)-1);myTypeVote=n;typeVotes[n]=(typeVotes[n]||0)+1;updateVoteCounts();return typeVoteDisplay.setAttribute('value','YOUR VOTE: '+n.toUpperCase()+' | '+voteSeconds+'s LEFT');}
 if(a.startsWith('map-')){selectedMap={'map-backrooms':'Backrooms','map-school':'School','map-mall':'Grocery Mall'}[a]||'Backrooms';makeMap(selectedMap);}
 };
 
 /* BUILD EVERYTHING */
-buildLobby();buildMapMenu();buildChallengeRoom();buildMonsterRoom();buildMapVoteRoom();buildTypeVoteRoom();buildWaitingRoom();buildSettingsRoom();buildJoinCodeRoom();
+buildLobby();buildMapMenu();buildChallengeRoom();buildMonsterRoom();buildMapVoteRoom();buildTypeVoteRoom();buildWaitingRoom();buildSettingsRoom();
 showScreen(lobby);updateSelectedPlayerText();
 
 /* OWNER TAG */
@@ -398,7 +352,6 @@ const ownerTag=document.createElement('a-entity');ownerTag.setAttribute('positio
 <a-entity id="typeVoteRoom" visible="false"></a-entity>
 <a-entity id="waitingRoom" visible="false"></a-entity>
 <a-entity id="settingsRoom" visible="false"></a-entity>
-<a-entity id="joinCodeRoom" visible="false"></a-entity>
 <a-entity id="mapWorld" visible="false"><a-entity id="worldObjects"></a-entity></a-entity>
 <a-entity light="type:ambient;color:#ffffff;intensity:.9"></a-entity>
 <a-entity light="type:directional;color:#ffffff;intensity:1.1" position="-5 12 8"></a-entity>
