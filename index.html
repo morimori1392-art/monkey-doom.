@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -189,18 +188,73 @@ function buildMapVoteRoom(){
 let g=mapVoteRoom;room(g,0,0,20,18,8,8);text(g,0,6,-8.6,'VOTE FOR THE MAP',.7,'#245b86');mapVoteDisplay=text(g,0,5.3,-8.5,'TIME LEFT: 10',.35,'#247bd0');
 [{x:-6,z:-2,name:'BACKROOMS',id:'Backrooms',kind:'backrooms'},{x:0,z:-2,name:'SCHOOL',id:'School',kind:'school'},{x:6,z:-2,name:'GROCERY MALL',id:'Grocery Mall',kind:'mall'}].forEach(m=>{text(g,m.x,4.8,m.z,m.name,.3,'#245b86');mapVoteCountTexts[m.id]=text(g,m.x,4.58,m.z,'VOTES: 0',.19,'#258b60');button(g,m.x,4.25,m.z,'VOTE','vote-map-'+m.id.replaceAll(' ','_'),'#287bb4',1.3,.4);mapPreview(g,m.x,2.6,m.z,m.kind);});
 }
+
+/* GAME TYPE VOTING - 2 MONSTERS REMOVED */
 function buildTypeVoteRoom(){
-let g=typeVoteRoom;room(g,0,0,20,18,8,8);text(g,0,6.8,-8.6,'VOTE FOR GAME TYPE',.65,'#245b86');monsterChanceDisplay=text(g,0,6.1,-8.5,'YOUR MONSTER CHANCE: 50% | SOLO DEMO',.3,'#9b4ac7');typeVoteDisplay=text(g,0,5.5,-8.5,'TIME LEFT: 10',.35,'#247bd0');
-const ic=(tag,attrs)=>{const e=document.createElement(tag);for(const k in attrs)e.setAttribute(k,attrs[k]);g.appendChild(e);};
-[{x:-6,z:-2,name:'INFECTION',id:'Infection',color:'#4a9b75',d:'Players become infected'},{x:0,z:-2,name:'1 MONSTER',id:'1 Monster',color:'#9b4ac7',d:'One hunter, many survivors'},{x:6,z:-2,name:'2 MONSTERS',id:'2 Monsters',color:'#bd6b55',d:'Two hunters at once'},{x:0,z:4,name:'SHAPESHIFTER',id:'Shapeshifter',color:'#547cbd',d:'Monster can change form'}].forEach(m=>{
-text(g,m.x,4.8,m.z,m.name,.3,'#245b86');typeVoteCountTexts[m.id]=text(g,m.x,4.58,m.z,'VOTES: 0',.19,'#258b60');button(g,m.x,4.25,m.z,'VOTE','vote-type-'+m.id.replaceAll(' ','_'),'#287bb4',1.3,.4);box(g,m.x,2.6,m.z,3.2,1.8,.12,m.color);const fz=m.z+.1;
-if(m.id==='Infection')[[-.6,.1],[0,.3],[.6,.05]].forEach(o=>ic('a-sphere',{position:`${m.x+o[0]} ${2.9+o[1]} ${fz}`,radius:.2,color:'#c8ffd8'}));
-else if(m.id==='1 Monster'){ic('a-capsule',{position:`${m.x} 2.95 ${fz}`,radius:.25,height:.5,color:'#6c4b91'});[-.1,.1].forEach(o=>ic('a-sphere',{position:`${m.x+o} 3.1 ${fz+.22}`,radius:.04,color:'#ffffff'}));}
-else if(m.id==='2 Monsters')[-.45,.45].forEach(o=>ic('a-capsule',{position:`${m.x+o} 2.95 ${fz}`,radius:.22,height:.45,color:'#8b4969'}));
-else{ic('a-sphere',{position:`${m.x-.4} 2.95 ${fz}`,radius:.25,color:'#cfe0ff'});ic('a-box',{position:`${m.x+.4} 2.95 ${fz}`,width:.45,height:.45,depth:.1,color:'#cfe0ff'});}
+let g=typeVoteRoom;
+room(g,0,0,20,18,8,8);
+text(g,0,6.8,-8.6,'VOTE FOR GAME TYPE',.65,'#245b86');
+monsterChanceDisplay=text(g,0,6.1,-8.5,'YOUR MONSTER CHANCE: 50% | SOLO DEMO',.3,'#9b4ac7');
+typeVoteDisplay=text(g,0,5.5,-8.5,'TIME LEFT: 10',.35,'#247bd0');
+
+const ic=(tag,attrs)=>{
+const e=document.createElement(tag);
+for(const k in attrs)e.setAttribute(k,attrs[k]);
+g.appendChild(e);
+};
+
+[
+{x:-6,z:-2,name:'INFECTION',id:'Infection',color:'#4a9b75',d:'Players become infected'},
+{x:0,z:-2,name:'1 MONSTER',id:'1 Monster',color:'#9b4ac7',d:'One hunter, many survivors'},
+{x:6,z:-2,name:'SHAPESHIFTER',id:'Shapeshifter',color:'#547cbd',d:'Monster can change form'}
+].forEach(m=>{
+text(g,m.x,4.8,m.z,m.name,.3,'#245b86');
+typeVoteCountTexts[m.id]=text(g,m.x,4.58,m.z,'VOTES: 0',.19,'#258b60');
+button(g,m.x,4.25,m.z,'VOTE','vote-type-'+m.id.replaceAll(' ','_'),'#287bb4',1.3,.4);
+box(g,m.x,2.6,m.z,3.2,1.8,.12,m.color);
+const fz=m.z+.1;
+
+if(m.id==='Infection'){
+[[-.6,.1],[0,.3],[.6,.05]].forEach(o=>
+ic('a-sphere',{
+position:`${m.x+o[0]} ${2.9+o[1]} ${fz}`,
+radius:.2,
+color:'#c8ffd8'
+}));
+}
+else if(m.id==='1 Monster'){
+ic('a-capsule',{
+position:`${m.x} 2.95 ${fz}`,
+radius:.25,
+height:.5,
+color:'#6c4b91'
+});
+[-.1,.1].forEach(o=>
+ic('a-sphere',{
+position:`${m.x+o} 3.1 ${fz+.22}`,
+radius:.04,
+color:'#ffffff'
+}));
+}
+else{
+ic('a-sphere',{
+position:`${m.x-.4} 2.95 ${fz}`,
+radius:.25,
+color:'#cfe0ff'
+});
+ic('a-box',{
+position:`${m.x+.4} 2.95 ${fz}`,
+width:.45,
+height:.45,
+depth:.1,
+color:'#cfe0ff'
+});
+}
+
 text(g,m.x,2.1,fz,m.d,.17,'#ffffff');
 });
 }
+
 function buildWaitingRoom(){let g=waitingRoom;room(g,0,0,14,14,7,7);text(g,0,5.5,-6.65,'WAITING LOBBY',.7,'#245b86');text(g,0,4.6,-6.6,'YOU ARE WAITING FOR THE NEXT ROUND',.25,'#245b86');waitingText=text(g,0,3.4,-6.5,'ROUND IN PROGRESS',.35,'#247bd0');button(g,0,.8,5,'RETURN TO MAIN LOBBY','back-lobby','#287bb4',4,.8);}
 function buildChallengeRoom(){let g=challengeRoom;room(g,0,0,22,22,8,8);text(g,0,6,-10.5,'NIGHTFALL: LAST SEAT',.65,'#245b86');text(g,0,5.3,-10.4,'THE SPINNING TABLE GAME',.3,'#9b4ac7');let table=document.createElement('a-cylinder');table.setAttribute('position','0 1.25 0');table.setAttribute('radius','3');table.setAttribute('height','.45');table.setAttribute('color','#303b49');g.appendChild(table);let top=document.createElement('a-cylinder');top.setAttribute('position','0 1.51 0');top.setAttribute('radius','2.85');top.setAttribute('height','.12');top.setAttribute('color','#53677b');g.appendChild(top);let pointer=document.createElement('a-entity');pointer.id='challengePointer';pointer.setAttribute('position','0 1.72 0');let cone=document.createElement('a-cone');cone.setAttribute('position','0 .05 -.9');cone.setAttribute('radius-bottom','.22');cone.setAttribute('radius-top','.02');cone.setAttribute('height','.65');cone.setAttribute('color','#f3bd45');cone.setAttribute('rotation','-90 0 0');pointer.appendChild(cone);g.appendChild(pointer);for(let i=0;i<8;i++){let a=i*Math.PI/4,x=Math.sin(a)*4.3,z=Math.cos(a)*4.3;let seat=document.createElement('a-box');seat.setAttribute('position',`${x} .65 ${z}`);seat.setAttribute('width','1.1');seat.setAttribute('height','1.1');seat.setAttribute('depth','1.1');seat.setAttribute('color','#40566d');g.appendChild(seat);text(g,x,1.85,z,'SEAT '+(i+1),.2,'#245b86');}text(g,0,3.5,-7.5,'SIT DOWN AND SPIN THE POINTER',.3,'#245b86');button(g,0,2.1,-7.5,'SIT DOWN','challenge-sit','#287bb4',3,.7);button(g,0,1.1,-7.5,'SPIN','challenge-spin','#d18a2e',3,.7);button(g,0,.8,8,'LEAVE GAME','back-lobby','#287bb4',3,.8);}
 function buildMonsterRoom(){let g=monsterRoom;room(g,0,0,18,18,8,8);text(g,0,6,-8.6,'BE THE MONSTER',.65,'#245b86');let b=document.createElement('a-capsule');b.setAttribute('position','0 2.1 -3');b.setAttribute('radius','.65');b.setAttribute('height','2.4');b.setAttribute('color','#6c4b91');g.appendChild(b);let h=document.createElement('a-sphere');h.setAttribute('position','0 3.7 -3');h.setAttribute('radius','.7');h.setAttribute('color','#7958a1');g.appendChild(h);text(g,0,4.8,-2.7,'PLAY AS MONSTER OR SURVIVOR',.3,'#245b86');button(g,0,1,2,'START VOTING','start-voting','#287bb4',3.5,.8);button(g,0,.8,7,'BACK TO MAIN LOBBY','back-lobby','#287bb4',3.5,.8);}
@@ -213,7 +267,19 @@ if(name==='Backrooms'){for(let x=-24;x<=24;x+=8)box(g,x,2,0,.3,4,32,'#d0c18b');f
 if(name==='School'){for(let x=-20;x<=20;x+=10){box(g,x,2,-19.7,3,4,.2,'#6689aa');box(g,x,2,19.7,3,4,.2,'#6689aa');}for(let x=-20;x<=20;x+=8)for(let z=-10;z<=10;z+=8){box(g,x,1,z,2.5,.3,1.5,'#a17d57');box(g,x,.5,z,.2,1,.2,'#65798a');}}
 if(name==='Grocery Mall'){for(let x=-20;x<=20;x+=8){box(g,x,1.7,0,2,3.4,15,'#6b9d80');box(g,x,3.5,0,2.2,.15,15,'#e4e9df');}for(let x=-12;x<=12;x+=8){box(g,x,1,15,4,2,2,'#6e9eae');box(g,x,2.1,15,4.2,.15,2.2,'#dce5e9');}}
 for(let x of [-24,24]){let wall=box(g,x,3,0,.35,6,12,'#75a5c4');wall.classList.add('climbable');}
-let count=selectedType==='2 Monsters'?2:1;for(let i=0;i<count;i++){let mo=document.createElement('a-entity');mo.setAttribute('position',`${i===0?0:12} 0 -10`);mo.setAttribute('monster-ai','speed:1.5');g.appendChild(mo);let add=(tag,attrs)=>{let e=document.createElement(tag);for(let k in attrs)e.setAttribute(k,attrs[k]);mo.appendChild(e);};add('a-capsule',{position:'0 1.4 0',radius:.55,height:2,color:i===0?'#55436f':'#8b4969'});add('a-sphere',{position:'0 2.8 0',radius:.55,color:'#71568c'});[-.2,.2].forEach(x=>add('a-sphere',{position:`${x} 2.9 .48`,radius:.09,color:'#ffffff'}));}
+
+/* ONE MONSTER MAXIMUM */
+let count=1;
+for(let i=0;i<count;i++){
+let mo=document.createElement('a-entity');
+mo.setAttribute('position',`${i===0?0:12} 0 -10`);
+mo.setAttribute('monster-ai','speed:1.5');
+g.appendChild(mo);
+let add=(tag,attrs)=>{let e=document.createElement(tag);for(let k in attrs)e.setAttribute(k,attrs[k]);mo.appendChild(e);};
+add('a-capsule',{position:'0 1.4 0',radius:.55,height:2,color:i===0?'#55436f':'#8b4969'});
+add('a-sphere',{position:'0 2.8 0',radius:.55,color:'#71568c'});
+[-.2,.2].forEach(x=>add('a-sphere',{position:`${x} 2.9 .48`,radius:.09,color:'#ffffff'}));
+}
 button(g,0,2,17,'BACK TO LOBBY','back-lobby','#287bb4',4,1);resetPlayer(0,0,12);showScreen(mapWorld);
 }
 
@@ -223,7 +289,14 @@ function pickWinner(v,fallback){let e=Object.entries(v);if(!e.length)return fall
 function updateMonsterChance(){if(monsterChanceDisplay)monsterChanceDisplay.setAttribute('value','YOUR MONSTER CHANCE: 50% | SOLO DEMO');}
 function beginVoting(){
 stopTimers();window.roundActive=false;mapVotes={};typeVotes={};myMapVote=null;myTypeVote=null;updateVoteCounts();
-runVote(mapVoteDisplay,()=>{selectedMap=pickWinner(mapVotes,['Backrooms','School','Grocery Mall']);typeVotes={};myTypeVote=null;updateVoteCounts();updateMonsterChance();runVote(typeVoteDisplay,()=>{selectedType=pickWinner(typeVotes,['Infection','1 Monster','2 Monsters','Shapeshifter']);startRound();},typeVoteRoom);},mapVoteRoom);
+runVote(mapVoteDisplay,()=>{
+selectedMap=pickWinner(mapVotes,['Backrooms','School','Grocery Mall']);
+typeVotes={};myTypeVote=null;updateVoteCounts();updateMonsterChance();
+runVote(typeVoteDisplay,()=>{
+selectedType=pickWinner(typeVotes,['Infection','1 Monster','Shapeshifter']);
+startRound();
+},typeVoteRoom);
+},mapVoteRoom);
 }
 function startRound(){stopTimers();window.roundActive=true;window.playerRole=Math.random()<.5?'monster':'survivor';makeMap(selectedMap);NF.notify((window.playerRole==='monster'?'YOU ARE THE MONSTER!':'YOU ARE A SURVIVOR!')+'\n'+selectedType+' - '+selectedMap+(window.playerRole==='monster'?'\nCatch the survivors!':'\nAvoid the monster!'),6000);roundSeconds=90;roundTimer=setInterval(()=>{roundSeconds--;if(roundSeconds<=0)finishRound();},1000);}
 window.eliminatePlayer=function(monster){if(!window.roundActive||window.playerRole==='monster')return;window.roundActive=false;const start=player.object3D.position.clone();start.y+=1.3;let end=start.clone();if(monster&&monster.object3D){end.copy(monster.object3D.position);end.y+=1.8;}else{end.x+=.8;end.y+=.3;}let strands=[];for(let i=0;i<7;i++){let a=start.clone(),b=end.clone(),offset=(i-3)*.09;a.x+=offset;b.x+=offset;let mid=a.clone().add(b).multiplyScalar(.5),len=a.distanceTo(b);let s=document.createElement('a-cylinder');s.setAttribute('position',`${mid.x} ${mid.y} ${mid.z}`);s.setAttribute('radius','.035');s.setAttribute('height',Math.max(.05,len));s.setAttribute('color','#fff3d2');s.setAttribute('material','roughness:.12;opacity:.95');s.object3D.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());mapWorld.appendChild(s);strands.push(s);}NF.notify('CAUGHT!',1800);cheeseTimer=setTimeout(()=>{strands.forEach(s=>s.remove());resetPlayer(0,0,4);showScreen(waitingRoom);waitingText.setAttribute('value','WAITING FOR THE ROUND TO FINISH');},1100);};
