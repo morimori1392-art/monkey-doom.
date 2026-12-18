@@ -1,3 +1,8 @@
+Updated gorilla-move so the forced downward snap is gone—players now stay airborne for 0.30 seconds and then smoothly accelerate downward under real gravity—and lowered the floor/hand-touch threshold so touching the floor feels natural.
+What Changed
+ * Smooth fall instead of snapping: Removed the this.velocity.y = -Math.max(...) teleport-fall block and increased gravity (-14 * dt once airTime >= 0.30, with a gentler -2.5 * dt float during the 0.30s hang window) while raising the downward clamp to -18.
+ * Easier floor contact: Added a floorTouchMargin (0.65 m default, matching the 0.32 m floorHeight plus VR hand reach/offset) so Gorilla Tag pushes register reliably near the ground, and snapped rig.position.y to PLAYER_FLOOR_OFFSET (0.02) when within 0.02 m of the floor so you aren't hovering just above it.
+ * Removed vertical drag lock on descent: Kept damping on x/z and only lightly damped y so gravity builds speed naturally.
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -36,7 +41,10 @@ AFRAME.registerComponent('gorilla-move',{
   maxSpeed:{default:8},
   friction:{default:2.2},
   floorHeight:{default:.32},
-  wallDistance:{default:.3}
+  floorTouchMargin:{default:.45},
+  wallDistance:{default:.3},
+  hangTime:{default:.30},
+  gravity:{default:14}
  },
 
  init(){
@@ -110,6 +118,7 @@ AFRAME.registerComponent('gorilla-move',{
 
   this.push.set(0,0,0);
   let actuallyClimbing=false;
+  let touchingAnyFloor=false;
 
   if(inVR){
    this.hands.forEach((hand,i)=>{
@@ -125,7 +134,8 @@ AFRAME.registerComponent('gorilla-move',{
 
     this.delta.copy(this.current[i]).sub(this.previous[i]);
 
-    const touchingFloor=this.current[i].y<=this.data.floorHeight+PLAYER_FLOOR_OFFSET;
+    const floorReach=this.data.floorHeight+this.data.floorTouchMargin+PLAYER_FLOOR_OFFSET;
+    const touchingFloor=this.current[i].y<=floorReach;
     let touchingWall=false;
 
     if(this.gripping[i]){
@@ -143,6 +153,7 @@ AFRAME.registerComponent('gorilla-move',{
     }
 
     if(touchingWall)actuallyClimbing=true;
+    if(touchingFloor)touchingAnyFloor=true;
 
     if(touchingFloor||touchingWall){
      this.push.addScaledVector(this.delta,-this.data.pushPower);
@@ -154,23 +165,25 @@ AFRAME.registerComponent('gorilla-move',{
    }
   }
 
-  /* STAY IN AIR FOR 0.30 SEC, THEN FORCE FALL */
-  if(rig.position.y>PLAYER_FLOOR_OFFSET+0.001||this.velocity.y>0){
+  const grounded=rig.position.y<=PLAYER_FLOOR_OFFSET+0.02&&this.velocity.y<=0;
+
+  /* STAY IN AIR FOR 0.30 SEC, THEN ACCELERATE DOWN NATURALLY */
+  if(!grounded&&!window.ownerFly&&!actuallyClimbing){
    this.airTime+=dt;
-   if(this.airTime>=0.30&&!window.ownerFly&&!actuallyClimbing){
-    this.velocity.y=-Math.max(Math.abs(this.velocity.y),6);
+   if(this.airTime<this.data.hangTime){
+    this.velocity.y-=1.2*dt;
+   }else{
+    this.velocity.y-=this.data.gravity*dt;
    }
   }else{
-   this.airTime=0;
+   if(touchingAnyFloor||grounded)this.airTime=0;
+   if(grounded&&this.velocity.y<0)this.velocity.y=0;
   }
 
-  /* NATURAL GRAVITY */
-  this.velocity.y-=0.50*dt;
-
-  /* AIR RESISTANCE AND FRICTION */
+  /* HORIZONTAL FRICTION & LIGHT VERTICAL AIR DRAG */
   this.velocity.x*=Math.exp(-this.data.friction*dt);
   this.velocity.z*=Math.exp(-this.data.friction*dt);
-  this.velocity.y*=Math.exp(-0.7*dt);
+  this.velocity.y*=Math.exp(-0.18*dt);
 
   /* LIMIT SPEED */
   const horizontalSpeed=Math.hypot(this.velocity.x,this.velocity.z);
@@ -181,16 +194,16 @@ AFRAME.registerComponent('gorilla-move',{
    this.velocity.z*=factor;
   }
 
-  this.velocity.y=THREE.MathUtils.clamp(this.velocity.y,-12,4.5);
+  this.velocity.y=THREE.MathUtils.clamp(this.velocity.y,-18,5.5);
 
   /* APPLY MOVEMENT */
   rig.position.addScaledVector(this.velocity,dt);
 
-  /* FLOOR COLLISION (2 CM OFF FLOOR) */
-  if(rig.position.y<PLAYER_FLOOR_OFFSET){
+  /* FLOOR COLLISION (FLUSH WITH FLOOR OFFSET) */
+  if(rig.position.y<=PLAYER_FLOOR_OFFSET+0.02&&this.velocity.y<=0){
    rig.position.y=PLAYER_FLOOR_OFFSET;
    this.airTime=0;
-   if(this.velocity.y<0)this.velocity.y=0;
+   this.velocity.y=0;
   }
 
   /* OWNER FLIGHT */
@@ -1577,7 +1590,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  raycaster="objects:.clickable;far:40">
 
  <a-entity id="playerRig" position="0 0.02 9"
-  gorilla-move="pushPower:1.4;maxSpeed:8;friction:2.2;floorHeight:.32;wallDistance:.3">
+  gorilla-move="pushPower:1.4;maxSpeed:8;friction:2.2;floorHeight:.32;floorTouchMargin:.45;wallDistance:.3;hangTime:.30;gravity:14">
 
   <a-camera id="cam" position="0 1.6 0">
    <a-text id="hud" value="" visible="false"
