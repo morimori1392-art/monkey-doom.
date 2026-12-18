@@ -389,15 +389,15 @@ AFRAME.registerComponent('monster-ai',{
 });
 
 /* =====================================================
-   GILLA CHARACTER RIG (NO HEAD OR BODY)
+   MONSTER RIG (WORLD ENTITIES ONLY)
 ===================================================== */
 
-function makeGillaRig(parent,color='#258cff',local=false){
+function makeMonsterRig(parent,color='#8b55b5'){
  const rig=document.createElement('a-entity');
- rig.setAttribute('class','gilla-rig');
+ rig.setAttribute('class','monster-rig');
  parent.appendChild(rig);
 
- const fur=color||'#258cff';
+ const fur=color||'#8b55b5';
 
  function part(tag,pos,scale,col,radius,texture=false){
   const e=document.createElement(tag);
@@ -407,12 +407,11 @@ function makeGillaRig(parent,color='#258cff',local=false){
   e.setAttribute('color',col);
   e.setAttribute('material',texture?'roughness:.92;metalness:0':'roughness:.65;metalness:0');
   if(texture)e.setAttribute('realistic-surface','');
-  e.classList.add('gilla-fur');
   rig.appendChild(e);
   return e;
  }
 
- [-1,1].forEach((side,i)=>{
+ [-1,1].forEach(side=>{
   const arm=document.createElement('a-cylinder');
   arm.setAttribute('position',`${side*.52} 1.02 0`);
   arm.setAttribute('radiusTop','.16');
@@ -421,78 +420,14 @@ function makeGillaRig(parent,color='#258cff',local=false){
   arm.setAttribute('color',fur);
   arm.setAttribute('material','roughness:.92;metalness:0');
   arm.setAttribute('realistic-surface','');
-  arm.classList.add('gilla-fur');
-
-  if(local)arm.id=i===0?'gillaLeftArm':'gillaRightArm';
-  else arm.setAttribute('rotation',i===0?'0 0 38':'0 0 -38');
-
+  arm.setAttribute('rotation',side<0?'0 0 38':'0 0 -38');
   rig.appendChild(arm);
 
-  const cuff=document.createElement('a-cylinder');
-  cuff.setAttribute('position',`${side*.72} .66 .02`);
-  cuff.setAttribute('radiusTop','.17');
-  cuff.setAttribute('radiusBottom','.17');
-  cuff.setAttribute('height','.1');
-  cuff.setAttribute('color','#1b2430');
-  cuff.setAttribute('material','roughness:.5;metalness:.1');
-  rig.appendChild(cuff);
-
-  const palm=part('a-sphere',`${side*.84} .48 .02`,'.26 .22 .24',fur,.5,true);
-  if(local)palm.setAttribute('visible','false');
-
-  for(let f=-1;f<=1;f++){
-   const finger=part('a-sphere',`${side*.84+f*.085} .36 .06`,'.08 .16 .08',fur,.5,true);
-   if(local)finger.setAttribute('visible','false');
-  }
-
-  const thumb=part('a-sphere',`${side*.74} .47 .15`,'.08 .12 .1',fur,.5,true);
-  if(local)thumb.setAttribute('visible','false');
+  part('a-sphere',`${side*.84} .48 .02`,'.26 .22 .24',fur,.5,true);
  });
-
- if(local){
-  rig.setAttribute('gilla-arm-follow','');
- }
 
  return rig;
 }
-
-AFRAME.registerComponent('gilla-arm-follow',{
- init(){
-  this.arms=[this.el.querySelector('#gillaLeftArm'),this.el.querySelector('#gillaRightArm')];
-  this.shoulders=[new THREE.Vector3(-.46,1.15,0),new THREE.Vector3(.46,1.15,0)];
-  this.hands=[document.querySelector('#leftController'),document.querySelector('#rightController')];
-  this.a=new THREE.Vector3();
-  this.b=new THREE.Vector3();
-  this.dir=new THREE.Vector3();
-  this.mid=new THREE.Vector3();
- },
- tick(){
-  if(!this.el.object3D.visible)return;
-  this.el.object3D.updateMatrixWorld(true);
-
-  this.arms.forEach((arm,i)=>{
-   const hand=this.hands[i];
-   if(!arm||!hand)return;
-
-   hand.object3D.getWorldPosition(this.b);
-   this.el.object3D.worldToLocal(this.b);
-
-   this.a.copy(this.shoulders[i]);
-   this.dir.copy(this.b).sub(this.a);
-
-   const length=this.dir.length();
-   if(length<.05)return;
-
-   this.mid.copy(this.a).add(this.b).multiplyScalar(.5);
-   arm.object3D.position.copy(this.mid);
-   arm.object3D.scale.y=length;
-
-   arm.object3D.quaternion.setFromUnitVectors(
-    new THREE.Vector3(0,1,0),this.dir.normalize()
-   );
-  });
- }
-});
 
 /* =====================================================
    MAIN GAME
@@ -1301,7 +1236,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   mo.setAttribute('position','0 0 -10');
   mo.setAttribute('monster-ai','speed:1.5');
   g.appendChild(mo);
-  makeGillaRig(mo,'#8b55b5',false);
+  makeMonsterRig(mo,'#8b55b5');
 
   button(g,0,2,17,'BACK TO LOBBY','back-lobby','#287bb4',4,1);
   resetPlayer(0,0,12);
@@ -1453,7 +1388,11 @@ window.addEventListener('DOMContentLoaded',()=>{
  const colours=['#258cff','#e34a4a','#38b96b','#9b4ac7','#ffd43b','#ffffff'];
  let colourIndex=Math.max(0,colours.indexOf(playerColour));
 
- const localGilla=makeGillaRig(player,playerColour,true);
+ function applyHandColour(col){
+  document.querySelectorAll('#playerRig .hand-ball').forEach(h=>h.setAttribute('color',col));
+ }
+
+ applyHandColour(playerColour);
 
  function changeName(){
   nameIndex=(nameIndex+1)%names.length;
@@ -1470,7 +1409,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   playerColour=colours[colourIndex];
   saveShop();
 
-  localGilla.querySelectorAll('.gilla-fur').forEach(e=>e.setAttribute('color',playerColour));
+  applyHandColour(playerColour);
 
   if(settingsColourText)settingsColourText.setAttribute('value','COLOUR: '+playerColour.toUpperCase());
   NF.notify('PLAYER COLOUR UPDATED');
@@ -1608,16 +1547,6 @@ window.addEventListener('DOMContentLoaded',()=>{
 
  showScreen(lobby);
  updateSelectedPlayerText();
-
- const ownerTag=document.createElement('a-entity');
- ownerTag.setAttribute('position','0 3.15 0');
- ownerTag.setAttribute('look-at','#cam');
- ownerTag.innerHTML=`
- <a-text value="👑 OWNER" align="center" color="#ffd43b"
- width="3" scale=".8 .8 .8"
- geometry="primitive:plane;width:1.25;height:.28"
- material="color:#18283b;opacity:.8"></a-text>`;
- player.appendChild(ownerTag);
 });
 </script>
 </head>
