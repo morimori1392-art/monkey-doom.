@@ -24,6 +24,8 @@ window.challengeSpinning = false;
 window.roundActive = false;
 window.playerRole = 'survivor';
 
+const PLAYER_FLOOR_OFFSET = 0.02;
+
 /* =====================================================
    GORILLA TAG MOVEMENT WITH GRAVITY
 ===================================================== */
@@ -123,7 +125,7 @@ AFRAME.registerComponent('gorilla-move',{
 
     this.delta.copy(this.current[i]).sub(this.previous[i]);
 
-    const touchingFloor=this.current[i].y<=this.data.floorHeight;
+    const touchingFloor=this.current[i].y<=this.data.floorHeight+PLAYER_FLOOR_OFFSET;
     let touchingWall=false;
 
     if(this.gripping[i]){
@@ -153,7 +155,7 @@ AFRAME.registerComponent('gorilla-move',{
   }
 
   /* FORCE FALL AFTER 0.02 SECONDS IN AIR */
-  if(rig.position.y>0||this.velocity.y>0){
+  if(rig.position.y>PLAYER_FLOOR_OFFSET+0.001||this.velocity.y>0){
    this.airTime+=dt;
    if(this.airTime>=0.02&&!window.ownerFly&&!actuallyClimbing){
     this.velocity.y=-Math.max(Math.abs(this.velocity.y),6);
@@ -184,9 +186,9 @@ AFRAME.registerComponent('gorilla-move',{
   /* APPLY MOVEMENT */
   rig.position.addScaledVector(this.velocity,dt);
 
-  /* FLOOR COLLISION */
-  if(rig.position.y<0){
-   rig.position.y=0;
+  /* FLOOR COLLISION (2 CM OFF FLOOR) */
+  if(rig.position.y<PLAYER_FLOOR_OFFSET){
+   rig.position.y=PLAYER_FLOOR_OFFSET;
    this.airTime=0;
    if(this.velocity.y<0)this.velocity.y=0;
   }
@@ -195,7 +197,7 @@ AFRAME.registerComponent('gorilla-move',{
   if(window.ownerFly){
    this.airTime=0;
    rig.position.y+=-this.flyY*4.5*dt;
-   rig.position.y=THREE.MathUtils.clamp(rig.position.y,0,30);
+   rig.position.y=THREE.MathUtils.clamp(rig.position.y,PLAYER_FLOOR_OFFSET,30);
   }
 
   /* DESKTOP MOVEMENT */
@@ -773,7 +775,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  }
 
  function resetPlayer(x,y,z){
-  player.object3D.position.set(x,y,z);
+  player.object3D.position.set(x,Math.max(y,PLAYER_FLOOR_OFFSET),z);
   let m=player.components['gorilla-move'];
   if(m){
    m.velocity.set(0,0,0);
@@ -798,7 +800,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   window.challengeSeated=false;
   challengePlayerSeated=false;
   $('#cam').setAttribute('position','0 1.6 0');
-  resetPlayer(0,0,9);
+  resetPlayer(0,PLAYER_FLOOR_OFFSET,9);
   showScreen(lobby);
   closePcCodeMode();
  }
@@ -1254,7 +1256,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   makeMonsterRig(mo,'#8b55b5');
 
   button(g,0,2,17,'BACK TO LOBBY','back-lobby','#287bb4',4,1);
-  resetPlayer(0,0,12);
+  resetPlayer(0,PLAYER_FLOOR_OFFSET,12);
   showScreen(mapWorld);
  }
 
@@ -1263,7 +1265,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  function runVote(display,onDone,screen){
   voteSeconds=10;
   showScreen(screen);
-  resetPlayer(0,0,7);
+  resetPlayer(0,PLAYER_FLOOR_OFFSET,7);
   display.setAttribute('value','TIME LEFT: 10 SECONDS');
 
   voteTimer=setInterval(()=>{
@@ -1379,7 +1381,7 @@ window.addEventListener('DOMContentLoaded',()=>{
 
   cheeseTimer=setTimeout(()=>{
    strands.forEach(s=>s.remove());
-   resetPlayer(0,0,4);
+   resetPlayer(0,PLAYER_FLOOR_OFFSET,4);
    showScreen(waitingRoom);
    waitingText.setAttribute('value','WAITING FOR THE ROUND TO FINISH');
   },1100);
@@ -1437,7 +1439,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   challengePlayerSeated=false;
   $('#cam').setAttribute('position','0 1.6 0');
   showScreen(screen);
-  resetPlayer(x,0,z);
+  resetPlayer(x,PLAYER_FLOOR_OFFSET,z);
   NF.notify(message,2500);
  }
 
@@ -1463,7 +1465,7 @@ window.addEventListener('DOMContentLoaded',()=>{
    if(challengePlayerSeated)return NF.notify('YOU ARE ALREADY SITTING!');
    challengePlayerSeated=true;
    window.challengeSeated=true;
-   resetPlayer(0,0,4.3);
+   resetPlayer(0,PLAYER_FLOOR_OFFSET,4.3);
    $('#cam').setAttribute('position','0 1.05 0');
    return NF.notify('YOU ARE SEATED!\nWAIT FOR THE SPIN.');
   }
@@ -1574,7 +1576,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  cursor="rayOrigin:mouse"
  raycaster="objects:.clickable;far:40">
 
- <a-entity id="playerRig" position="0 0 9"
+ <a-entity id="playerRig" position="0 0.02 9"
   gorilla-move="pushPower:1.4;maxSpeed:8;friction:2.2;floorHeight:.32;wallDistance:.3">
 
   <a-camera id="cam" position="0 1.6 0">
