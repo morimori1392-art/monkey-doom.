@@ -154,10 +154,10 @@ AFRAME.registerComponent('gorilla-move',{
    }
   }
 
-  /* FORCE FALL AFTER 0.10 SECONDS IN AIR */
+  /* STAY IN AIR FOR 0.30 SEC, THEN FORCE FALL */
   if(rig.position.y>PLAYER_FLOOR_OFFSET+0.001||this.velocity.y>0){
    this.airTime+=dt;
-   if(this.airTime>=0.10&&!window.ownerFly&&!actuallyClimbing){
+   if(this.airTime>=0.30&&!window.ownerFly&&!actuallyClimbing){
     this.velocity.y=-Math.max(Math.abs(this.velocity.y),6);
    }
   }else{
