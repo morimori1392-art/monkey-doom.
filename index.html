@@ -146,8 +146,6 @@ AFRAME.registerComponent('gorilla-move',{
    });
 
    if(this.push.lengthSq()>0.000001){
-    // Convert hand movement into player momentum.
-    // Do not directly teleport the player by the hand movement.
     this.velocity.addScaledVector(this.push,4.5);
    }
   }
@@ -391,156 +389,54 @@ AFRAME.registerComponent('monster-ai',{
 });
 
 /* =====================================================
-   NIGHTFALL AVATAR
+   MONKEY HEAD & TORSO
 ===================================================== */
 
-function makeNightfallAvatar(parent,color='#8b45b5',local=false){
- const avatar=document.createElement('a-entity');
- avatar.setAttribute('class','nf-avatar');
- parent.appendChild(avatar);
+function makeMonkeyRig(parent,color='#8b45b5',local=false){
+ const rig=document.createElement('a-entity');
+ rig.setAttribute('class','monkey-rig');
+ parent.appendChild(rig);
 
- const PURPLE=color||'#8b45b5';
+ const fur=color||'#8b45b5';
 
  function part(tag,pos,scale,col,radius,texture=false){
   const e=document.createElement(tag);
   e.setAttribute('position',pos);
-
   if(tag==='a-sphere')e.setAttribute('radius',radius||.5);
-
   e.setAttribute('scale',scale);
   e.setAttribute('color',col);
   e.setAttribute('material',texture?'roughness:.95;metalness:0':'roughness:.75;metalness:0');
-
   if(texture)e.setAttribute('realistic-surface','');
-
-  e.classList.add('nf-skin');
-  avatar.appendChild(e);
+  e.classList.add('monkey-fur');
+  rig.appendChild(e);
   return e;
  }
 
- const body=part('a-sphere','0 1.05 0','1.05 1.2 .72',PURPLE,.5,true);
- const chest=part('a-sphere','0 1.12 .59','.49 .72 .15','#eeeeea',.5,true);
- chest.classList.remove('nf-skin');
- chest.classList.add('nf-chest');
+ /* TORSO */
+ const torso=part('a-sphere','0 1.05 0','1.05 1.18 .74',fur,.5,true);
+ const chest=part('a-sphere','0 1.08 .56','.48 .66 .16','#ded5c8',.5);
+ chest.classList.remove('monkey-fur');
 
- const head=part('a-sphere','0 2.13 0','.79 .78 .72',PURPLE,.5,true);
- const face=part('a-sphere','0 2.08 .57','.68 .56 .19','#dededb',.5);
- face.classList.remove('nf-skin');
-
- [-1,1].forEach(side=>{
-  part('a-sphere',`${side*.69} 2.16 .02`,'.22 .27 .20',PURPLE,.5,true);
- });
+ /* HEAD */
+ const head=part('a-sphere','0 2.02 0','.78 .76 .74',fur,.5,true);
+ const muzzle=part('a-sphere','0 1.96 .55','.58 .46 .24','#d7ccb9',.5);
+ muzzle.classList.remove('monkey-fur');
 
  [-1,1].forEach(side=>{
-  part('a-sphere',`${side*.255} 2.23 .735`,'.255 .315 .105','#ffffff',.5);
-  part('a-sphere',`${side*.255} 2.20 .829`,'.068 .105 .045','#171717',.5);
- });
-
- part('a-sphere','0 2.005 .775','.075 .055 .045','#303030',.5);
-
- const mouthPoints=[
-  new THREE.Vector3(-.48,1.91,.735),
-  new THREE.Vector3(-.34,1.875,.765),
-  new THREE.Vector3(-.17,1.86,.785),
-  new THREE.Vector3(0,1.855,.79),
-  new THREE.Vector3(.17,1.86,.785),
-  new THREE.Vector3(.34,1.875,.765),
-  new THREE.Vector3(.48,1.91,.735)
- ];
-
- const mouthCurve=new THREE.CatmullRomCurve3(mouthPoints);
-
- avatar.object3D.add(new THREE.Mesh(
-  new THREE.TubeGeometry(mouthCurve,32,.012,6,false),
-  new THREE.MeshStandardMaterial({color:'#242424',roughness:.8})
- ));
-
- const nosePoints=[
-  new THREE.Vector3(0,2,.82),
-  new THREE.Vector3(0,1.94,.83),
-  new THREE.Vector3(-.045,1.91,.82)
- ];
-
- const noseCurve=new THREE.CatmullRomCurve3(nosePoints);
-
- avatar.object3D.add(new THREE.Mesh(
-  new THREE.TubeGeometry(noseCurve,12,.009,5,false),
-  new THREE.MeshStandardMaterial({color:'#252525'})
- ));
-
- [-1,1].forEach((side,i)=>{
-  const arm=document.createElement('a-cylinder');
-  arm.setAttribute('position',`${side*.48} 1.05 0`);
-  arm.setAttribute('radiusTop','.19');
-  arm.setAttribute('radiusBottom','.23');
-  arm.setAttribute('height','1.05');
-  arm.setAttribute('color',PURPLE);
-  arm.setAttribute('material','roughness:.95;metalness:0');
-  arm.setAttribute('realistic-surface','');
-  arm.classList.add('nf-skin');
-
-  if(local)arm.id=i===0?'nfLeftArm':'nfRightArm';
-  else arm.setAttribute('rotation',i===0?'0 0 35':'0 0 -35');
-
-  avatar.appendChild(arm);
-
-  const hand=part('a-sphere',`${side*.83} .48 .02`,'.29 .25 .25',PURPLE,.5,true);
-  if(local)hand.setAttribute('visible','false');
-
-  [-1,1].forEach(finger=>{
-   const f=part('a-sphere',`${side*.83+finger*.09} .67 .035`,'.105 .22 .11',PURPLE,.5,true);
-   if(local)f.setAttribute('visible','false');
-  });
+  part('a-sphere',`${side*.66} 2.03 0`,'.22 .26 .18',fur,.5,true);
+  part('a-sphere',`${side*.22} 2.11 .71`,'.13 .15 .08','#ffffff',.5).classList.remove('monkey-fur');
+  part('a-sphere',`${side*.22} 2.10 .77`,'.055 .07 .04','#161616',.5).classList.remove('monkey-fur');
  });
 
  if(local){
-  body.setAttribute('visible',false);
-  chest.setAttribute('visible',false);
-  head.setAttribute('visible',false);
-  face.setAttribute('visible',false);
-  avatar.setAttribute('nf-arm-follow','');
+  torso.setAttribute('visible','false');
+  chest.setAttribute('visible','false');
+  head.setAttribute('visible','false');
+  muzzle.setAttribute('visible','false');
  }
 
- return avatar;
+ return rig;
 }
-
-AFRAME.registerComponent('nf-arm-follow',{
- init(){
-  this.arms=[this.el.querySelector('#nfLeftArm'),this.el.querySelector('#nfRightArm')];
-  this.shoulders=[new THREE.Vector3(-.42,1.05,0),new THREE.Vector3(.42,1.05,0)];
-  this.hands=[document.querySelector('#leftController'),document.querySelector('#rightController')];
-  this.a=new THREE.Vector3();
-  this.b=new THREE.Vector3();
-  this.dir=new THREE.Vector3();
-  this.mid=new THREE.Vector3();
- },
- tick(){
-  if(!this.el.object3D.visible)return;
-  this.el.object3D.updateMatrixWorld(true);
-
-  this.arms.forEach((arm,i)=>{
-   const hand=this.hands[i];
-   if(!arm||!hand)return;
-
-   hand.object3D.getWorldPosition(this.b);
-   this.el.object3D.worldToLocal(this.b);
-
-   this.a.copy(this.shoulders[i]);
-   this.dir.copy(this.b).sub(this.a);
-
-   const length=this.dir.length();
-   if(length<.05)return;
-
-   this.mid.copy(this.a).add(this.b).multiplyScalar(.5);
-   arm.object3D.position.copy(this.mid);
-   arm.object3D.scale.y=length;
-
-   arm.object3D.quaternion.setFromUnitVectors(
-    new THREE.Vector3(0,1,0),this.dir.normalize()
-   );
-  });
- }
-});
 
 /* =====================================================
    MAIN GAME
@@ -1349,7 +1245,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   mo.setAttribute('position','0 0 -10');
   mo.setAttribute('monster-ai','speed:1.5');
   g.appendChild(mo);
-  makeNightfallAvatar(mo,'#8b55b5',false);
+  makeMonkeyRig(mo,'#8b55b5',false);
 
   button(g,0,2,17,'BACK TO LOBBY','back-lobby','#287bb4',4,1);
   resetPlayer(0,0,12);
@@ -1501,7 +1397,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  const colours=['#258cff','#e34a4a','#38b96b','#9b4ac7','#ffd43b','#ffffff'];
  let colourIndex=Math.max(0,colours.indexOf(playerColour));
 
- const localAvatar=makeNightfallAvatar(player,playerColour,true);
+ const localMonkey=makeMonkeyRig(player,playerColour,true);
 
  function changeName(){
   nameIndex=(nameIndex+1)%names.length;
@@ -1518,7 +1414,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   playerColour=colours[colourIndex];
   saveShop();
 
-  localAvatar.querySelectorAll('.nf-skin').forEach(e=>e.setAttribute('color',playerColour));
+  localMonkey.querySelectorAll('.monkey-fur').forEach(e=>e.setAttribute('color',playerColour));
 
   if(settingsColourText)settingsColourText.setAttribute('value','COLOUR: '+playerColour.toUpperCase());
   NF.notify('PLAYER COLOUR UPDATED');
