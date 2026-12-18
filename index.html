@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -57,20 +58,19 @@ let noiseTex;
 function getNoise(){if(noiseTex)return noiseTex;const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle='#e6e6e6';x.fillRect(0,0,128,128);for(let i=0;i<4000;i++){let s=170+Math.random()*80|0;x.fillStyle=`rgba(${s},${s},${s},0.15)`;x.fillRect(Math.random()*128,Math.random()*128,1.5,1.5);}noiseTex=new THREE.CanvasTexture(c);noiseTex.wrapS=noiseTex.wrapT=THREE.RepeatWrapping;noiseTex.colorSpace=THREE.SRGBColorSpace;return noiseTex;}
 AFRAME.registerComponent('realistic-surface',{init(){this.el.addEventListener('object3dset',()=>{let m=this.el.getObject3D('mesh');if(m&&m.material&&!m.material.map){m.material.map=getNoise();m.material.needsUpdate=true;}});}});
 
-/* GORILLA-STYLE ARM-SWING MOVEMENT */
+/* GORILLA-STYLE ARM-SWING + EASY FLOOR REACH */
 AFRAME.registerComponent('smooth-joystick',{
 schema:{
 speed:{default:1},
 acceleration:{default:12},
 deadzone:{default:.16},
-handHeight:{default:.42},
-pushMultiplier:{default:2.3},
-maxSpeed:{default:7},
-friction:{default:3.5}
+handHeight:{default:1.0},
+pushMultiplier:{default:3.0},
+maxSpeed:{default:8},
+friction:{default:2.4}
 },
 init(){
 this.velocity=new THREE.Vector3();
-this.camera=document.querySelector('#cam');
 this.hands=[
 document.querySelector('#leftController'),
 document.querySelector('#rightController')
@@ -80,6 +80,7 @@ this.current=[new THREE.Vector3(),new THREE.Vector3()];
 this.initialized=[false,false];
 this.flyY=0;
 this.rightController=this.hands[1];
+
 this.flyMove=e=>{
 const a=e.detail||{};
 if(typeof a.y==='number')this.flyY=a.y;
@@ -101,7 +102,6 @@ return;
 }
 
 const rig=this.el.object3D;
-let pushed=false;
 let push=new THREE.Vector3();
 
 this.hands.forEach((hand,i)=>{
@@ -116,27 +116,28 @@ return;
 }
 
 const handPosition=this.current[i];
-const handDelta=handPosition.clone().sub(this.previous[i]);
+const delta=handPosition.clone().sub(this.previous[i]);
 
-/* A hand close to the floor can push the player away from it. */
+/* Hands can push against the floor from a higher position. */
 if(handPosition.y<this.data.handHeight){
-push.x-=handDelta.x*this.data.pushMultiplier;
-push.z-=handDelta.z*this.data.pushMultiplier;
-pushed=true;
+const horizontalMove=Math.hypot(delta.x,delta.z);
+if(horizontalMove>.001){
+push.x-=delta.x*this.data.pushMultiplier;
+push.z-=delta.z*this.data.pushMultiplier;
+}
 }
 
 this.previous[i].copy(handPosition);
 });
 
-if(pushed){
-push.y=0;
-if(push.length()>this.data.maxSpeed)push.setLength(this.data.maxSpeed);
-this.velocity.add(push);
+if(push.length()>this.data.maxSpeed){
+push.setLength(this.data.maxSpeed);
 }
 
-/* Smooth momentum and friction. */
-const friction=Math.exp(-this.data.friction*dt);
-this.velocity.multiplyScalar(friction);
+this.velocity.add(push);
+
+/* Smooth movement and momentum. */
+this.velocity.multiplyScalar(Math.exp(-this.data.friction*dt));
 
 const horizontalSpeed=Math.hypot(this.velocity.x,this.velocity.z);
 if(horizontalSpeed>this.data.maxSpeed){
@@ -450,7 +451,7 @@ mapPreview(g,m.x,2.6,m.z,m.kind);
 });
 }
 
-/* GAME TYPE VOTING - 2 MONSTERS REMOVED */
+/* GAME TYPE VOTING */
 function buildTypeVoteRoom(){
 let g=typeVoteRoom;
 room(g,0,0,20,18,8,8);
@@ -873,7 +874,7 @@ player.appendChild(ownerTag);
 <body>
 <a-scene renderer="antialias:true;toneMapping:ACESFilmic;exposure:1.15" background="color:#b9d9ee" vr-mode-ui="enabled:true" cursor="rayOrigin:mouse" raycaster="objects:.clickable;far:40">
 
-<a-entity id="playerRig" position="0 0 9" smooth-joystick="speed:4.5;acceleration:15;deadzone:0.16" wall-climber>
+<a-entity id="playerRig" position="0 0 9" smooth-joystick="handHeight:1.0;pushMultiplier:3.0;maxSpeed:8;friction:2.4" wall-climber>
 <a-camera id="cam" position="0 1.6 0">
 <a-text id="hud" value="" visible="false" align="center" color="#ffffff" position="0 -.25 -1.2" width="2.2" wrap-count="30" geometry="primitive:plane;width:2.3;height:.55" material="color:#10202e;opacity:.8"></a-text>
 </a-camera>
