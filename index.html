@@ -39,6 +39,7 @@ AFRAME.registerComponent('gorilla-move',{
 
  init(){
   this.velocity=new THREE.Vector3();
+  this.airTime=0;
 
   this.hands=[
    document.querySelector('#leftController'),
@@ -95,6 +96,7 @@ AFRAME.registerComponent('gorilla-move',{
 
   if(window.challengeSeated){
    this.velocity.set(0,0,0);
+   this.airTime=0;
    this.hands.forEach((hand,i)=>{
     if(hand){
      hand.object3D.getWorldPosition(this.previous[i]);
@@ -150,6 +152,16 @@ AFRAME.registerComponent('gorilla-move',{
    }
   }
 
+  /* FORCE FALL AFTER 0.02 SECONDS IN AIR */
+  if(rig.position.y>0||this.velocity.y>0){
+   this.airTime+=dt;
+   if(this.airTime>=0.02&&!window.ownerFly&&!actuallyClimbing){
+    this.velocity.y=-Math.max(Math.abs(this.velocity.y),6);
+   }
+  }else{
+   this.airTime=0;
+  }
+
   /* NATURAL GRAVITY */
   this.velocity.y-=0.50*dt;
 
@@ -175,11 +187,13 @@ AFRAME.registerComponent('gorilla-move',{
   /* FLOOR COLLISION */
   if(rig.position.y<0){
    rig.position.y=0;
+   this.airTime=0;
    if(this.velocity.y<0)this.velocity.y=0;
   }
 
   /* OWNER FLIGHT */
   if(window.ownerFly){
+   this.airTime=0;
    rig.position.y+=-this.flyY*4.5*dt;
    rig.position.y=THREE.MathUtils.clamp(rig.position.y,0,30);
   }
@@ -763,6 +777,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   let m=player.components['gorilla-move'];
   if(m){
    m.velocity.set(0,0,0);
+   m.airTime=0;
    m.ready=[false,false];
   }
   window.isClimbing=false;
