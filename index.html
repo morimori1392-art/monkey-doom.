@@ -6,21 +6,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NIGHTFALL VR</title>
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
+
 <style>
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#b9d9ee;font-family:Arial,sans-serif}
+html,body{
+ margin:0;width:100%;height:100%;overflow:hidden;
+ background:#b9d9ee;font-family:Arial,sans-serif;
+}
 </style>
+
 <script>
-const THREE=AFRAME.THREE;
+const THREE = AFRAME.THREE;
 
-window.NF={solids:()=>[],notify:()=>{}};
-window.ownerFly=false;
-window.isClimbing=false;
-window.challengeSeated=false;
-window.challengeSpinning=false;
-window.roundActive=false;
-window.playerRole='survivor';
+window.NF = {solids:()=>[],notify:()=>{}};
+window.ownerFly = false;
+window.isClimbing = false;
+window.challengeSeated = false;
+window.challengeSpinning = false;
+window.roundActive = false;
+window.playerRole = 'survivor';
 
-/* GORILLA TAG MOVEMENT */
+/* =====================================================
+   GORILLA TAG MOVEMENT WITH GRAVITY
+===================================================== */
 
 AFRAME.registerComponent('gorilla-move',{
  schema:{
@@ -33,22 +40,24 @@ AFRAME.registerComponent('gorilla-move',{
 
  init(){
   this.velocity=new THREE.Vector3();
+
   this.hands=[
    document.querySelector('#leftController'),
    document.querySelector('#rightController')
   ];
+
   this.previous=[new THREE.Vector3(),new THREE.Vector3()];
   this.current=[new THREE.Vector3(),new THREE.Vector3()];
+
   this.ready=[false,false];
   this.gripping=[false,false];
+
   this.push=new THREE.Vector3();
   this.delta=new THREE.Vector3();
   this.box=new THREE.Box3();
   this.closest=new THREE.Vector3();
-  this.keys={};
 
-  // Float timer
-  this.floatTimer=0;
+  this.keys={};
 
   this.hands.forEach((hand,i)=>{
    if(!hand)return;
@@ -63,6 +72,7 @@ AFRAME.registerComponent('gorilla-move',{
    const a=e.detail||{};
    if(typeof a.y==='number')this.flyY=a.y;
   };
+
   this.flyEnd=()=>this.flyY=0;
 
   if(this.right){
@@ -72,6 +82,7 @@ AFRAME.registerComponent('gorilla-move',{
 
   this.keyDown=e=>this.keys[e.key.toLowerCase()]=true;
   this.keyUp=e=>this.keys[e.key.toLowerCase()]=false;
+
   window.addEventListener('keydown',this.keyDown);
   window.addEventListener('keyup',this.keyUp);
  },
@@ -85,7 +96,6 @@ AFRAME.registerComponent('gorilla-move',{
 
   if(window.challengeSeated){
    this.velocity.set(0,0,0);
-   this.floatTimer=0;
    this.hands.forEach((hand,i)=>{
     if(hand){
      hand.object3D.getWorldPosition(this.previous[i]);
@@ -118,6 +128,7 @@ AFRAME.registerComponent('gorilla-move',{
     if(this.gripping[i]){
      document.querySelectorAll('.climbable').forEach(wall=>{
       if(!wall.object3D.visible)return;
+
       this.box.setFromObject(wall.object3D);
       this.closest.copy(this.current[i]);
       this.box.clampPoint(this.current[i],this.closest);
@@ -136,33 +147,21 @@ AFRAME.registerComponent('gorilla-move',{
    });
 
    if(this.push.lengthSq()>0.000001){
+    // Convert hand movement into player momentum.
+    // Do not directly teleport the player by the hand movement.
     this.velocity.addScaledVector(this.push,4.5);
-
-    // Start the float timer when pushed upwards
-    if(this.push.y>0){
-     this.floatTimer=0;
-    }
    }
   }
 
-  /* 0.50 SECOND FLOAT WINDOW */
-  if(this.velocity.y>0){
-   this.floatTimer+=dt;
+  /* NATURAL GRAVITY */
+  this.velocity.y-=12*dt;
 
-   if(this.floatTimer>=0.50){
-    this.velocity.y-=12*dt;
-   }
-  }else{
-   this.floatTimer=0;
-   this.velocity.y-=12*dt;
-  }
-
-  /* FRICTION */
+  /* AIR RESISTANCE AND FRICTION */
   this.velocity.x*=Math.exp(-this.data.friction*dt);
   this.velocity.z*=Math.exp(-this.data.friction*dt);
   this.velocity.y*=Math.exp(-0.7*dt);
 
-  /* SPEED LIMIT */
+  /* LIMIT SPEED */
   const horizontalSpeed=Math.hypot(this.velocity.x,this.velocity.z);
 
   if(horizontalSpeed>this.data.maxSpeed){
@@ -180,7 +179,6 @@ AFRAME.registerComponent('gorilla-move',{
   if(rig.position.y<0){
    rig.position.y=0;
    if(this.velocity.y<0)this.velocity.y=0;
-   this.floatTimer=0;
   }
 
   /* OWNER FLIGHT */
@@ -198,6 +196,7 @@ AFRAME.registerComponent('gorilla-move',{
    camera.object3D.getWorldDirection(forward);
    forward.y=0;
    forward.normalize();
+
    right.set(-forward.z,0,forward.x);
 
    const move=new THREE.Vector3();
@@ -225,20 +224,25 @@ AFRAME.registerComponent('gorilla-move',{
    this.right.removeEventListener('thumbstickmoved',this.flyMove);
    this.right.removeEventListener('thumbstickup',this.flyEnd);
   }
+
   window.removeEventListener('keydown',this.keyDown);
   window.removeEventListener('keyup',this.keyUp);
  }
 });
 
-/* REALISTIC SURFACE */
+/* =====================================================
+   REALISTIC SURFACE
+===================================================== */
 
 let noiseTex;
 
 function getNoise(){
  if(noiseTex)return noiseTex;
+
  const c=document.createElement('canvas');
  c.width=c.height=128;
- const x=c.getContext('2d);
+ const x=c.getContext('2d');
+
  x.fillStyle='#e6e6e6';
  x.fillRect(0,0,128,128);
 
@@ -266,7 +270,9 @@ AFRAME.registerComponent('realistic-surface',{
  }
 });
 
-/* GAME BUTTONS */
+/* =====================================================
+   GAME BUTTONS
+===================================================== */
 
 function chainVisible(o){
  while(o){
@@ -292,7 +298,9 @@ AFRAME.registerComponent('game-button',{
  }
 });
 
-/* MODE PANEL */
+/* =====================================================
+   MODE PANEL
+===================================================== */
 
 AFRAME.registerComponent('mode-panel',{
  schema:{distance:{default:1.1},drop:{default:.1}},
@@ -332,9 +340,15 @@ AFRAME.registerComponent('mode-panel',{
    return e;
   };
   const label=(value,x,y,z,w,wrap,color,parent)=>
-   add('a-text',{value,position:`${x} ${y} ${z}`,align:'center',color,width:w,'wrap-count':wrap},parent);
+   add('a-text',{
+    value,position:`${x} ${y} ${z}`,
+    align:'center',color,width:w,'wrap-count':wrap
+   },parent);
   const button=(x,y,w,h,color,txt,action)=>{
-   const b=add('a-box',{position:`${x} ${y} .04`,width:w,height:h,depth:.04,color,'game-button':'action:'+action});
+   const b=add('a-box',{
+    position:`${x} ${y} .04`,width:w,height:h,
+    depth:.04,color,'game-button':'action:'+action
+   });
    label(txt,0,0,.03,w*1.1,18,'#ffffff',b);
   };
 
@@ -349,7 +363,9 @@ AFRAME.registerComponent('mode-panel',{
  }
 });
 
-/* MONSTER AI */
+/* =====================================================
+   MONSTER AI
+===================================================== */
 
 AFRAME.registerComponent('monster-ai',{
  schema:{speed:{default:1.5}},
@@ -375,7 +391,9 @@ AFRAME.registerComponent('monster-ai',{
  }
 });
 
-/* NIGHTFALL AVATAR */
+/* =====================================================
+   NIGHTFALL AVATAR
+===================================================== */
 
 function makeNightfallAvatar(parent,color='#8b45b5',local=false){
  const avatar=document.createElement('a-entity');
@@ -387,11 +405,15 @@ function makeNightfallAvatar(parent,color='#8b45b5',local=false){
  function part(tag,pos,scale,col,radius,texture=false){
   const e=document.createElement(tag);
   e.setAttribute('position',pos);
+
   if(tag==='a-sphere')e.setAttribute('radius',radius||.5);
+
   e.setAttribute('scale',scale);
   e.setAttribute('color',col);
   e.setAttribute('material',texture?'roughness:.95;metalness:0':'roughness:.75;metalness:0');
+
   if(texture)e.setAttribute('realistic-surface','');
+
   e.classList.add('nf-skin');
   avatar.appendChild(e);
   return e;
@@ -428,6 +450,7 @@ function makeNightfallAvatar(parent,color='#8b45b5',local=false){
  ];
 
  const mouthCurve=new THREE.CatmullRomCurve3(mouthPoints);
+
  avatar.object3D.add(new THREE.Mesh(
   new THREE.TubeGeometry(mouthCurve,32,.012,6,false),
   new THREE.MeshStandardMaterial({color:'#242424',roughness:.8})
@@ -438,7 +461,9 @@ function makeNightfallAvatar(parent,color='#8b45b5',local=false){
   new THREE.Vector3(0,1.94,.83),
   new THREE.Vector3(-.045,1.91,.82)
  ];
+
  const noseCurve=new THREE.CatmullRomCurve3(nosePoints);
+
  avatar.object3D.add(new THREE.Mesh(
   new THREE.TubeGeometry(noseCurve,12,.009,5,false),
   new THREE.MeshStandardMaterial({color:'#252525'})
@@ -454,8 +479,10 @@ function makeNightfallAvatar(parent,color='#8b45b5',local=false){
   arm.setAttribute('material','roughness:.95;metalness:0');
   arm.setAttribute('realistic-surface','');
   arm.classList.add('nf-skin');
+
   if(local)arm.id=i===0?'nfLeftArm':'nfRightArm';
   else arm.setAttribute('rotation',i===0?'0 0 35':'0 0 -35');
+
   avatar.appendChild(arm);
 
   const hand=part('a-sphere',`${side*.83} .48 .02`,'.29 .25 .25',PURPLE,.5,true);
@@ -495,24 +522,34 @@ AFRAME.registerComponent('nf-arm-follow',{
   this.arms.forEach((arm,i)=>{
    const hand=this.hands[i];
    if(!arm||!hand)return;
+
    hand.object3D.getWorldPosition(this.b);
    this.el.object3D.worldToLocal(this.b);
+
    this.a.copy(this.shoulders[i]);
    this.dir.copy(this.b).sub(this.a);
+
    const length=this.dir.length();
    if(length<.05)return;
+
    this.mid.copy(this.a).add(this.b).multiplyScalar(.5);
    arm.object3D.position.copy(this.mid);
    arm.object3D.scale.y=length;
-   arm.object3D.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),this.dir.normalize());
+
+   arm.object3D.quaternion.setFromUnitVectors(
+    new THREE.Vector3(0,1,0),this.dir.normalize()
+   );
   });
  }
 });
 
-/* MAIN GAME */
+/* =====================================================
+   MAIN GAME
+===================================================== */
 
 window.addEventListener('DOMContentLoaded',()=>{
  const $=s=>document.querySelector(s);
+
  const player=$('#playerRig');
  const lobby=$('#lobby');
  const mapMenu=$('#mapMenu');
@@ -568,7 +605,9 @@ window.addEventListener('DOMContentLoaded',()=>{
   if(e.key.toLowerCase()==='o')toggleOwnerPanel();
  });
 
- function ownerMessage(message){NF.notify('OWNER: '+message,3500);}
+ function ownerMessage(message){
+  NF.notify('OWNER: '+message,3500);
+ }
 
  function updateBanText(){
   const el=$('#banDurationText');
@@ -716,6 +755,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  function submitJoinCode(){
   if(enteredJoinCode.length!==6)return NF.notify('ENTER ALL 6 DIGITS FIRST');
   const saved=localStorage.getItem('nfRoomCode');
+
   if(saved&&enteredJoinCode===saved){
    NF.notify('CODE MATCHED!\nA MULTIPLAYER SERVER IS NEEDED TO JOIN OTHER DEVICES.',5000);
   }else{
@@ -761,7 +801,9 @@ window.addEventListener('DOMContentLoaded',()=>{
   el.setAttribute('material',extra||'roughness:0.82;metalness:0.04');
   el.setAttribute('realistic-surface','');
   parent.appendChild(el);
-  (parent.__solids=parent.__solids||[]).push({x0:x-w/2,x1:x+w/2,y0:y-h/2,y1:y+h/2,z0:z-d/2,z1:z+d/2});
+  (parent.__solids=parent.__solids||[]).push({
+   x0:x-w/2,x1:x+w/2,y0:y-h/2,y1:y+h/2,z0:z-d/2,z1:z+d/2
+  });
   return el;
  }
 
@@ -835,7 +877,6 @@ window.addEventListener('DOMContentLoaded',()=>{
   let m=player.components['gorilla-move'];
   if(m){
    m.velocity.set(0,0,0);
-   m.floatTimer=0;
    m.ready=[false,false];
   }
   window.isClimbing=false;
@@ -939,6 +980,7 @@ window.addEventListener('DOMContentLoaded',()=>{
 
   box(pc,0,.76,0,3.4,.06,1,'#766052');
   box(pc,0,.69,0,3.3,.08,.9,'#4b382d');
+
   [-1,1].forEach(sx=>[-1,1].forEach(sz=>box(pc,sx*1.6,.36,sz*.42,.08,.72,.08,'#49372d')));
 
   box(pc,0,1.38,-.3,1.3,.95,.3,'#725747');
@@ -976,6 +1018,7 @@ window.addEventListener('DOMContentLoaded',()=>{
    const k=box(pc,x,.835,z,w,.07,.12,'#8a7a6a');
    k.classList.add('clickable');
    k.addEventListener('click',()=>window.gameAction&&window.gameAction('key-'+act));
+
    const e=document.createElement('a-text');
    e.setAttribute('value',label);
    e.setAttribute('position',`${x} .875 ${z}`);
@@ -994,6 +1037,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   key(.64,.17,.15,'DEL','DEL');
   key(.64,.28,.15,'OK','ENTER');
   key(0,.5,.55,'SPACE','SPACE');
+
   '1234567890'.split('').forEach((n,i)=>key((i-4.5)*.095,.075,.085,n,n));
 
   box(pc,-1.3,.87,-.3,.2,.08,.2,'#30251f');
@@ -1100,6 +1144,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   let g=typeVoteRoom;
   room(g,0,0,20,18,8,8);
   text(g,0,6.8,-8.6,'VOTE FOR GAME TYPE',.65,'#245b86');
+
   monsterChanceDisplay=text(g,0,6.1,-8.5,'YOUR MONSTER CHANCE: 50% | SOLO DEMO',.3,'#9b4ac7');
   typeVoteDisplay=text(g,0,5.5,-8.5,'TIME LEFT: 10',.35,'#247bd0');
 
@@ -1128,6 +1173,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     ic('a-sphere',{position:`${m.x-.4} 2.95 ${m.z+.1}`,radius:.25,color:'#cfe0ff'});
     ic('a-box',{position:`${m.x+.4} 2.95 ${m.z+.1}`,width:.45,height:.45,depth:.1,color:'#cfe0ff'});
    }
+
    text(g,m.x,2.1,m.z+.1,m.d,.17,'#ffffff');
   });
  }
@@ -1245,6 +1291,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  function makeMap(name){
   clearWorld();
   let g=worldRoot;
+
   let cols={Backrooms:'#d8c98c',School:'#b8d2e6','Grocery Mall':'#b5d9c0'};
 
   box(g,0,-.2,0,60,.4,60,cols[name]||'#cbd5df');
@@ -1389,6 +1436,7 @@ window.addEventListener('DOMContentLoaded',()=>{
 
   const start=player.object3D.position.clone();
   start.y+=1.3;
+
   let end=start.clone();
 
   if(monster&&monster.object3D){
@@ -1407,6 +1455,7 @@ window.addEventListener('DOMContentLoaded',()=>{
    let offset=(i-3)*.09;
    a.x+=offset;
    b.x+=offset;
+
    let mid=a.clone().add(b).multiplyScalar(.5);
    let len=a.distanceTo(b);
 
@@ -1417,7 +1466,10 @@ window.addEventListener('DOMContentLoaded',()=>{
    s.setAttribute('color','#fff3d2');
    s.setAttribute('material','roughness:.12;opacity:.95');
 
-   s.object3D.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());
+   s.object3D.quaternion.setFromUnitVectors(
+    new THREE.Vector3(0,1,0),b.clone().sub(a).normalize()
+   );
+
    mapWorld.appendChild(s);
    strands.push(s);
   }
@@ -1435,8 +1487,10 @@ window.addEventListener('DOMContentLoaded',()=>{
  function finishRound(){
   stopTimers();
   window.roundActive=false;
+
   if(current===waitingRoom)waitingText.setAttribute('value','NEXT ROUND STARTING...');
   else NF.notify('ROUND FINISHED!\nNext map voting begins soon.');
+
   setTimeout(beginVoting,2500);
  }
 
@@ -1444,8 +1498,10 @@ window.addEventListener('DOMContentLoaded',()=>{
 
  const names=['MONKEY','CHILLY','NIGHTFALL','PLAYER ONE','GHOST','SHADOW'];
  let nameIndex=Math.max(0,names.indexOf(playerName));
+
  const colours=['#258cff','#e34a4a','#38b96b','#9b4ac7','#ffd43b','#ffffff'];
  let colourIndex=Math.max(0,colours.indexOf(playerColour));
+
  const localAvatar=makeNightfallAvatar(player,playerColour,true);
 
  function changeName(){
@@ -1462,7 +1518,9 @@ window.addEventListener('DOMContentLoaded',()=>{
   colourIndex=(colourIndex+1)%colours.length;
   playerColour=colours[colourIndex];
   saveShop();
+
   localAvatar.querySelectorAll('.nf-skin').forEach(e=>e.setAttribute('color',playerColour));
+
   if(settingsColourText)settingsColourText.setAttribute('value','COLOUR: '+playerColour.toUpperCase());
   NF.notify('PLAYER COLOUR UPDATED');
  }
@@ -1488,6 +1546,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   if(a==='join-code-create')return createJoinCode();
   if(a==='join-code-clear')return clearJoinCode();
   if(a==='join-code-submit')return submitJoinCode();
+
   if(a.startsWith('join-code-digit-'))return enterJoinDigit(a.slice('join-code-digit-'.length));
 
   if(a==='casual')return teleportTo(mapMenu,0,6,'TELEPORTED TO CASUAL ESCAPE');
@@ -1638,6 +1697,7 @@ window.addEventListener('DOMContentLoaded',()=>{
    cursor="rayOrigin:entity;fuse:false"
    raycaster="objects:.clickable;far:20;showLine:true"
    line="color:#ffffff;opacity:.6">
+
    <a-sphere class="hand-ball" radius=".05" color="#258cff"></a-sphere>
 
    <a-entity id="ownerPanel" visible="false"
@@ -1645,54 +1705,104 @@ window.addEventListener('DOMContentLoaded',()=>{
 
     <a-plane width="2.4" height="4.2" color="#101e30"
      material="opacity:.97;transparent:true"></a-plane>
+
     <a-text value="👑 OWNER PANEL" position="0 1.88 .03"
-     align="center" color="#ffd43b" width="3.5" scale=".65 .65 .65"></a-text>
+     align="center" color="#ffd43b" width="3.5"
+     scale=".65 .65 .65"></a-text>
+
     <a-text value="PLAYER MODERATION" position="0 1.55 .03"
-     align="center" color="#8ed7ff" width="3" scale=".38 .38 .38"></a-text>
+     align="center" color="#8ed7ff" width="3"
+     scale=".38 .38 .38"></a-text>
 
-    <a-box position="0 1.25 .06" width="1.9" height=".3" depth=".08" color="#b54c58" game-button="action:owner-kick"></a-box>
-    <a-text value="KICK PLAYER" position="0 1.25 .12" align="center" color="#ffffff" width="2.5" scale=".38 .38 .38"></a-text>
+    <a-box position="0 1.25 .06" width="1.9" height=".3"
+     depth=".08" color="#b54c58" game-button="action:owner-kick"></a-box>
+    <a-text value="KICK PLAYER" position="0 1.25 .12"
+     align="center" color="#ffffff" width="2.5"
+     scale=".38 .38 .38"></a-text>
 
-    <a-box position="0 .9 .06" width="1.9" height=".3" depth=".08" color="#a53c48" game-button="action:owner-ban"></a-box>
-    <a-text value="BAN PLAYER" position="0 .9 .12" align="center" color="#ffffff" width="2.5" scale=".38 .38 .38"></a-text>
+    <a-box position="0 .9 .06" width="1.9" height=".3"
+     depth=".08" color="#a53c48" game-button="action:owner-ban"></a-box>
+    <a-text value="BAN PLAYER" position="0 .9 .12"
+     align="center" color="#ffffff" width="2.5"
+     scale=".38 .38 .38"></a-text>
 
-    <a-text id="banDurationText" value="BAN LENGTH: 1 DAY" position="0 .63 .05" align="center" color="#ffffff" width="3" scale=".32 .32 .32"></a-text>
+    <a-text id="banDurationText" value="BAN LENGTH: 1 DAY"
+     position="0 .63 .05" align="center" color="#ffffff"
+     width="3" scale=".32 .32 .32"></a-text>
 
-    <a-box position="-.65 .35 .06" width=".65" height=".25" depth=".08" color="#526b86" game-button="action:ban-time-1-hour"></a-box>
-    <a-text value="1 HR" position="-.65 .35 .12" align="center" color="#ffffff" width="1.5" scale=".32 .32 .32"></a-text>
+    <a-box position="-.65 .35 .06" width=".65" height=".25"
+     depth=".08" color="#526b86" game-button="action:ban-time-1-hour"></a-box>
+    <a-text value="1 HR" position="-.65 .35 .12"
+     align="center" color="#ffffff" width="1.5"
+     scale=".32 .32 .32"></a-text>
 
-    <a-box position="0 .35 .06" width=".65" height=".25" depth=".08" color="#526b86" game-button="action:ban-time-1-day"></a-box>
-    <a-text value="1 DAY" position="0 .35 .12" align="center" color="#ffffff" width="1.5" scale=".32 .32 .32"></a-text>
+    <a-box position="0 .35 .06" width=".65" height=".25"
+     depth=".08" color="#526b86" game-button="action:ban-time-1-day"></a-box>
+    <a-text value="1 DAY" position="0 .35 .12"
+     align="center" color="#ffffff" width="1.5"
+     scale=".32 .32 .32"></a-text>
 
-    <a-box position=".65 .35 .06" width=".65" height=".25" depth=".08" color="#526b86" game-button="action:ban-time-7-days"></a-box>
-    <a-text value="7 DAYS" position=".65 .35 .12" align="center" color="#ffffff" width="1.5" scale=".32 .32 .32"></a-text>
+    <a-box position=".65 .35 .06" width=".65" height=".25"
+     depth=".08" color="#526b86" game-button="action:ban-time-7-days"></a-box>
+    <a-text value="7 DAYS" position=".65 .35 .12"
+     align="center" color="#ffffff" width="1.5"
+     scale=".32 .32 .32"></a-text>
 
-    <a-box position="-.65 .04 .06" width=".65" height=".25" depth=".08" color="#526b86" game-button="action:ban-time-30-days"></a-box>
-    <a-text value="30 DAYS" position="-.65 .04 .12" align="center" color="#ffffff" width="1.5" scale=".3 .3 .3"></a-text>
+    <a-box position="-.65 .04 .06" width=".65" height=".25"
+     depth=".08" color="#526b86" game-button="action:ban-time-30-days"></a-box>
+    <a-text value="30 DAYS" position="-.65 .04 .12"
+     align="center" color="#ffffff" width="1.5"
+     scale=".3 .3 .3"></a-text>
 
-    <a-box position=".65 .04 .06" width=".65" height=".25" depth=".08" color="#526b86" game-button="action:ban-time-permanent"></a-box>
-    <a-text value="PERMANENT" position=".65 .04 .12" align="center" color="#ffffff" width="1.5" scale=".27 .27 .27"></a-text>
+    <a-box position=".65 .04 .06" width=".65" height=".25"
+     depth=".08" color="#526b86" game-button="action:ban-time-permanent"></a-box>
+    <a-text value="PERMANENT" position=".65 .04 .12"
+     align="center" color="#ffffff" width="1.5"
+     scale=".27 .27 .27"></a-text>
 
-    <a-text value="OWNER POWERS" position="0 -.25 .05" align="center" color="#8ed7ff" width="3" scale=".38 .38 .38"></a-text>
+    <a-text value="OWNER POWERS" position="0 -.25 .05"
+     align="center" color="#8ed7ff" width="3"
+     scale=".38 .38 .38"></a-text>
 
-    <a-box position="-.53 -.5 .06" width=".9" height=".28" depth=".08" color="#258b60" game-button="action:owner-fly"></a-box>
-    <a-text id="flyStatus" value="FLY: OFF" position="-.53 -.5 .12" align="center" color="#ffffff" width="1.6" scale=".35 .35 .35"></a-text>
+    <a-box position="-.53 -.5 .06" width=".9" height=".28"
+     depth=".08" color="#258b60" game-button="action:owner-fly"></a-box>
+    <a-text id="flyStatus" value="FLY: OFF"
+     position="-.53 -.5 .12" align="center"
+     color="#ffffff" width="1.6"
+     scale=".35 .35 .35"></a-text>
 
-    <a-box position=".53 -.5 .06" width=".9" height=".28" depth=".08" color="#287bb4" game-button="action:owner-teleport-player"></a-box>
-    <a-text value="TP PLAYER" position=".53 -.5 .12" align="center" color="#ffffff" width="1.6" scale=".32 .32 .32"></a-text>
+    <a-box position=".53 -.5 .06" width=".9" height=".28"
+     depth=".08" color="#287bb4" game-button="action:owner-teleport-player"></a-box>
+    <a-text value="TP PLAYER" position=".53 -.5 .12"
+     align="center" color="#ffffff" width="1.6"
+     scale=".32 .32 .32"></a-text>
 
-    <a-box position="-.53 -.88 .06" width=".9" height=".28" depth=".08" color="#526b86" game-button="action:owner-select-player"></a-box>
-    <a-text value="SELECT PLAYER" position="-.53 -.88 .12" align="center" color="#ffffff" width="1.6" scale=".28 .28 .28"></a-text>
+    <a-box position="-.53 -.88 .06" width=".9" height=".28"
+     depth=".08" color="#526b86" game-button="action:owner-select-player"></a-box>
+    <a-text value="SELECT PLAYER" position="-.53 -.88 .12"
+     align="center" color="#ffffff" width="1.6"
+     scale=".28 .28 .28"></a-text>
 
-    <a-box position=".53 -.88 .06" width=".9" height=".28" depth=".08" color="#258b60" game-button="action:owner-give-admin"></a-box>
-    <a-text value="GIVE ADMIN" position=".53 -.88 .12" align="center" color="#ffffff" width="1.6" scale=".3 .3 .3"></a-text>
+    <a-box position=".53 -.88 .06" width=".9" height=".28"
+     depth=".08" color="#258b60" game-button="action:owner-give-admin"></a-box>
+    <a-text value="GIVE ADMIN" position=".53 -.88 .12"
+     align="center" color="#ffffff" width="1.6"
+     scale=".3 .3 .3"></a-text>
 
-    <a-text id="selectedPlayerText" value="SELECTED: NONE" position="0 -1.12 .05" align="center" color="#8ed7ff" width="3" scale=".29 .29 .29"></a-text>
+    <a-text id="selectedPlayerText" value="SELECTED: NONE"
+     position="0 -1.12 .05" align="center"
+     color="#8ed7ff" width="3"
+     scale=".29 .29 .29"></a-text>
 
-    <a-box position="0 -1.48 .06" width="1.9" height=".28" depth=".08" color="#287bb4" game-button="action:owner-teleport-lobby"></a-box>
-    <a-text value="TELEPORT TO LOBBY" position="0 -1.48 .12" align="center" color="#ffffff" width="2.5" scale=".35 .35 .35"></a-text>
+    <a-box position="0 -1.48 .06" width="1.9" height=".28"
+     depth=".08" color="#287bb4" game-button="action:owner-teleport-lobby"></a-box>
+    <a-text value="TELEPORT TO LOBBY" position="0 -1.48 .12"
+     align="center" color="#ffffff" width="2.5"
+     scale=".35 .35 .35"></a-text>
 
-    <a-text value="PRESS Y TO CLOSE" position="0 -1.83 .05" align="center" color="#ffd43b" width="2.5" scale=".32 .32 .32"></a-text>
+    <a-text value="PRESS Y TO CLOSE" position="0 -1.83 .05"
+     align="center" color="#ffd43b" width="2.5"
+     scale=".32 .32 .32"></a-text>
    </a-entity>
   </a-entity>
 
@@ -1707,6 +1817,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  </a-entity>
 
  <a-entity id="modePanel" mode-panel visible="false"></a-entity>
+
  <a-entity id="lobby" visible="true"></a-entity>
  <a-entity id="mapMenu" visible="false"></a-entity>
  <a-entity id="challengeRoom" visible="false"></a-entity>
@@ -1723,6 +1834,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  <a-entity light="type:ambient;color:#ffffff;intensity:.9"></a-entity>
  <a-entity light="type:directional;color:#ffffff;intensity:1.1" position="-5 12 8"></a-entity>
  <a-entity light="type:hemisphere;color:#ffffff;groundColor:#9baab7;intensity:.5"></a-entity>
+
 </a-scene>
 </body>
 </html>
