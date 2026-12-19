@@ -1,8 +1,4 @@
-Updated gorilla-move so the forced downward snap is gone—players now stay airborne for 0.30 seconds and then smoothly accelerate downward under real gravity—and lowered the floor/hand-touch threshold so touching the floor feels natural.
-What Changed
- * Smooth fall instead of snapping: Removed the this.velocity.y = -Math.max(...) teleport-fall block and increased gravity (-14 * dt once airTime >= 0.30, with a gentler -2.5 * dt float during the 0.30s hang window) while raising the downward clamp to -18.
- * Easier floor contact: Added a floorTouchMargin (0.65 m default, matching the 0.32 m floorHeight plus VR hand reach/offset) so Gorilla Tag pushes register reliably near the ground, and snapped rig.position.y to PLAYER_FLOOR_OFFSET (0.02) when within 0.02 m of the floor so you aren't hovering just above it.
- * Removed vertical drag lock on descent: Kept damping on x/z and only lightly damped y so gravity builds speed naturally.
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
